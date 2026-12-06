@@ -961,6 +961,30 @@ def _add_me_parser(sub: argparse._SubParsersAction) -> None:
     )
     add_format_out(parser, default_format="md")
     add_as_of(parser)
+    parser.add_argument(
+        "--window",
+        choices=("recent", "all"),
+        default=None,
+        help=(
+            "How the table and tendencies count (ADR-0008): recent (default) judges on the "
+            "whole history and adds how much support falls in the last --recent days; all "
+            "counts the whole history. --since counts a period instead"
+        ),
+    )
+    parser.add_argument(
+        "--since",
+        default=None,
+        metavar="YYYY-MM-DD",
+        help="Count only changes from this UTC day (to --as-of, or the latest HEAD day)",
+    )
+    parser.add_argument(
+        "--recent",
+        type=int,
+        default=None,
+        dest="recent_days",
+        metavar="DAYS",
+        help="Length of the recent window in days for --window recent (default 365)",
+    )
     add_disclosure_level(parser)
     add_detail(parser)
     parser.add_argument("--rev", default=None, help="Observe this revision instead of HEAD")

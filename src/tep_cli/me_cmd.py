@@ -24,6 +24,7 @@ from argparse import Namespace
 from pathlib import Path
 
 from tep_core.gitutil import GitError, _run_git
+from tep_core.person_window import Window
 from tep_core.identity import (
     CANONICAL_ID_PATTERN,
     CANONICAL_ID_RE,
@@ -152,7 +153,107 @@ def _recorded_inputs(args: Namespace) -> dict:
     return {
         "as_of": getattr(args, "as_of", None),
         "disclosure_level": getattr(args, "disclosure_level", None),
+        "since": getattr(args, "since", None),
+        "window": getattr(args, "window", None),
+        "recent_days": getattr(args, "recent_days", None),
     }
+
+
+def _window(args: Namespace, repos: list[Path]) -> Window:
+    from tep_core.person_window import resolve_window
+    from tep_core.timeline import head_day
+
+    rev = getattr(args, "rev", None)
+    return resolve_window(
+        mode=getattr(args, "window", None),
+        since=getattr(args, "since", None),
+        as_of=getattr(args, "as_of", None),
+        recent_days=getattr(args, "recent_days", None),
+        head_days=[head_day(repo, rev) for repo in repos],
+    )
+
+
+def _digests(identity: Path) -> set[str]:
+    from tep_core.identity import load_identity
+
+    loaded = load_identity(identity)
+    return {digest for actor in loaded.actors for digest in (actor.email_sha256 or ())}
+
+
+def _timelines(
+    repo: Path, digests: set[str], rev: str | None, window: Window
+) -> tuple[list[dict], list[str], list[dict]]:
+    """The person's changes, the days of their merges, and every human's changes in the
+    project, all cut to the run's window (ADR-0008 R3).
+
+    Commits reachable from `--rev` (default HEAD), from `--since` and up to `--as-of`
+    when given; without `--as-of` every reachable commit counts, as in the actor report.
+    """
+
+    from tep_core.identity import email_identity_sha256
+    from tep_core.origin import is_bot_email
+    from tep_core.timeline import merge_days, records_by_email
+
+    by_email = records_by_email(repo, rev, until=window.as_of, since=window.since)
+    person: list[dict] = []
+    project: list[dict] = []
+    for email, rows in by_email.items():
+        if email_identity_sha256(email) in digests:
+            person.extend(rows)
+        if not is_bot_email(email):
+            project.extend(rows)
+    merges = merge_days(repo, digests, rev, until=window.as_of, since=window.since)
+    return (
+        sorted(person, key=lambda row: row["day"]),
+        merges,
+        sorted(project, key=lambda row: row["day"]),
+    )
+
+
+def _assemble(
+    names: list[str],
+    repos: list[Path],
+    identity: Path,
+    canonical_id: str,
+    args: Namespace,
+    window: Window,
+) -> tuple[dict, list[tuple[str, str]], list[tuple[str, dict]]]:
+    """Analyse every repository and build person-v1; `grift me` and `grift verify` share it."""
+
+    from tep_core.person import build_person, vertical_row
+    from tep_core.report import render_markdown
+    from tep_core.timeline import summarize
+    from tep_core.version import DEFINITION_VERSION, __version__
+
+    digests, rev = _digests(identity), getattr(args, "rev", None)
+    rows, summaries, actor_reports = [], [], []
+    pooled: list[dict] = []
+    pooled_merges: list[str] = []
+    for name, repo in zip(names, repos):
+        actor_report, repo_report = _analyze(repo, canonical_id, identity, args)
+        person_records, merges, project_records = _timelines(repo, digests, rev, window)
+        pooled += person_records
+        pooled_merges += merges
+        person = summarize(person_records, merge_days=merges, recent=window.recent)
+        rows.append(vertical_row(name, person, summarize(project_records), actor_report, repo_report))
+        detail = bool(getattr(args, "detail", False))
+        summaries.append((name, render_markdown(actor_report, detail=detail)))
+        actor_reports.append((name, actor_report))
+    document = build_person(
+        canonical_id,
+        rows,
+        tool_version=__version__,
+        definition_version=DEFINITION_VERSION,
+        identity_digest=(actor_reports[0][1].get("provenance") or {}).get("identity_digest"),
+        inputs=_recorded_inputs(args),
+        pooled_timeline=summarize(
+            sorted(pooled, key=lambda row: row["day"]),
+            merge_days=sorted(pooled_merges),
+            recent=window.recent,
+        ),
+        window=window.record(),
+    )
+    return document, summaries, actor_reports
 
 
 def recompute_person(document: dict, repos: list[Path], identity: Path) -> dict:
@@ -162,64 +263,21 @@ def recompute_person(document: dict, repos: list[Path], identity: Path) -> dict:
     directory name, and the name is not an observation.
     """
 
-    from tep_core.person import build_person, vertical_row
-    from tep_core.version import DEFINITION_VERSION, __version__
-
     inputs = (document.get("provenance") or {}).get("inputs") or {}
-    args = Namespace(**{"as_of": inputs.get("as_of"), "disclosure_level": inputs.get("disclosure_level"), "rev": None})
-    canonical_id = (document.get("subject") or {}).get("canonical_id")
-    projects = document.get("projects") or []
-    emails_digest_only = identity
-    rows, digest, pooled_records, pooled_merges = [], None, [], 0
-    for project, repo in zip(projects, repos):
-        actor_report, repo_report = _analyze(repo, canonical_id, emails_digest_only, args)
-        digest = digest or (actor_report.get("provenance") or {}).get("identity_digest")
-        timeline, records, merges = _identity_timeline(repo, identity, args)
-        pooled_records += records
-        pooled_merges += merges
-        rows.append(vertical_row(project.get("project"), actor_report, repo_report, timeline))
-    return build_person(
-        canonical_id,
-        rows,
-        tool_version=__version__,
-        definition_version=DEFINITION_VERSION,
-        identity_digest=digest,
-        inputs=inputs,
-        pooled_timeline=_pooled(pooled_records, pooled_merges),
+    args = Namespace(
+        as_of=inputs.get("as_of"),
+        disclosure_level=inputs.get("disclosure_level"),
+        since=inputs.get("since"),
+        window=inputs.get("window"),
+        recent_days=inputs.get("recent_days"),
+        rev=None,
+        detail=False,
     )
-
-
-def _identity_timeline(
-    repo: Path, identity: Path, args: Namespace
-) -> tuple[dict, list[dict], int]:
-    """The person's timeline in one repository (ADR-0007), from the identity's digests.
-
-    Cut where `grift actor` cuts the person's own counts: commits reachable from
-    `--rev` (default HEAD), up to `--as-of` when it is given. Without `--as-of` every
-    reachable commit counts, as in the actor report (analyze_v2: only an explicit
-    --as-of cuts activity).
-    """
-
-    from tep_core.identity import load_identity
-    from tep_core.timeline import commit_records, merge_count, summarize
-
-    loaded = load_identity(identity)
-    digests = {digest for actor in loaded.actors for digest in (actor.email_sha256 or ())}
-    rev = getattr(args, "rev", None)
-    until = getattr(args, "as_of", None)
-    records = commit_records(repo, digests, rev=rev, until=until)
-    merges = merge_count(repo, digests, rev=rev, until=until)
-    summary = summarize(records)
-    summary["merge_commits"] = merges
-    return summary, records, merges
-
-
-def _pooled(records: list[dict], merges: int) -> dict:
-    from tep_core.timeline import summarize
-
-    summary = summarize(sorted(records, key=lambda record: record["day"]))
-    summary["merge_commits"] = merges
-    return summary
+    canonical_id = (document.get("subject") or {}).get("canonical_id")
+    names = [str(project.get("project")) for project in document.get("projects") or []]
+    window = _window(args, repos)
+    person, _summaries, _reports = _assemble(names, repos, identity, canonical_id, args, window)
+    return person
 
 
 def _common_flags(args: Namespace) -> list[str]:
@@ -328,16 +386,16 @@ def _write(args: Namespace, markdown: str, document: dict, actor_reports: list[t
 
 
 def run_me(args: Namespace) -> int:
-    from tep_core.person import build_person, vertical_row
-    from tep_core.report import render_markdown
-    from tep_core.version import DEFINITION_VERSION, __version__
-
     repos: list[Path] = list(getattr(args, "repos", None) or [Path(".")])
     for repo in repos:
         if not (repo / ".git").exists() and not repo.joinpath("HEAD").exists():
             return _fail(f"not a git repository: {repo}")
     if len(repos) >= 2 and getattr(args, "rev", None):
         return _fail("--rev は、プロジェクトを 1 つだけ渡したときに使えます")
+    try:
+        window = _window(args, repos)
+    except (ValueError, GitError) as exc:
+        return _fail(str(exc))
     emails = dedupe_emails(getattr(args, "emails", None) or [])
     if not emails:
         emails = dedupe_emails([address for repo in repos for address in _emails(args, repo)])
@@ -400,28 +458,12 @@ def run_me(args: Namespace) -> int:
             identity = Path(temporary) / "identity.toml"
             identity.write_text(text, encoding="utf-8")
             identity.chmod(0o600)
-        rows, summaries, actor_reports = [], [], []
-        pooled_records, pooled_merges = [], 0
-        for name, repo in zip(names, repos):
-            try:
-                actor_report, repo_report = _analyze(repo, canonical_id, identity, args)
-            except RuntimeError as exc:
-                return _fail(str(exc))
-            timeline, records, merges = _identity_timeline(repo, identity, args)
-            pooled_records += records
-            pooled_merges += merges
-            rows.append(vertical_row(name, actor_report, repo_report, timeline))
-            summaries.append((name, render_markdown(actor_report, detail=bool(getattr(args, "detail", False)))))
-            actor_reports.append((name, actor_report))
-    person = build_person(
-        canonical_id,
-        rows,
-        tool_version=__version__,
-        definition_version=DEFINITION_VERSION,
-        identity_digest=(actor_reports[0][1].get("provenance") or {}).get("identity_digest"),
-        inputs=_recorded_inputs(args),
-        pooled_timeline=_pooled(pooled_records, pooled_merges),
-    )
+        try:
+            person, summaries, actor_reports = _assemble(
+                names, repos, identity, canonical_id, args, window
+            )
+        except RuntimeError as exc:
+            return _fail(str(exc))
     document = actor_reports[0][1] if len(repos) == 1 else person
     code = _write(args, _compose(canonical_id, person, summaries), document, actor_reports)
     sys.stderr.write(

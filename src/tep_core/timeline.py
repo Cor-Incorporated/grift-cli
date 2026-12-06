@@ -10,7 +10,7 @@ The summary holds counts, so the same history always gives the same summary.
 from __future__ import annotations
 
 from collections.abc import Iterable
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
@@ -21,6 +21,7 @@ from tep_core.paths import is_prod_path, is_test_path
 from tep_core.rework import is_corrective_subject
 
 WINDOW_DAYS = 30
+RECENT_DAYS = 365
 
 
 def _utc_day(value: str) -> str:
@@ -177,25 +178,87 @@ def _months_between(first: str, last: str) -> int:
     return (b.year - a.year) * 12 + (b.month - a.month) + 1
 
 
-def densest_window(days: Iterable[str], window: int = WINDOW_DAYS) -> int:
-    """The most records that fall inside any `window`-day span."""
+def densest_window_span(
+    days: Iterable[str], window: int = WINDOW_DAYS
+) -> tuple[int, str | None, str | None]:
+    """The most records inside any `window`-day span, with the first and last day of
+    those records. Among equally dense spans the latest is taken, so the period a
+    reader is shown is the most recent one."""
 
     ordered = sorted(date.fromisoformat(day) for day in days)
-    best, start = 0, 0
+    best, first, last, start = 0, None, None, 0
     for end, current in enumerate(ordered):
         while (current - ordered[start]).days >= window:
             start += 1
-        best = max(best, end - start + 1)
-    return best
+        if end - start + 1 >= best:
+            best, first, last = end - start + 1, ordered[start], current
+    return best, (first.isoformat() if first else None), (last.isoformat() if last else None)
 
 
-def summarize(records: list[dict[str, Any]]) -> dict[str, Any]:
+def densest_window(days: Iterable[str], window: int = WINDOW_DAYS) -> int:
+    """The most records that fall inside any `window`-day span."""
+
+    return densest_window_span(days, window)[0]
+
+
+def recent_window(anchor: str, days: int = RECENT_DAYS) -> tuple[str, str]:
+    """The `days` days that end on `anchor` (inclusive), as (first day, anchor)."""
+
+    return (date.fromisoformat(anchor) - timedelta(days=days - 1)).isoformat(), anchor
+
+
+def _support(days: list[str], recent: tuple[str, str] | None) -> dict[str, Any]:
+    """When the changes behind a tendency happened: how many, the first and last
+    day, and (with a recent window) how many fall inside it. Counts only."""
+
+    entry: dict[str, Any] = {
+        "n": len(days),
+        "first": min(days) if days else None,
+        "last": max(days) if days else None,
+    }
+    if recent is not None:
+        entry["recent"] = sum(1 for day in days if day >= recent[0])
+    return entry
+
+
+def summarize(
+    records: list[dict[str, Any]],
+    *,
+    merge_days: list[str] | None = None,
+    recent: tuple[str, str] | None = None,
+) -> dict[str, Any]:
+    """Counts of the person's changes, and when the support of each tendency happened.
+
+    `recent` is the window from `recent_window`; changes dated after its last day
+    (an author clock ahead of HEAD) count as recent, never as old.
+    """
+
     if not records:
-        return {"commits": 0}
+        summary: dict[str, Any] = {"commits": 0}
+        if merge_days is not None:
+            summary["merge_commits"] = len(merge_days)
+        return summary
     days = [record["day"] for record in records]
     production_days = [record["day"] for record in records if record["production"]]
     docs_days = [record["day"] for record in records if record["docs_only"]]
-    return {
+    densest, window_first, window_last = densest_window_span(production_days)
+    window_days = [
+        day for day in production_days if window_first and window_first <= day <= window_last
+    ]
+    tested_areas: dict[str, list[str]] = {}
+    for record in records:
+        if record["test"]:
+            for area in record.get("areas") or ():
+                tested_areas.setdefault(area, []).append(record["day"])
+    support: dict[str, Any] = {
+        "all": _support(days, recent),
+        "docs_only": _support(docs_days, recent),
+        "sprint_window": _support(window_days, recent),
+        "area_with_tests": {
+            area: _support(values, recent) for area, values in sorted(tested_areas.items())
+        },
+    }
+    summary = {
         "commits": len(records),
         "first_day": min(days),
         "last_day": max(days),
@@ -203,13 +266,20 @@ def summarize(records: list[dict[str, Any]]) -> dict[str, Any]:
         "span_months": _months_between(min(days), max(days)),
         "production_commits": len(production_days),
         "production_with_tests": sum(1 for r in records if r["production"] and r["test"]),
-        "densest_30d_production": densest_window(production_days),
+        "densest_30d_production": densest,
         "docs_only_commits": len(docs_days),
         "docs_months": len({day[:7] for day in docs_days}),
         "fix_commits": sum(1 for record in records if record["fix"]),
         "area_commits": _area_counts(records, with_tests=False),
         "area_with_tests": _area_counts(records, with_tests=True),
+        "support": support,
     }
+    if merge_days is not None:
+        summary["merge_commits"] = len(merge_days)
+        support["merges"] = _support(sorted(merge_days), recent)
+    if recent is not None:
+        summary["recent_window"] = {"since": recent[0], "until": recent[1]}
+    return summary
 
 
 def _area_counts(records: list[dict[str, Any]], *, with_tests: bool) -> dict[str, int]:
@@ -231,13 +301,16 @@ def person_timeline(repo: Path, digests: set[str]) -> dict[str, Any]:
 __all__ = [
     "WINDOW_DAYS",
     "commit_records",
+    "RECENT_DAYS",
     "densest_window",
+    "densest_window_span",
     "head_day",
     "merge_count",
     "merge_days",
     "merge_days_by_email",
     "merges_by_email",
     "person_timeline",
+    "recent_window",
     "records_by_email",
     "resolve_revision",
     "summarize",

@@ -10,6 +10,7 @@ are never ordered by merit, summed, or turned into a name for the person.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
@@ -22,7 +23,7 @@ PRODUCTION_AREAS = ("frontend", "backend", "data", "platform", "observability")
 class Thresholds:
     area_min: int = 20
     area_share: Decimal = Decimal("0.4")
-    # 0.3 fired for 122 of 238 person-repo pairs (51%) in 30 public repositories of four
+    # 0.3 fired for 122 of 238 person-repo pairs (51%) in 29 public repositories of four
     # languages (2026-12-06); 0.4 fires for 98 (41%).
     area_test_share: Decimal = Decimal("0.4")
     docs_min: int = 5
@@ -48,6 +49,32 @@ PATTERNS: dict[str, str] = {
     "sprint": "期間を区切って、一気に実装まで持っていく傾向が見られます。",
     "steady_maintenance": "間を空けずに、定期的に手入れを続けてきたように見えます。",
     "integrator": "変更を統合して、リリースに向けて進める役割を担っていたように見えます。",
+}
+# The same tendencies when none of their supporting changes falls in the recent window
+# (ADR-0008 R3): the record shows them, but not as how the person works now.
+PAST_PATTERNS: dict[str, str] = {
+    "area_with_tests": "{area}を、テストと一緒に変えていた時期があったように見えます。",
+    "docs_steward": "文書を、こまめに整えていた時期があったように見えます。",
+    "sprint": "期間を区切って、一気に実装まで持っていった時期があったように見えます。",
+    "steady_maintenance": "間を空けずに、定期的に手入れを続けていた時期があったように見えます。",
+    "integrator": "変更を統合して、リリースに向けて進める役割を担っていた時期があったように見えます。",
+}
+# Short names for the lines that say a tendency cannot be judged in the chosen period.
+PATTERN_NAMES: dict[str, str] = {
+    "area_with_tests": "領域をテストと一緒に変えること",
+    "docs_steward": "文書の手入れ",
+    "sprint": "期間を区切った実装",
+    "steady_maintenance": "定期的な手入れ",
+    "integrator": "変更の統合",
+}
+# The shortest period, in days, in which a tendency can show at all.
+MIN_PERIOD_DAYS: dict[str, int] = {"sprint": 30, "docs_steward": 90, "steady_maintenance": 365}
+# Which part of the timeline supports each tendency (`summary["support"]`).
+SUPPORT_OF: dict[str, str] = {
+    "docs_steward": "docs_only",
+    "sprint": "sprint_window",
+    "steady_maintenance": "all",
+    "integrator": "merges",
 }
 QUESTIONS: dict[str, str] = {
     "area_with_tests": "{area}のテストは、どの単位で、どんな失敗を防ぐために書いていましたか。",
@@ -173,32 +200,99 @@ def evaluate(summary: dict[str, Any], t: Thresholds = DEFAULT) -> list[dict[str,
                 "n": commits + merges,
             }
         )
-    return found
+    return [_with_support(item, summary) for item in found]
 
 
-def pattern_lines(found: list[dict[str, Any]], heading: str, t: Thresholds = DEFAULT) -> list[str]:
-    if not found:
+def _with_support(item: dict[str, Any], summary: dict[str, Any]) -> dict[str, Any]:
+    support = summary.get("support") or {}
+    if item["key"] == "area_with_tests":
+        entry = (support.get("area_with_tests") or {}).get(item.get("area", ""))
+    else:
+        entry = support.get(SUPPORT_OF[item["key"]])
+    if not entry:
+        return item
+    out = {**item, "support": dict(entry)}
+    if summary.get("recent_window"):
+        out["recent_window"] = dict(summary["recent_window"])
+    return out
+
+
+def undecidable(period_days: int | None) -> list[str]:
+    """Tendencies the chosen period is too short to show (ADR-0008 R3), fixed order."""
+
+    if period_days is None:
+        return []
+    return [key for key, days in MIN_PERIOD_DAYS.items() if period_days < days]
+
+
+def _recent_label(window: dict[str, Any]) -> str:
+    since, until = window["since"], window["until"]
+    days = (date.fromisoformat(until) - date.fromisoformat(since)).days + 1
+    name = "直近 1 年" if days in (365, 366) else f"直近 {days} 日"
+    return f"{name}（{since}〜{until}）"
+
+
+def _sentence(item: dict[str, Any], area: str) -> tuple[str, str]:
+    """The sentence and the clause on when its support happened."""
+
+    support, window = item.get("support"), item.get("recent_window")
+    if not support or not support.get("first"):
+        return PATTERNS[item["key"]].format(area=area), ""
+    period = f"根拠になった変更は {support['first']}〜{support['last']}"
+    if not window or "recent" not in support:
+        return PATTERNS[item["key"]].format(area=area), f"{period}。"
+    label, recent, n = _recent_label(window), int(support["recent"]), int(support["n"])
+    if recent == 0:
+        return (
+            PAST_PATTERNS[item["key"]].format(area=area),
+            f"{label}には、根拠になる変更がありません。{period}。",
+        )
+    return (
+        PATTERNS[item["key"]].format(area=area),
+        f"{period}、そのうち{label}に {recent} 件（{_share(recent, n)}%）。",
+    )
+
+
+def pattern_lines(
+    found: list[dict[str, Any]],
+    heading: str,
+    t: Thresholds = DEFAULT,
+    *,
+    cannot_judge: list[str] | None = None,
+    period_days: int | None = None,
+) -> list[str]:
+    if not found and not cannot_judge:
         return []
     texts = thresholds_text(t)
     lines = [heading, ""]
     for item in found:
         area = PLACE_NAMES.get(item.get("area", ""), item.get("area", ""))
         strength = "中くらい" if item["n"] >= 100 else "弱い"
+        sentence, when = _sentence(item, area)
         lines += [
-            f"- {PATTERNS[item['key']].format(area=area)}（根拠: {item['evidence']}。"
+            f"- {sentence}（根拠: {item['evidence']}。{when}"
             f"確からしさ: {strength}。目安: {texts[item['key']]}）",
             f"  - 確かめる問い: {QUESTIONS[item['key']].format(area=area)}",
         ]
+    for key in cannot_judge or []:
+        lines.append(
+            f"- {PATTERN_NAMES[key]}は、この期間（{period_days} 日）では判断できません"
+            f"（{MIN_PERIOD_DAYS[key]} 日以上の期間が要ります）。"
+        )
     return [*lines, ""]
 
 
 __all__ = [
     "DEFAULT",
+    "MIN_PERIOD_DAYS",
+    "PAST_PATTERNS",
     "PATTERNS",
+    "PATTERN_NAMES",
     "PRODUCTION_AREAS",
     "QUESTIONS",
     "Thresholds",
     "evaluate",
     "pattern_lines",
     "thresholds_text",
+    "undecidable",
 ]

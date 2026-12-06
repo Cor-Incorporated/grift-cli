@@ -12,7 +12,7 @@ from __future__ import annotations
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
-from tep_core.patterns import evaluate, pattern_lines
+from tep_core.patterns import evaluate, pattern_lines, undecidable
 from tep_core.trait_tables import PLACE_NAMES
 
 PERSON_SCHEMA_VERSION = "person-v1"
@@ -50,10 +50,6 @@ CROSS_QUESTIONS: dict[str, str] = {
 }
 
 
-def _int(value: Any) -> int | None:
-    return value if isinstance(value, int) and not isinstance(value, bool) else None
-
-
 def _observed_value(node: Any) -> Any:
     if isinstance(node, dict) and node.get("kind") in (None, "observed"):
         return node.get("value")
@@ -68,18 +64,6 @@ def _percent(numerator: int, denominator: int) -> str:
     )
 
 
-def _counts(report: dict[str, Any]) -> dict[str, int]:
-    values = ((report.get("surface_profile") or {}).get("surface_commit_counts") or {}).get(
-        "values"
-    ) or {}
-    return {area: _int(values.get(area)) or 0 for area in AREAS}
-
-
-def _project_commits(repo_report: dict[str, Any]) -> int:
-    actors = (repo_report.get("actor_directory") or {}).get("actors") or []
-    return sum(_int(actor.get("commit_count_nonmerge")) or 0 for actor in actors)
-
-
 def _main_language(repo_report: dict[str, Any]) -> str | None:
     composition = _observed_value(
         (repo_report.get("context_profile") or {}).get("language_composition")
@@ -91,42 +75,42 @@ def _main_language(repo_report: dict[str, Any]) -> str | None:
 
 def vertical_row(
     name: str,
+    person: dict[str, Any],
+    project: dict[str, Any],
     actor_report: dict[str, Any],
     repo_report: dict[str, Any],
-    timeline: dict[str, Any],
 ) -> dict[str, Any]:
-    """One project as seen from the person (縦軸). Counts only; no other person appears."""
+    """One project as seen from the person (縦軸). Counts only; no other person appears.
 
-    mine, theirs = _counts(actor_report), _counts(repo_report)
+    `person` and `project` are timeline summaries cut to the same window (ADR-0008 R3):
+    the person's changes, and every human's changes in the project. The table, the
+    tendencies and the totals therefore count the same commits.
+    """
+
+    mine = person.get("area_commits") or {}
+    theirs = project.get("area_commits") or {}
     areas = [
-        {"area": area, "person": mine[area], "project": theirs[area]}
+        {"area": area, "person": int(mine.get(area) or 0), "project": int(theirs.get(area) or 0)}
         for area in AREAS
-        if mine[area] > 0
+        if int(mine.get(area) or 0) > 0
     ]
     areas.sort(key=lambda row: (-row["person"], AREAS.index(row["area"])))
-    cochange = (actor_report.get("test_cochange") or {}).get("all_time") or {}
-    production = _int(cochange.get("population")) if cochange.get("kind") == "observed" else None
-    if production is None:
-        production = sum(mine[area] for area in PRODUCTION_AREAS)
     return {
         "project": name,
         "analyzed_commit_sha": (actor_report.get("provenance") or {}).get("analyzed_commit_sha"),
         "main_language": _main_language(repo_report),
-        "person_commits": _int(
-            _observed_value((actor_report.get("activity") or {}).get("tenant_commits"))
-        )
-        or 0,
-        "project_commits": _project_commits(repo_report),
+        "person_commits": int(person.get("commits") or 0),
+        "project_commits": int(project.get("commits") or 0),
         "areas": areas,
-        "production_commits": production,
-        "production_with_tests": _int(cochange.get("cochanged"))
-        if cochange.get("kind") == "observed"
+        "production_commits": int(person.get("production_commits") or 0),
+        "production_with_tests": int(person.get("production_with_tests") or 0)
+        if person.get("commits")
         else None,
-        "first_date": timeline.get("first_day"),
-        "last_date": timeline.get("last_day"),
-        "active_months": timeline.get("active_months"),
-        "timeline": timeline,
-        "patterns": evaluate(timeline),
+        "first_date": person.get("first_day"),
+        "last_date": person.get("last_day"),
+        "active_months": person.get("active_months"),
+        "timeline": person,
+        "patterns": evaluate(person),
     }
 
 
@@ -203,6 +187,7 @@ def build_person(
     identity_digest: str | None,
     inputs: dict[str, Any] | None = None,
     pooled_timeline: dict[str, Any] | None = None,
+    window: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     summary = cross_repo(rows)
     pooled = dict(pooled_timeline or {})
@@ -215,6 +200,7 @@ def build_person(
             "identity_digest": identity_digest,
             "inputs": dict(inputs or {}),
         },
+        "window": dict(window or {}),
         "projects": rows,
         "cross_repo": summary,
         "cross_hypotheses": cross_hypotheses(summary),
@@ -259,10 +245,39 @@ def vertical_lines(person: dict[str, Any]) -> list[str]:
             f"{row['person_commits']} / {row['project_commits']} | {_area_text(row)} | "
             f"{_period(row)} | {_tests(row)} |"
         )
-    lines.append("")
+    lines += ["", *window_lines(person.get("window") or {}), ""]
+    window = person.get("window") or {}
     for row in person["projects"]:
-        lines += pattern_lines(row.get("patterns") or [], f"### {row['project']} で見られる傾向")
+        lines += pattern_lines(
+            row.get("patterns") or [],
+            f"### {row['project']} で見られる傾向",
+            cannot_judge=undecidable(window.get("period_days")),
+            period_days=window.get("period_days"),
+        )
     return lines
+
+
+def window_lines(window: dict[str, Any]) -> list[str]:
+    """What the table and the tendencies count (ADR-0008 R3), in one or two sentences."""
+
+    mode = window.get("mode")
+    if mode == "period":
+        return [
+            f"表と傾向は、{window['since_day']}〜{window['anchor_day']} の変更だけで数えています"
+            "（期間の指定）。下の各プロジェクトの節（grift actor の記録）は、始まりの日を"
+            "持たないので、その日までの全履歴で数えています。"
+        ]
+    if mode == "recent":
+        days = window.get("recent_days")
+        name = "直近 1 年" if days == 365 else f"直近 {days} 日"
+        return [
+            f"傾向は全期間の変更で判定し、{name}（{window['recent_since']}〜{window['anchor_day']}）"
+            "に根拠の変更が何件あるかを添えています。"
+            f"{name}に根拠が無い傾向は「〜していた時期があったように見えます」と書きます。"
+        ]
+    if mode == "all":
+        return [f"表と傾向は、{window['anchor_day']} までの全期間の変更で数えています。"]
+    return []
 
 
 def cross_lines(person: dict[str, Any]) -> list[str]:
@@ -305,8 +320,17 @@ def cross_lines(person: dict[str, Any]) -> list[str]:
                 f"  - 確かめる問い: {CROSS_QUESTIONS[key]}",
             ]
     across = person.get("patterns_across") or []
+    window = person.get("window") or {}
     if across:
-        lines += ["", *pattern_lines(across, "### プロジェクトをまたいで見られる傾向")]
+        lines += [
+            "",
+            *pattern_lines(
+                across,
+                "### プロジェクトをまたいで見られる傾向",
+                cannot_judge=undecidable(window.get("period_days")),
+                period_days=window.get("period_days"),
+            ),
+        ]
     return [*lines, ""]
 
 
@@ -350,4 +374,5 @@ __all__ = [
     "cross_repo",
     "vertical_lines",
     "vertical_row",
+    "window_lines",
 ]
