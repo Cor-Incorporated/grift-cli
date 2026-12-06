@@ -4,6 +4,12 @@
 
 タグ・PyPI・リポ public 化は本ファイルの記載対象外（人間ゲート）。
 
+## [Unreleased]
+
+### Security
+
+- `grift repo --rev` と `grift verify` が、解析するリポジトリの設定に書かれたコマンドを実行していた。指定した版を `git worktree add` で取り出すときに、そのリポジトリの `.git/config` の smudge filter と `core.fsmonitor` が動いていた（0.9.6 で再現、2026-12-06）。取り出しと片付けのときは、hooks・fsmonitor・filter を止めて、保存されているとおりの中身を取り出す。既定の `grift repo` は、この取り出しを使わないので影響を受けない（tests/test_v097_checkout_safety.py）
+
 ## [0.9.6] — 2026-11-25
 
 公開リポジトリの issue #7・#8・#23・#24・#25・#27 を閉じる feature release。`grift` が出すものを「評価」ではなく「確かめられる仕事の記録」として整える。コマンドは増えず、追加は report-v2 の項目とオプション 1 つ（`--disclosure-level`）。

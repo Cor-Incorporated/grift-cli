@@ -43,6 +43,45 @@ def _git(repo: Path, *args: str) -> str:
     return result.stdout.strip()
 
 
+def checkout_safety_config(repo: Path) -> list[str]:
+    """``-c`` overrides that keep a checkout from running the repository's own code.
+
+    A received repository can carry local config that Git executes during a
+    checkout: hooks, ``core.fsmonitor``, and clean/smudge ``filter.<driver>``
+    commands selected by ``.gitattributes``.  ``safe.directory=*`` lets grift read
+    any repository, so materializing a revision (``--rev`` and ``grift verify``)
+    must not run those commands (SECURITY.md: arbitrary code execution from a
+    crafted repository is a vulnerability).  Disabling the filters also keeps the
+    checked-out files equal to the stored blobs, which is what the analysis means.
+    """
+
+    overrides = ["-c", f"core.hooksPath={os.devnull}", "-c", "core.fsmonitor=false"]
+    listed = subprocess.run(
+        ["git", "-c", "safe.directory=*", "-C", str(repo), "config", "--get-regexp", r"^filter\."],
+        env={**os.environ, "GIT_NO_LAZY_FETCH": "1"},
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+    )
+    drivers: list[str] = []
+    for line in listed.stdout.splitlines():
+        key = line.split(" ", 1)[0]
+        driver = key[len("filter.") :].rsplit(".", 1)[0] if key.count(".") >= 2 else ""
+        if driver and driver not in drivers:
+            drivers.append(driver)
+    for driver in drivers:
+        overrides += [
+            "-c",
+            f"filter.{driver}.smudge=",
+            "-c",
+            f"filter.{driver}.process=",
+            "-c",
+            f"filter.{driver}.required=false",
+        ]
+    return overrides
+
+
 def commit_history_complete(repo: Path) -> bool:
     """Whether every reachable commit is present locally.
 
@@ -123,7 +162,15 @@ def _materialize_described_revision(described: FixedRevision) -> FixedRevision:
     scratch.mkdir(parents=True, exist_ok=True)
     materialized = Path(tempfile.mkdtemp(prefix=f"{oid_value[:12]}-", dir=scratch))
     try:
-        _git(source, "worktree", "add", "--detach", str(materialized), oid_value)
+        _git(
+            source,
+            *checkout_safety_config(source),
+            "worktree",
+            "add",
+            "--detach",
+            str(materialized),
+            oid_value,
+        )
     except Exception:
         try:
             materialized.rmdir()
@@ -167,6 +214,7 @@ def remove_fixed_revision_worktree(source_repo: Path, worktree: Path) -> None:
             "safe.directory=*",
             "-C",
             str(source_repo),
+            *checkout_safety_config(source_repo),
             "worktree",
             "remove",
             "--force",
