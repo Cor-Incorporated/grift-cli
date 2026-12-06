@@ -17,6 +17,8 @@ import subprocess
 from pathlib import Path
 from typing import Mapping
 
+from tep_core.gitutil import READ_ONLY_GIT_CONFIG
+
 
 class TagsetError(RuntimeError):
     """The fixed-revision reachable tag set could not be collected."""
@@ -121,7 +123,7 @@ def reachable_tagset_digest(repo: Path, target_oid: Mapping[str, str]) -> str:
 def _git(repo: Path, *args: str) -> bytes:
     try:
         result = subprocess.run(  # noqa: S603
-            ["git", "-c", "safe.directory=*", "-C", str(repo), *args],
+            ["git", *READ_ONLY_GIT_CONFIG, "-C", str(repo), *args],
             env={**os.environ, "GIT_NO_LAZY_FETCH": "1"},
             capture_output=True,
             timeout=120,

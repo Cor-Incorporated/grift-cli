@@ -10,6 +10,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterator
 
+from tep_core.gitutil import READ_ONLY_GIT_CONFIG
+
 
 class RevisionError(RuntimeError):
     pass
@@ -31,7 +33,7 @@ class FixedRevision:
 def _git(repo: Path, *args: str) -> str:
     env = {**os.environ, "GIT_NO_LAZY_FETCH": "1"}
     result = subprocess.run(
-        ["git", "-c", "safe.directory=*", "-C", str(repo), *args],
+        ["git", *READ_ONLY_GIT_CONFIG, "-C", str(repo), *args],
         env=env,
         capture_output=True,
         text=True,
@@ -57,7 +59,7 @@ def checkout_safety_config(repo: Path) -> list[str]:
 
     overrides = ["-c", f"core.hooksPath={os.devnull}", "-c", "core.fsmonitor=false"]
     listed = subprocess.run(
-        ["git", "-c", "safe.directory=*", "-C", str(repo), "config", "--get-regexp", r"^filter\."],
+        ["git", *READ_ONLY_GIT_CONFIG, "-C", str(repo), "config", "--get-regexp", r"^filter\."],
         env={**os.environ, "GIT_NO_LAZY_FETCH": "1"},
         capture_output=True,
         text=True,
@@ -108,8 +110,7 @@ def _repository_shape(repo: Path) -> tuple[bool, bool]:
     result = subprocess.run(
         [
             "git",
-            "-c",
-            "safe.directory=*",
+            *READ_ONLY_GIT_CONFIG,
             "-C",
             str(repo),
             "config",
@@ -210,8 +211,7 @@ def remove_fixed_revision_worktree(source_repo: Path, worktree: Path) -> None:
     subprocess.run(
         [
             "git",
-            "-c",
-            "safe.directory=*",
+            *READ_ONLY_GIT_CONFIG,
             "-C",
             str(source_repo),
             *checkout_safety_config(source_repo),

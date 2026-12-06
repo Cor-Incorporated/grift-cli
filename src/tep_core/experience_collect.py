@@ -24,6 +24,7 @@ from typing import Iterable, Mapping, Sequence
 
 from tep_core.attribution import GitObjectId, parse_git_oid
 from tep_core.experience import ExperienceCommit, FileChange, ReleaseTag, as_utc
+from tep_core.gitutil import READ_ONLY_GIT_CONFIG
 from tep_core.identity import email_identity_sha256
 
 __all__ = [
@@ -99,10 +100,7 @@ def _git_bytes(
             [
                 "git",
                 "--no-replace-objects",
-                "-c",
-                "safe.directory=*",
-                "-c",
-                "log.showSignature=false",
+                *READ_ONLY_GIT_CONFIG,
                 "-C",
                 str(repo),
                 *args,

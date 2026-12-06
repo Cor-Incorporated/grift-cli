@@ -36,6 +36,23 @@ class GitCommit:
         return len(self.parents) > 1
 
 
+# Configuration for every git process that reads a repository grift analyses. Such a
+# repository may come from someone else (`grift verify`, `grift me --all` finds
+# checkouts the user never named), and its .git/config can name commands that git runs
+# on its own: an fsmonitor program, hooks, or a signature checker when
+# log.showSignature is set. None of them may run.
+READ_ONLY_GIT_CONFIG: tuple[str, ...] = (
+    "-c",
+    "safe.directory=*",
+    "-c",
+    "log.showSignature=false",
+    "-c",
+    "core.fsmonitor=false",
+    "-c",
+    f"core.hooksPath={os.devnull}",
+)
+
+
 def _run_git(repo: Path, args: list[str], timeout: int = _GIT_TIMEOUT_SECONDS) -> str:
     try:
         result = subprocess.run(  # noqa: S603
@@ -44,10 +61,7 @@ def _run_git(repo: Path, args: list[str], timeout: int = _GIT_TIMEOUT_SECONDS) -
             # it was read as commit fields and file names.
             [
                 "git",
-                "-c",
-                "safe.directory=*",
-                "-c",
-                "log.showSignature=false",
+                *READ_ONLY_GIT_CONFIG,
                 "-C",
                 str(repo),
                 *args,

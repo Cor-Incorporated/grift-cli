@@ -18,23 +18,14 @@ import os
 import subprocess
 from pathlib import Path
 
-from tep_core.gitutil import GitError
+from tep_core.gitutil import READ_ONLY_GIT_CONFIG, GitError
 from tep_core.timeline import _utc_day, resolve_revision
 
 # A root commit by the person that adds this many files at once may be an import of
 # someone else's code (none of 29 public repositories had a commit of 300+ files;
 # a scaffold of one's own project can also reach this).
 BULK_ROOT_FILES = 50
-# The same hardening as tep_core.gitutil._run_git, plus no fsmonitor command.
-_GIT = [
-    "git",
-    "-c",
-    "safe.directory=*",
-    "-c",
-    "log.showSignature=false",
-    "-c",
-    "core.fsmonitor=false",
-]
+_GIT = ["git", *READ_ONLY_GIT_CONFIG]
 _ENV = {**os.environ, "GIT_NO_LAZY_FETCH": "1"}
 
 
