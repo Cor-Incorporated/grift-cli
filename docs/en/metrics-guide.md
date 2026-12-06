@@ -43,10 +43,11 @@ person-to-person comparisons are non-compliant with the TEP (Technical Evidence 
 
 ## Decile notation (the one definition used throughout)
 
-**Decile N = the band containing the top (100−10N)% of values.** Formally,
+**Decile N = the band from 10(N−1)% to 10N% from the bottom** (within the top (110−10N)%). Formally,
 with corpus boundaries d₁…d₁₀: **band N = (d(N−1), dN]** (left-open,
-right-closed). Decile 5 = the middle band (50–60% from the bottom); decile
-10 = the top 10% band.
+right-closed). Decile 6 = the middle band (50–60% from the bottom); decile
+10 = the top 10% band. This is how the CLI counts (`_decile_from_bounds` in
+`src/tep_core/reference.py`).
 
 - Example: click's test co-change 0.3178 falls in 0.2894 < 0.3178 ≤ 0.4871,
   hence **decile 9** (the top-20% band)
@@ -185,14 +186,14 @@ self-reports. Docs-only changes are excluded from the population.
 
 - **High (≥ 0.233 = above the top edge of decile 7, i.e. the top-30% band)**:
   the habit of accompanying production changes with tests is established
-- **Middle (0.109–0.161 = decile 5, the middle band)**: where most public
+- **Middle (0.109–0.161 = decile 6, the middle band)**: where most public
   repositories sit
 - **Low / 0**: no test substrate, or tests not synchronized. **Not "bad"** —
   docs-centric repos, design phases, and tooling legitimately land low
 - **not observed**: no test framework or directory detected. Cannot be
   measured ≠ zero
 
-**Corpus bands (v2026.11, n=68, repo scope)**: decile 5 = (0.1089, 0.1613] ·
+**Corpus bands (v2026.11, n=68, repo scope)**: decile 6 = (0.1089, 0.1613] ·
 decile 7 = (0.1613, 0.233] · decile 10 = (0.4871, 0.6948]. Field examples:
 GitHub CLI 0.37 · flask 0.20 · chalk 0.18 · requests 0.12 (2026-08).
 
@@ -207,7 +208,7 @@ unsuitable for comparisons or pass/fail. Use high values as interview
 questions ("what happened in this period?"), not verdicts. Low values do not
 prove few bugs.
 
-**Corpus bands (v2026.11, n=101)**: decile 5 = (0.0683, 0.0972] · deciles
+**Corpus bands (v2026.11, n=101)**: decile 6 = (0.0683, 0.0972] · deciles
 9–10 = (0.1904, 0.4818].
 
 ---
