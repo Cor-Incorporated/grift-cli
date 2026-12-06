@@ -52,6 +52,9 @@ actor を列挙する成果物（`actor-index`、`actors/*` の列挙順、`--te
 
 ### R3. 参照分布上の位置は明示要求時のみ出す
 
+> 2026-12-06: [ADR-0004](ADR-0004-no-score-as-means.md) で置き換えた。repo スコープでは、
+> 公開リポジトリの中での位置を既定で出す。
+
 report-v1 の `interpretation.decile` は `--reference-version` を明示したときだけ出し、既定は
 `not_observed(reference_not_requested)` とする（report-v1 の `reason` は開放集合で追加互換）。
 実施は 0.8.1 で、golden expected と P0 baseline への影響を先に実測する（計画 §3）。

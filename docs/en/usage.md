@@ -110,6 +110,8 @@ The verbs from the 0.5 series keep their meaning: **analyze = display (stdout)**
 
 At repo scope, the report-v1 written by `grift analyze` / `grift report` includes one reference position line ("decile N"): where the repository's value falls in the distribution of public repositories at repo scope. At tenant scope it is `not_observed(scope_is_tenant)`. It locates a repository among repositories; it does not rank people. Reference distribution v2026.09 is compared **only at repo scope**. Do not plot tenant values on the repo distribution (mixing scopes makes the distribution a lie). The band definition is in [metrics-guide.md](metrics-guide.md); distribution sizes are in [validation.md](validation.md).
 
+From 0.9.7 the Markdown of `grift repo` (report-v2, repo scope) also shows the positions of test co-change and corrective rework under "基準値・比較材料". They are computed from the JSON values and the shipped distribution, so the JSON does not change. Below a population of 20 the reason replaces the position. How refusing scores and ranks relates to showing a position in a published reference is in [ADR-0004](../adr/ADR-0004-no-score-as-means.md) (Japanese).
+
 ## Actor presentation basis
 
 Actor presentation is classified from `subject.selection` and

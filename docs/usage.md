@@ -110,6 +110,8 @@ v0.6 からの基本の入口は **対象** を名前にしたコマンドです
 
 repo スコープの `grift analyze` / `grift report` が書く report-v1 には、公開リポジトリの参照分布の中での参照用の位置（「第N十分位」）が 1 行付きます。tenant スコープでは出しません（`not_observed(scope_is_tenant)`）。リポジトリ同士の位置であり、人の順位ではありません。参照分布 v2026.09 は **repo スコープ同士**でのみ照合します。tenant の値を repo の分布に載せません（混ぜると分布が嘘になります）。位置の定義は [metrics-guide.md](metrics-guide.md) の十分位の表記規約、分布の母数は [validation.md](validation.md) にあります。
 
+0.9.7 からは、`grift repo`（report-v2・repo スコープ）の Markdown の「基準値・比較材料」にも、テスト併修率と手戻り率の位置を出します。位置は JSON の値と同梱の分布から計算するので、JSON は変わりません。母数が 20 に満たないときは、位置の代わりに理由を書きます。点数や順位を出さないことと、公開した基準の中での位置を出すことの関係は [ADR-0004](adr/ADR-0004-no-score-as-means.md) にあります。
+
 ## Actor の表示根拠
 
 Actorの表示根拠は `subject.selection` と `subject.attribution_state` で区別します。

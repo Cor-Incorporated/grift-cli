@@ -132,6 +132,69 @@ def _actor_subject_line(subject: dict[str, Any]) -> str:
 
 
 SUMMARY_DETAIL_HEADING = "## 詳しい数値と再現情報"
+PUBLIC_POSITION_HEADING = (
+    "### 公開リポジトリの中での位置（リポジトリ同士の位置。人の順位ではありません）"
+)
+_POSITION_REASONS = {
+    "insufficient_population": "母数が 20 件に満たないため",
+    "metric_not_observed": "この値を数えられなかったため",
+    "reference_too_small": "基準の分布が 30 件に満たないため",
+}
+
+
+def _position_line(label: str, node: dict[str, Any], position: dict[str, Any]) -> str:
+    inner = node.get("all_time") or node
+    counted = inner.get("cochanged", inner.get("corrective_commits"))
+    count = f"（{inner.get('population')} 件のうち {counted} 件）" if counted is not None else ""
+    if position.get("kind") != "observed":
+        reason = _POSITION_REASONS.get(str(position.get("reason")), str(position.get("reason")))
+        return f"- {label}: 位置は出していません（{reason}）。"
+    decile = int(position["decile"])
+    return (
+        f"- {label}: {inner.get('value')}{count}。公開リポジトリ {position['n']} 件"
+        f"（{position['reference_version']}）の値と比べると、第{decile}十分位"
+        f"（下から {(decile - 1) * 10}〜{decile * 10}%）にあります。"
+    )
+
+
+def public_position_lines(report: dict[str, Any]) -> list[str]:
+    """Per-metric position of a repo-scope report in the published reference (0.9.7).
+
+    ADR-0004: refusing scores and ranks is a means to keep the record verifiable and
+    hard to game, not a goal.  A per-metric position in a published, pinned reference
+    set keeps both: the reference repositories and their SHAs are public, the
+    distribution ships with the CLI, and the value comes from the JSON that
+    ``grift verify`` recomputes.  Composite scores and ranking people stay out.
+    The JSON is unchanged; this is computed from it at render time.
+    """
+
+    from tep_core.reference import interpret_metric
+
+    rows = (
+        ("テストも一緒に変えた割合（テスト併修率）", "test_cochange", report.get("test_cochange")),
+        (
+            "修正でのやり直し（手戻り率）",
+            "corrective_rework",
+            (report.get("rework") or {}).get("corrective_rework_rate"),
+        ),
+    )
+    lines = [PUBLIC_POSITION_HEADING]
+    for label, metric_id, node in rows:
+        if not isinstance(node, dict):
+            continue
+        position = interpret_metric(report_scope="repo", metric_id=metric_id, observation=node)
+        lines.append(_position_line(label, node, position))
+    if len(lines) == 1:
+        return []
+    return [
+        *lines,
+        "- 基準は、公開 GitHub リポジトリ（v2026.09 の 47 件と v2026.11 の 70 件。commit SHA を固定）"
+        "から作った分布です。分布は CLI に同梱され、JSON の値から誰でも計算し直せます"
+        "（docs/validation.md）。",
+        "- 手戻り率は観測のための値です。高い・低いを、良し悪しとは読みません。",
+        "- テストのファイルに 1 行足すだけでも「一緒に変えた」に数えます。位置は、"
+        "面談で中身を確かめるきっかけとして使ってください。",
+    ]
 
 
 def _summary_footer(report: dict[str, Any]) -> list[str]:
@@ -224,6 +287,8 @@ def render_evidence_markdown(report: dict[str, Any], *, detail: bool = True) -> 
     lines += [""] + _reading_notes()
     lines += ["", "## 基準値・比較材料"]
     ref_lines = _reference_lines(report.get("reference"))
+    if kind == "repo":
+        ref_lines = [*public_position_lines(report), *ref_lines]
     lines += ref_lines or [
         "- このレポートには外部基準値はありません。観測値を基準値で置き換えていません。"
     ]
