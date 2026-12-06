@@ -48,7 +48,7 @@ THRESHOLDS: dict[str, str] = {
     "focus_and_pause": "2 日以内の間隔が 60% 以上、30 日以上の間隔が 5% 以上",
     "maintainer": "すでにあるファイルに手を入れる変更が 70% 以上",
     "builder": "新しいファイルを作る変更が 40% 以上",
-    "integrator": "取り込み（merge）が 20 回以上",
+    "integrator": "取り込み（merge）が本人の commit の 3 分の 1 以上（20 回以上）",
 }
 
 HYPOTHESES: dict[str, str] = {
@@ -188,11 +188,19 @@ def _work(report: dict[str, Any]) -> list[str]:
 
 
 def _integration(report: dict[str, Any]) -> list[str]:
+    """A share of the person's own commits, not a count.
+
+    A count of 20 merges fired for 11 of 15 sampled OSS contributors (2026-12-06),
+    so it could not tell maintainers apart. Merges that make up a third or more of
+    the person's commits picked 2 of the 13 distinct people.
+    """
     git = (report.get("coordination_profile") or {}).get("git") or {}
-    merges = _int((git.get("merge_commit_count") or {}).get("value"))
-    if merges is None or merges < 20:
+    share = git.get("merge_commit_share") or {}
+    merges, n = _int(share.get("count")), _int(share.get("sample_size"))
+    if merges is None or n is None or merges < 20 or merges * 3 < n:
         return []
-    return _line("integrator", f"取り込み（merge）が {merges} 回", merges)
+    basis = f"取り込み（merge）が本人の commit {n} 件のうち {merges} 件（{_percent(Decimal(merges) / Decimal(n))}%）"
+    return _line("integrator", basis, n)
 
 
 def hypothesis_lines(report: dict[str, Any]) -> list[str]:

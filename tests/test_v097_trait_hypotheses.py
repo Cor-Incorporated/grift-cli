@@ -198,3 +198,25 @@ def test_documented_thresholds_are_the_code(doc: str) -> None:
         if rows.get(key) != expected.get(key)
     }
     assert not diffs, (doc, "(docs, code)", diffs)
+
+
+@pytest.mark.parametrize(
+    ("merges", "n", "shown"),
+    [(40, 120, True), (40, 121, False), (21, 241, False), (19, 30, False), (20, 60, True)],
+)
+def test_integrator_needs_a_third_of_the_persons_commits(merges: int, n: int, shown: bool) -> None:
+    """A count alone fired for 11 of 15 OSS contributors; the share tells people apart."""
+    report = _report(
+        coordination_profile={
+            "git": {
+                "merge_commit_count": {"kind": "observed", "value": merges},
+                "merge_commit_share": {
+                    "kind": "observed",
+                    "value": round(merges / n, 4),
+                    "sample_size": n,
+                    "count": merges,
+                },
+            }
+        }
+    )
+    assert (hyp.HYPOTHESES["integrator"] in _text(report)) is shown, (merges, n)
