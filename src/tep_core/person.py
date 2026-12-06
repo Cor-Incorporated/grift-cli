@@ -12,6 +12,7 @@ from __future__ import annotations
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
+from tep_core.patterns import evaluate, pattern_lines
 from tep_core.trait_tables import PLACE_NAMES
 
 PERSON_SCHEMA_VERSION = "person-v1"
@@ -92,9 +93,7 @@ def vertical_row(
     name: str,
     actor_report: dict[str, Any],
     repo_report: dict[str, Any],
-    first_date: str | None,
-    last_date: str | None,
-    active_months: int | None = None,
+    timeline: dict[str, Any],
 ) -> dict[str, Any]:
     """One project as seen from the person (縦軸). Counts only; no other person appears."""
 
@@ -123,9 +122,11 @@ def vertical_row(
         "production_with_tests": _int(cochange.get("cochanged"))
         if cochange.get("kind") == "observed"
         else None,
-        "first_date": first_date,
-        "last_date": last_date,
-        "active_months": active_months,
+        "first_date": timeline.get("first_day"),
+        "last_date": timeline.get("last_day"),
+        "active_months": timeline.get("active_months"),
+        "timeline": timeline,
+        "patterns": evaluate(timeline),
     }
 
 
@@ -201,8 +202,10 @@ def build_person(
     definition_version: str,
     identity_digest: str | None,
     inputs: dict[str, Any] | None = None,
+    pooled_timeline: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     summary = cross_repo(rows)
+    pooled = dict(pooled_timeline or {})
     return {
         "schema_version": PERSON_SCHEMA_VERSION,
         "subject": {"canonical_id": canonical_id},
@@ -215,6 +218,8 @@ def build_person(
         "projects": rows,
         "cross_repo": summary,
         "cross_hypotheses": cross_hypotheses(summary),
+        "timeline_across": pooled,
+        "patterns_across": evaluate(pooled) if len(rows) >= 2 else [],
     }
 
 
@@ -254,7 +259,10 @@ def vertical_lines(person: dict[str, Any]) -> list[str]:
             f"{row['person_commits']} / {row['project_commits']} | {_area_text(row)} | "
             f"{_period(row)} | {_tests(row)} |"
         )
-    return [*lines, ""]
+    lines.append("")
+    for row in person["projects"]:
+        lines += pattern_lines(row.get("patterns") or [], f"### {row['project']} で見られる傾向")
+    return lines
 
 
 def cross_lines(person: dict[str, Any]) -> list[str]:
@@ -296,6 +304,9 @@ def cross_lines(person: dict[str, Any]) -> list[str]:
                 f"目安: {CROSS_THRESHOLDS[key]}）",
                 f"  - 確かめる問い: {CROSS_QUESTIONS[key]}",
             ]
+    across = person.get("patterns_across") or []
+    if across:
+        lines += ["", *pattern_lines(across, "### プロジェクトをまたいで見られる傾向")]
     return [*lines, ""]
 
 

@@ -170,12 +170,14 @@ def recompute_person(document: dict, repos: list[Path], identity: Path) -> dict:
     canonical_id = (document.get("subject") or {}).get("canonical_id")
     projects = document.get("projects") or []
     emails_digest_only = identity
-    rows, digest = [], None
+    rows, digest, pooled_records, pooled_merges = [], None, [], 0
     for project, repo in zip(projects, repos):
         actor_report, repo_report = _analyze(repo, canonical_id, emails_digest_only, args)
         digest = digest or (actor_report.get("provenance") or {}).get("identity_digest")
-        first, last, months = _identity_date_range(repo, identity)
-        rows.append(vertical_row(project.get("project"), actor_report, repo_report, first, last, months))
+        timeline, records, merges = _identity_timeline(repo, identity)
+        pooled_records += records
+        pooled_merges += merges
+        rows.append(vertical_row(project.get("project"), actor_report, repo_report, timeline))
     return build_person(
         canonical_id,
         rows,
@@ -183,25 +185,31 @@ def recompute_person(document: dict, repos: list[Path], identity: Path) -> dict:
         definition_version=DEFINITION_VERSION,
         identity_digest=digest,
         inputs=inputs,
+        pooled_timeline=_pooled(pooled_records, pooled_merges),
     )
 
 
-def _identity_date_range(repo: Path, identity: Path) -> tuple[str | None, str | None, int]:
-    """First and last dates of commits whose email digest is in the identity file."""
+def _identity_timeline(repo: Path, identity: Path) -> tuple[dict, list[dict], int]:
+    """The person's timeline in one repository (ADR-0007), from the identity's digests."""
 
-    from tep_core.identity import email_identity_sha256, load_identity, normalize_email
+    from tep_core.identity import load_identity
+    from tep_core.timeline import commit_records, merge_count, summarize
 
     loaded = load_identity(identity)
     digests = {digest for actor in loaded.actors for digest in (actor.email_sha256 or ())}
-    dates = sorted(
-        line.split("\x00", 1)[1][:10]
-        for line in _run_git(repo, ["log", "--no-merges", "--format=%ae%x00%aI"]).splitlines()
-        if "\x00" in line
-        and email_identity_sha256(normalize_email(line.split("\x00", 1)[0])) in digests
-    )
-    if not dates:
-        return None, None, 0
-    return dates[0], dates[-1], len({day[:7] for day in dates})
+    records = commit_records(repo, digests)
+    merges = merge_count(repo, digests)
+    summary = summarize(records)
+    summary["merge_commits"] = merges
+    return summary, records, merges
+
+
+def _pooled(records: list[dict], merges: int) -> dict:
+    from tep_core.timeline import summarize
+
+    summary = summarize(sorted(records, key=lambda record: record["day"]))
+    summary["merge_commits"] = merges
+    return summary
 
 
 def _common_flags(args: Namespace) -> list[str]:
@@ -383,13 +391,16 @@ def run_me(args: Namespace) -> int:
             identity.write_text(text, encoding="utf-8")
             identity.chmod(0o600)
         rows, summaries, actor_reports = [], [], []
+        pooled_records, pooled_merges = [], 0
         for name, repo in zip(names, repos):
             try:
                 actor_report, repo_report = _analyze(repo, canonical_id, identity, args)
             except RuntimeError as exc:
                 return _fail(str(exc))
-            first, last, months = _identity_date_range(repo, identity)
-            rows.append(vertical_row(name, actor_report, repo_report, first, last, months))
+            timeline, records, merges = _identity_timeline(repo, identity)
+            pooled_records += records
+            pooled_merges += merges
+            rows.append(vertical_row(name, actor_report, repo_report, timeline))
             summaries.append((name, render_markdown(actor_report, detail=bool(getattr(args, "detail", False)))))
             actor_reports.append((name, actor_report))
     person = build_person(
@@ -399,6 +410,7 @@ def run_me(args: Namespace) -> int:
         definition_version=DEFINITION_VERSION,
         identity_digest=(actor_reports[0][1].get("provenance") or {}).get("identity_digest"),
         inputs=_recorded_inputs(args),
+        pooled_timeline=_pooled(pooled_records, pooled_merges),
     )
     document = actor_reports[0][1] if len(repos) == 1 else person
     code = _write(args, _compose(canonical_id, person, summaries), document, actor_reports)
