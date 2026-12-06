@@ -23,6 +23,8 @@ import json
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
+import pytest
+
 from git_fixture import commit, init_repo
 from tep_cli.__main__ import main
 from tep_core import patterns
@@ -242,3 +244,23 @@ def test_an_impossible_period_is_refused_before_anything_is_written(tmp_path: Pa
     assert not out.exists() and not identity.exists()
     code, err = _me([repo], out, identity, "--since", "2024-01-01", "--window", "all")
     assert code == 2 and "--window all" in err
+
+
+@pytest.mark.parametrize("doc", ["docs/trait-profile.md", "docs/en/trait-profile.md"])
+def test_documented_past_wording_and_periods_are_the_code(doc: str) -> None:
+    rows: dict[str, tuple[str, str]] = {}
+    inside = False
+    root = Path(__file__).resolve().parents[1]
+    for line in (root / doc).read_text(encoding="utf-8").splitlines():
+        if line.startswith("## "):
+            inside = "patterns.PAST_PATTERNS" in line
+            continue
+        if inside and line.startswith("| `"):
+            cells = [cell.strip() for cell in line.strip("|").split("|")]
+            rows[cells[0].strip("`")] = (cells[1], cells[2])
+    assert set(rows) == set(patterns.PAST_PATTERNS), (doc, sorted(rows))
+    for key, (wording, period) in rows.items():
+        assert wording == patterns.PAST_PATTERNS[key], (doc, key, wording)
+        days = patterns.MIN_PERIOD_DAYS.get(key)
+        expected = f"{days} 日" if days else "—"
+        assert period.startswith(expected), (doc, key, period, expected)

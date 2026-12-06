@@ -37,6 +37,32 @@ grift verify me --identity me.toml --repos ~/src/flask ~/src/click ~/work/api
 - `grift verify` は、`--repos` に記録した順で repo を渡すと、プロジェクトごとの記録と束ねた値を全部計算し直します
 - 手元にある repo だけを読みます。URL から取りに行くことや、メールから他人の repo を探すことはしません（[ADR-0006](adr/ADR-0006-person-across-repositories.md)）
 
+### 対象と期間を選ぶ（1.0.0 alpha）
+
+対象と期間の選び方は [ADR-0008](adr/ADR-0008-person-scope-and-window.md) にあります。
+
+| 対象 | コマンド | 何に使うか |
+|---|---|---|
+| この repo だけ | `grift me` | 細かいことを話す |
+| 指定して足す | `grift me A B C` | 向いている分野や実績を主張する |
+| 全部 | `grift me --all ~/Developer ~/work` | 経歴を語る |
+
+- `--all DIR...` は、フォルダの下の git の作業木から、あなたの変更があるものだけを読みます。`node_modules`・`.venv`・`vendor`・`dist`・`build` などは見ません。`--exclude PATH` で外せます
+- 根元の commit が同じ作業木（clone・worktree・バックアップ・履歴を残した fork）は、1 つのプロジェクトとして 1 回だけ数えます。数えるのは、あなたの変更をいちばん多く持つ作業木です
+- `--hide-names` は、プロジェクトを `project-1` のように伏せます。このときは person-v1（`me.json`）だけを書き、`repos/` は書きません
+- 同じ仕事を別の履歴に作り直した repo（スナップショットや squash で公開し直したもの）は、grift には別のプロジェクトに見えます。片方を `--exclude` で外してください
+
+| 期間 | 指定 | 数え方 |
+|---|---|---|
+| 直近の割合（既定） | `--recent DAYS`（既定 365） | 全履歴で判定し、傾向ごとに根拠の期間と直近の件数を添えます。直近に根拠が無い傾向は「〜していた時期があったように見えます」と書きます |
+| 全期間 | `--window all` | 全履歴で判定し、根拠の期間を添えます |
+| 期間 | `--since YYYY-MM-DD`（と `--as-of`） | 期間の中の変更だけで数えます。期間が短くて判断できない傾向は、そう書きます |
+
+- 直近の基準日は、`--as-of`、なければ渡した repo の HEAD の日付のうちいちばん新しい日です
+- 各プロジェクトの取り込み方（merge commit / forge で squash / 一直線）を表に出します。取り込みの傾向は、merge commit で取り込むプロジェクトだけで判定します
+- `--parent-repo DIR` を渡すと、あなたの変更のうち、その repo のほかの人の変更と同じ差分のものを表と傾向から外し、件数を「確かめてほしい点」に書きます。同じ実行のほかのプロジェクトとも突き合わせます。その repo の最初の変更より前の日付の変更や、最初の変更でまとめて足した多くのファイルも、確かめてほしい点として出します
+- 受け取った人は、`grift verify me --identity FILE --repos ... --parent-repo UPSTREAM` で、自分で選んだ upstream と突き合わせた件数も確かめられます。`--parent-repo` と突き合わせて作った記録は、`grift verify` にも同じ `--parent-repo` が要ります
+
 ## 1 人の記録と案件の要求を並べる
 
 ```bash

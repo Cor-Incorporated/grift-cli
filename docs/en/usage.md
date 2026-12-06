@@ -37,6 +37,32 @@ grift verify me --identity me.toml --repos ~/src/flask ~/src/click ~/work/api
 - `grift verify` recomputes every project record and the combined values when you pass the repositories with `--repos` in the recorded order
 - Only local repositories are read. grift never fetches a URL or looks for someone's repositories from an email ([ADR-0006](../adr/ADR-0006-person-across-repositories.md), Japanese)
 
+### Choosing the scope and the period (1.0.0 alpha)
+
+The choices are described in [ADR-0008](../adr/ADR-0008-person-scope-and-window.md) (Japanese).
+
+| Scope | Command | Use |
+|---|---|---|
+| This repository | `grift me` | Talk about details |
+| Repositories you name | `grift me A B C` | Show the areas you work in and what you did |
+| Everything local | `grift me --all ~/Developer ~/work` | Tell your career |
+
+- `--all DIR...` reads only the git checkouts under the folders that have your commits. It skips `node_modules`, `.venv`, `vendor`, `dist`, `build` and similar folders; `--exclude PATH` skips more
+- Checkouts that share a root commit (clones, worktrees, backups, forks that kept their upstream) count once, as one project; the checkout holding most of your commits is read
+- `--hide-names` shows the projects as `project-1` and so on. Only person-v1 (`me.json`) is written then, not `repos/`
+- A repository that republishes the same work as a new history (a snapshot, or squashed again) looks like another project to grift. Leave one of them out with `--exclude`
+
+| Period | Option | Counting |
+|---|---|---|
+| Recent share (default) | `--recent DAYS` (default 365) | Judged on the whole history; each tendency names the period of its supporting changes and how many are recent. One with no recent support reads "〜していた時期があったように見えます" |
+| Whole history | `--window all` | Judged on the whole history, with the period of the supporting changes |
+| Period | `--since YYYY-MM-DD` (and `--as-of`) | Only the changes in the period count; a tendency the period is too short for says so |
+
+- The anchor of "recent" is `--as-of`, or the latest HEAD day among the repositories passed
+- The table shows how each project takes changes in (merge commits / squash on the forge / linear). The integrator tendency is judged only in projects that take changes in with merge commits
+- With `--parent-repo DIR`, your commits with the same patch as another author's commit in that repository leave the table and the tendencies, and their number is listed under "確かめてほしい点"; the other projects of the run are compared too. Changes dated before a repository's first commit and a first commit that adds many files are listed there as well
+- A receiver can run `grift verify me --identity FILE --repos ... --parent-repo UPSTREAM` to check against an upstream of their choice. A record made with `--parent-repo` needs the same `--parent-repo` to verify
+
 ## One person's record next to a project's requirements
 
 ```bash

@@ -404,3 +404,15 @@ The person-facing summary lists tendencies that combine two or three observation
 | `sprint` | 期間を区切って、一気に実装まで持っていく傾向が見られます。 | 本番の変更が 20 件以上で、その 50% 以上がいちばん密な 30 日に集まっている |
 | `steady_maintenance` | 間を空けずに、定期的に手入れを続けてきたように見えます。 | 変更が 20 件以上、最初と最後が 12 か月以上離れ、その間の月の 50% 以上で変更している |
 | `integrator` | 変更を統合して、リリースに向けて進める役割を担っていたように見えます。 | 取り込み（merge）が 20 回以上で、本人の commit の 3 分の 1 以上 |
+
+## Wording without recent support (`patterns.PAST_PATTERNS`, 1.0.0 alpha)
+
+By default (recent share), each tendency names the period of its supporting changes and how many fall in the last 365 days (`--recent` changes the length). A tendency with no supporting change in that window takes the wording below ([ADR-0008](../adr/ADR-0008-person-scope-and-window.md), Japanese). When `--since` gives a period shorter than a tendency needs (`patterns.MIN_PERIOD_DAYS`), the summary says it cannot be judged in that period.
+
+| id | wording without recent support | period needed |
+|---|---|---|
+| `area_with_tests` | {area}を、テストと一緒に変えていた時期があったように見えます。 | — |
+| `docs_steward` | 文書を、こまめに整えていた時期があったように見えます。 | 90 日 |
+| `sprint` | 期間を区切って、一気に実装まで持っていった時期があったように見えます。 | 30 日 |
+| `steady_maintenance` | 間を空けずに、定期的に手入れを続けていた時期があったように見えます。 | 365 日 |
+| `integrator` | 変更を統合して、リリースに向けて進める役割を担っていた時期があったように見えます。 | — (judged only in projects that take changes in with merge commits) |
