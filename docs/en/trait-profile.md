@@ -375,3 +375,20 @@ A reason that could not be measured is written with a `PLAIN_REASONS` row. A rea
 | `p90_gap_days_max` | 間隔を短い順に並べて 9 割のところ |
 | `inputs` | 共有してほしい記録 |
 | `role_lens` | 表示の型（role_lens） |
+
+## Trait hypotheses (`trait_hypotheses.THRESHOLDS`, 0.9.7)
+
+With a consent record, the person-facing summary lists "この記録から推定される特性（仮説）" ([ADR-0005](../adr/ADR-0005-trait-hypotheses.md), Japanese). Each hypothesis reads one observation only and carries its number and population, a strength ("弱い" below 100, "中くらい" from 100), the threshold, and a question that would confirm or refute it. Nothing is said from fewer than 20. Thresholds are reading aids, not criteria validated on people.
+
+| id | hypothesis | threshold |
+|---|---|---|
+| `tests_with_changes` | 変更をテストで確かめながら進める傾向が推定されます。 | テストも一緒に変えた変更の割合が 30% 以上 |
+| `tests_apart` | テストを変更とは別にまとめて書くか、テスト以外の方法で確かめている可能性があります。 | テストも一緒に変えた変更の割合が 5% 以下 |
+| `fix_with_tests` | 不具合を直すときに、再発を防ぐテストを添える傾向が推定されます。 | 直しの変更のうちテストも変えたものが 50% 以上（直しが 20 件以上） |
+| `broad_areas` | 複数の領域にまたがって仕事をする傾向が推定されます。 | 20% 以上を占める区分が 3 つ以上 |
+| `deep_area` | {area}を深く担ってきた傾向が推定されます。 | 1 つの区分（画面・サーバー側の処理・データ・基盤・監視）が 70% 以上 |
+| `steady_flow` | 小さく刻んで、続けて変更を出す傾向が推定されます。 | 2 日以内の間隔が 80% 以上、30 日以上の間隔が 2% 以下 |
+| `focus_and_pause` | 集中して進める時期と、離れる時期を繰り返す傾向が推定されます。 | 2 日以内の間隔が 60% 以上、30 日以上の間隔が 5% 以上 |
+| `maintainer` | すでにあるコードを保守・改善する仕事が中心だったと推定されます。 | すでにあるファイルに手を入れる変更が 70% 以上 |
+| `builder` | 新しいものを作る仕事が多かったと推定されます。 | 新しいファイルを作る変更が 40% 以上 |
+| `integrator` | 変更の取り込みやリリースを任されていた可能性があります。 | 取り込み（merge）が 20 回以上 |

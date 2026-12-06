@@ -10,6 +10,7 @@ from __future__ import annotations
 from typing import Any
 
 from tep_core.self_view import coordination_lines, self_use_lines
+from tep_core.trait_hypotheses import hypothesis_lines
 from tep_core.trait_evidence import evidence_table, recorded_shallow
 from tep_core.trait_profile import (
     actor_questions,
@@ -149,6 +150,7 @@ def actor_section(report: dict[str, Any]) -> list[str]:
     lines += [HEADINGS["work"], ""]
     lines += work_blocks(report, scope="自分の変更", person=True)
     lines += coordination_lines(report)
+    lines += hypothesis_lines(report)
     lines += _unseen(report, person=True)
     asks = actor_questions(report)
     lines += [

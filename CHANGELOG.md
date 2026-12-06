@@ -8,6 +8,8 @@
 
 ### Added
 
+- 本人向けの 1 枚に「この記録から推定される特性（仮説）」を足した。決定表（`src/tep_core/trait_hypotheses.py`）が 1 つの観測だけを読み、根拠の数値と母数・確からしさ（母数 100 未満は「弱い」、100 以上は「中くらい」）・目安・確かめる問いを付けて出す。対象は、テストの付け方、直しへのテストの添え方、領域の幅と深さ、変更のペース、作る・直すの割合、取り込みの回数。母数が 20 に満たない観測からは出さない。仮説を合わせたり並べたりせず、型の名前も付けない。出すのは同意の記録がある本人向けの 1 枚だけ。目安は文書（docs/trait-profile.md 日英）と code を結ぶテストで照合する。判断は [ADR-0005](docs/adr/ADR-0005-trait-hypotheses.md)（tests/test_v097_trait_hypotheses.py）
+
 - `grift me`: 自分の記録から本人向けの 1 枚を 1 コマンドで作る。`git config user.email`（または `--email`）で自分の変更を探し、数えるメールと件数を画面に出して `yes` の入力を求める（非対話の環境では `--yes`）。そのあと、メールの digest と同意の記録だけを書いた identity で `grift actor` を実行する。計算は手元だけで行う。`--save-identity FILE` で identity を残すと、受け取った人が `grift verify` で検算できる。0.9.6 では、同じ 1 枚を出すのに `grift identity --init`・ファイルの 2 行を手で書き換える・`grift actor` の 3 手が要った（tests/test_v097_me.py）
 
 ### Changed
