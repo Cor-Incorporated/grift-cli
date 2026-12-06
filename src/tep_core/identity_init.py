@@ -32,11 +32,50 @@ from tep_core.identity import (
 
 __all__ = [
     "author_email_counts",
+    "author_name_for_emails",
     "derive_canonical_id",
+    "derive_canonical_id_from_name",
     "dedupe_emails",
     "render_empty_template",
     "render_identity_template",
 ]
+
+
+def derive_canonical_id_from_name(name: str) -> str | None:
+    """Return the id ``grift repo`` would show for this author name, or ``None``.
+
+    report-v2 names an inferred actor with :func:`slug_author` of its display
+    name.  Using the same function here makes the id in a generated identity
+    file match the id the person already sees in the actor table, instead of
+    the local part of a shared or company address (for example ``company``).
+    """
+
+    from tep_core.attribution import slug_author
+
+    slug = slug_author(name)
+    if not slug or not CANONICAL_ID_RE.fullmatch(slug) or RESERVED_ACTOR_HASH_RE.fullmatch(slug):
+        return None
+    return slug
+
+
+def author_name_for_emails(repo: Path, emails: Sequence[str]) -> str | None:
+    """Most frequent author name recorded for ``emails`` in the local history.
+
+    Ties break on the case-folded name, then the name, so the choice is
+    deterministic.  Returns ``None`` when no commit carries one of the emails.
+    Raises :class:`tep_core.gitutil.GitError` when ``git log`` fails.
+    """
+
+    wanted = set(dedupe_emails(emails))
+    output = _run_git(repo, ["log", "--format=%ae%x00%an"])
+    counts: Counter[str] = Counter()
+    for line in output.splitlines():
+        email, _, name = line.partition("\x00")
+        if normalize_email(email) in wanted and name.strip():
+            counts[name.strip()] += 1
+    if not counts:
+        return None
+    return sorted(counts, key=lambda item: (-counts[item], item.casefold(), item))[0]
 
 
 def derive_canonical_id(email: str) -> str | None:

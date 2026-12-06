@@ -228,7 +228,9 @@ grift identity --init --out .tep/identity.toml --email a@example.com --email b@e
 ```
 
 - `--email` を渡さないと空のテンプレートを書きます
-- `canonical_id` の既定は最初の `--email` のローカル部（`@` の前）です。正規表現に合わない、
+- `canonical_id` の既定は、REPO（省略時は `.`）の履歴でその `--email` に記録された著者名から作ります。
+  作り方は `grift repo` の actor 一覧と同じなので、一覧で見た id と一致します（0.9.7）。
+  履歴にそのメールが無いときは、最初の `--email` のローカル部（`@` の前）です。正規表現に合わない、
   または予約形（`actor_` + 16進）に当たるときは `--id` で明示します
 - `attribution_state` は `claimed` で書かれます。`consent` / `authority` は書かれないため、
   experience / role の観測には追記が必要です（無ければ従来どおり

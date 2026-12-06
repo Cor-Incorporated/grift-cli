@@ -265,7 +265,10 @@ grift identity --init --out .tep/identity.toml --email a@example.com --email b@e
 ```
 
 - Without `--email` an empty template is written
-- `canonical_id` defaults to the local part of the first `--email`. When that
+- `canonical_id` defaults to the id made from the author name recorded for that
+  `--email` in the history of REPO (`.` when omitted). It is made the same way as
+  the actor list of `grift repo`, so it matches the id you saw there (0.9.7).
+  Without a matching commit it is the local part of the first `--email`. When that
   does not fit the pattern, or has the reserved `actor_` + hex shape, pass
   `--id`
 - `attribution_state` is written as `claimed`. `consent` / `authority` are not

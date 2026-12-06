@@ -909,7 +909,10 @@ def _add_identity_parser(sub: argparse._SubParsersAction) -> None:
         type=Path,
         nargs="?",
         default=None,
-        help="Git working tree for --list (default: .)",
+        help=(
+            "Git working tree for --list, and the history --init reads to suggest the id "
+            "(default: .)"
+        ),
     )
     parser.add_argument(
         "--init",
@@ -936,7 +939,8 @@ def _add_identity_parser(sub: argparse._SubParsersAction) -> None:
         default=None,
         dest="canonical_id",
         help=(
-            "canonical_id (default: local part of the first --email when it "
+            "canonical_id (default: the actor-table id of the author name recorded for "
+            "the emails in REPO; otherwise the local part of the first --email when it "
             "fits CANONICAL_ID_PATTERN)"
         ),
     )
