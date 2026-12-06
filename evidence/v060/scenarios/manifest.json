@@ -12,44 +12,6 @@
         "artifacts/collection-manifest.json",
         "scenario-result.json"
       ],
-      "id": "R01-benevolent-director",
-      "target_oid": {
-        "algorithm": "sha1",
-        "value": "a650ffa6b5921b93fcc32398ab01e0043ce962ec"
-      },
-      "tier": "local",
-      "timeout_seconds": 600
-    },
-    {
-      "expected_artifacts": [
-        "artifacts/repo-report.json",
-        "artifacts/repo-report.md",
-        "artifacts/actor-index.json",
-        "artifacts/actor-index.md",
-        "artifacts/actors/*.json",
-        "artifacts/actors/*.md",
-        "artifacts/collection-manifest.json",
-        "scenario-result.json"
-      ],
-      "id": "R02-grift-landing-blueprint",
-      "target_oid": {
-        "algorithm": "sha1",
-        "value": "7efd09e22d06caa813149af891ae2001bebf6cb4"
-      },
-      "tier": "local",
-      "timeout_seconds": 180
-    },
-    {
-      "expected_artifacts": [
-        "artifacts/repo-report.json",
-        "artifacts/repo-report.md",
-        "artifacts/actor-index.json",
-        "artifacts/actor-index.md",
-        "artifacts/actors/*.json",
-        "artifacts/actors/*.md",
-        "artifacts/collection-manifest.json",
-        "scenario-result.json"
-      ],
       "id": "R03-shallow-history",
       "target_oid": {
         "algorithm": "sha1",
