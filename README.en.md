@@ -2,13 +2,15 @@
 
 # grift
 
-grift shows what kind of code an engineer has changed, how much, and how often those changes came with tests. It reads this from git, the system that records every change to a codebase, and every number comes with the counts behind it. grift does not score or rank anyone.
+grift helps engineers explain their own work with evidence from git, the system that records every change to a codebase. It shows what kind of code you have changed, how much, and how often those changes came with tests, and turns that into a summary for your résumé and material for interviews, all on your own machine. Whoever receives it can recompute it from the same record.
+
+The numbers are never folded into one score or a ranking of people: a single target is what gets gamed, and it hides the evidence. Instead each metric comes with its counts and its position among public repositories ([ADR-0004](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/adr/ADR-0004-no-score-as-means.md)).
 
 ## How you might use it
 
 ### If you are an engineer looking for a project
 
-If you wrote a repository (the place where code and its change history live) on your own, run `grift repo` on it to see which areas you have worked in, how much, and how often your changes came with tests, all with counts. If you shared the repository with others, list yourself in an identity file (a list of who wrote under which email address) and use `grift actor` to count only your own changes. Either way, you can put checkable facts next to the experience listed on your résumé. You decide which repositories to show and whether to share them at all.
+Run `grift me` in your own repository (the place where code and its change history live). It counts only your changes and writes your person-facing summary: sentences on how you work, questions for an interview, and the evidence table, with the areas you have worked in, how much, and how often your changes came with tests. It counts them, with a consent record, only after you check the emails and counts it shows and type `yes`. Either way, you can put checkable facts next to the experience listed on your résumé. You decide which repositories to show and whether to share them at all.
 
 ### If you introduce engineers to projects
 
@@ -20,12 +22,12 @@ Run `grift project --init --out .tep/project.toml` to get an empty template, and
 
 ## Try it
 
-Engineers can look at their own repository with three commands:
+Engineers can summarize their own record with three commands. Use `grift repo` to look at the whole repository:
 
 ```bash
 uv tool install grift-cli
 cd your-repo
-grift repo
+grift me
 ```
 
 - Without `uv`, `pipx install grift-cli` or `pip install grift-cli` inside a virtual environment works the same (both need Python 3.11 or newer available locally).
@@ -78,7 +80,8 @@ How the numbers may be used is set out in seven [usage norms](https://github.com
 
 ## Main commands
 
-- `grift repo`: the record for the whole repository.
+- `grift me`: find your own commits, record your consent when you type `yes`, and write your person-facing summary.
+- `grift repo`: the record for the whole repository, with its position among public repositories.
 - `grift actor ID`: the record for one person (actor). The ID is a canonical_id from the identity file, or an actor id derived from history when there is no identity file.
 - `grift project`: observe how the repository is run, or read a project's declared requirements (`--requirements`). `--init --out FILE` writes an empty requirements template.
 - `grift align`: place declarations and records side by side, item by item. No overall score.
@@ -152,7 +155,7 @@ docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/repo" grift-cli repo . --fo
 - [Metric validation and limits](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/en/validation.md): the design choices behind the numbers and their limits, and results from 117 public repositories, including the comparisons that did not separate
 - [What verify guarantees, and what it does not](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/en/verify-guarantees.md): the scope of `grift verify`, laid out as an attack tree
 - Output formats: [report-v1](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/en/report-schema.md), [export](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/en/export-schema.md), [identity](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/en/identity-schema.md); in Japanese: [report-v2](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/report-v2.md), [alignment](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/alignment-schema.md), [project](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/project-schema.md)
-- [Changelog](https://github.com/Cor-Incorporated/grift-cli/blob/main/CHANGELOG.md) (in Japanese) and [0.9.2 migration notes](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/en/migration-v092.md)
+- [Changelog](https://github.com/Cor-Incorporated/grift-cli/blob/main/CHANGELOG.md) (in Japanese) and [0.9.6 migration notes](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/en/migration-v096.md)
 
 Product site: [griftai.org](https://griftai.org) (Japanese).
 

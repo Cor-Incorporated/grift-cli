@@ -12,6 +12,7 @@ from tep_core.v2_constants import ROLE_LENSES
 from tep_core.version import __version__
 
 _EPILOG = """examples:
+  grift me                  # your own summary: find your commits, consent, summarize
   grift repo                # repo evidence (report-v2, repo scope)
   grift actor ID            # one canonical_id (report-v2, tenant scope)
   grift project             # observed operating signature (project-v1)
@@ -1020,9 +1021,11 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="grift",
         description=(
-            "grift — deterministic TEP evidence from a git repository. No LLM. "
-            "Subject commands: repo / actor / project / align. "
-            "TEP is not a scoring, ranking, or hiring tool."
+            "grift turns your git history into a checkable summary of how you work, "
+            "for your resume and interviews. Runs locally; no LLM. Start with `grift me`. "
+            "Subject commands: me / repo / actor / project / align. Numbers stay per metric "
+            "with their counts, so anyone can recompute them; no composite score and no "
+            "ranking of people, because a single target is what gets gamed (ADR-0004)."
         ),
         epilog=_EPILOG,
         formatter_class=argparse.RawDescriptionHelpFormatter,

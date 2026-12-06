@@ -2,13 +2,15 @@
 
 # grift
 
-grift を使うと、エンジニアがこれまでどんなコードを、どれくらい、テストで確かめながら変えてきたかを、git（コードの変更を 1 件ずつ記録する仕組み）に残った記録から件数つきで知ることができます。点数や順位はつけません。
+grift は、エンジニアが自分の仕事を、git（コードの変更を 1 件ずつ記録する仕組み）に残った記録から根拠つきで説明するための CLI です。どんなコードを、どれくらい、テストで確かめながら変えてきたかを件数つきで取り出し、経歴書に添える要約と、面談で話す材料を手元の PC だけで作ります。受け取った人は、同じ記録から計算し直して確かめられます。
+
+数字は、1 つの点数や人の順位にはまとめません。伸ばす先が 1 つに決まると水増しの的になり、根拠も示せなくなるからです。代わりに、指標ごとに「何件のうち何件か」と、公開リポジトリの中での位置を出します（[ADR-0004](docs/adr/ADR-0004-no-score-as-means.md)）。
 
 ## 立場ごとの使い方
 
 ### 案件を探しているエンジニアの方
 
-1 人で書いてきたリポジトリ（コードと変更の記録を置く場所）なら、`grift repo` で、どの領域をどれくらい触ってきたか、変更にテストを伴わせてきたかを件数つきで確かめられます。ほかの人と書いたリポジトリでは、identity ファイル（誰がどのメールアドレスで書いたかの一覧）に自分を書き、`grift actor` で自分の変更だけを数えてください。経歴書に書いた経験の横に、確かめられる事実を添えられます。見せるリポジトリを選ぶのも、共有するかどうかを決めるのも本人です。
+自分のリポジトリ（コードと変更の記録を置く場所）で `grift me` を実行すると、あなたの変更だけを数えて、本人向けの 1 枚（進め方の文・面談で確かめたいこと・根拠の表）を出します。どの領域をどれくらい触ってきたか、変更にテストを伴わせてきたかが件数つきで分かります。数えるメールと件数を確かめて `yes` と入力したときだけ、同意の記録を付けて数えます。経歴書に書いた経験の横に、確かめられる事実を添えられます。見せるリポジトリを選ぶのも、共有するかどうかを決めるのも本人です。
 
 ### エンジニアを案件に紹介する営業の方
 
@@ -20,12 +22,12 @@ grift を使うと、エンジニアがこれまでどんなコードを、ど�
 
 ## 試す
 
-エンジニアの方は次の 3 行で自分のリポジトリを見られます。
+エンジニアの方は次の 3 行で自分の記録をまとめられます。リポジトリ全体を見るときは `grift repo` です。
 
 ```bash
 uv tool install grift-cli
 cd your-repo
-grift repo
+grift me
 ```
 
 - `uv` を使わないなら `pipx install grift-cli`、または仮想環境を作って `pip install grift-cli` でも同じです（どちらも手元に Python 3.11 以上が要ります）
@@ -76,7 +78,8 @@ TEP（Technical Evidence Pipeline）は、grift が使っている手法の名�
 
 ## 主なコマンド
 
-- `grift repo`: リポジトリ全体の記録を出します。
+- `grift me`: 自分の変更を探し、`yes` の入力で同意を記録して、本人向けの 1 枚を出します。
+- `grift repo`: リポジトリ全体の記録を出します。公開リポジトリの中での位置も付きます。
 - `grift actor ID`: 1 人（actor）の記録を出します。ID は identity ファイルの canonical_id か、identity が無いときに履歴から作る actor id です。
 - `grift project`: リポジトリの運用の形を観測するか、案件側が宣言した要求（`--requirements`）を読み込みます。`--init --out FILE` で要求の書式のひな形を作れます。
 - `grift align`: 宣言と記録を項目ごとに並べます。総合点は出しません。
@@ -150,7 +153,7 @@ docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/repo" grift-cli repo . --fo
 - [指標の検証と限界](docs/validation.md)。数値を出すときの設計の選択とその限界、公開 117 リポジトリで指標を確かめた結果（差が出た比較と出なかった比較の両方）を載せています
 - [verify が保証すること、しないこと](docs/verify-guarantees.md)。`grift verify` の保証の範囲を、偽装の手口ごとに整理しています
 - 出力の形式: [report-v2](docs/report-v2.md)、[report-v1](docs/report-schema.md)、[alignment](docs/alignment-schema.md)、[project](docs/project-schema.md)、[identity](docs/identity-schema.md)、[export](docs/export-schema.md)、[ローカル export の入力](docs/input-export-schema.md)
-- [変更履歴（CHANGELOG）](CHANGELOG.md)と、0.9.2 への[移行の注意](docs/migration-v092.md)
+- [変更履歴（CHANGELOG）](CHANGELOG.md)と、0.9.6 への[移行の注意](docs/migration-v096.md)
 
 製品サイトは [griftai.org](https://griftai.org) です。
 
