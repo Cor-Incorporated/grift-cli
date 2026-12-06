@@ -153,6 +153,14 @@ def _run_verify(args: argparse.Namespace) -> int:
     report = args.report or args.report_positional or GRIFT_DIR / "report.json"
     if report.is_dir() and (report / "me.json").is_file():
         report = report / "me.json"
+    elif report.is_dir() and (report / "me.md").is_file() and args.bundle is None:
+        # `grift me --out DIR` writes me.json only with --format both; without it the
+        # folder is not an actor collection either, so say what to run instead.
+        sys.stderr.write(
+            f"verify: {report} has me.md but no me.json. "
+            "Run grift me again with --format both to write the record that verify recomputes.\n"
+        )
+        return 2
     if args.bundle is None and report.is_file() and _is_person_document(report):
         return _run_person_verify(report, args)
     if args.bundle is None and report.name == "repo-report.json" and report.is_file():

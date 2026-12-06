@@ -33,7 +33,7 @@ grift verify me --identity me.toml --repos ~/src/flask ~/src/click ~/work/api
 
 - The summary opens with the record across projects: how many projects you changed production code in, your total changes and their period, the share of pooled production changes that also changed tests (from 20 pooled changes), and cross-project hypotheses
 - Then a table of how you contributed within each project: the areas you carried, as "your changes / all changes of the project". No other person's name or value appears
-- `--out DIR` writes `me.md`, the combined record `me.json` (`person-v1`) and one report-v2 per project under `repos/`. The project-wide report is not written, because it names other people
+- `--out DIR --format both` writes `me.md`, the combined record `me.json` (`person-v1`) and one report-v2 per project under `repos/`. Without `--format both` only `me.md` is written, and `grift verify` has nothing to recompute. The project-wide report is not written, because it names other people
 - `grift verify` recomputes every project record and the combined values when you pass the repositories with `--repos` in the recorded order
 - Only local repositories are read. grift never fetches a URL or looks for someone's repositories from an email ([ADR-0006](../adr/ADR-0006-person-across-repositories.md), Japanese)
 

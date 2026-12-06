@@ -123,6 +123,28 @@ def test_verify_needs_every_repository(projects: tuple[Path, Path], tmp_path: Pa
     assert code == 2 and "alpha, beta" in err
 
 
+def test_verify_says_how_to_get_me_json_when_only_markdown_was_written(
+    projects: tuple[Path, Path], tmp_path: Path
+) -> None:
+    """`grift me --out DIR` writes me.json only with --format both.
+
+    A receiver handed a folder holding me.md alone used to get "collection manifest
+    is missing", which names nothing they can act on.
+    """
+    out, identity = tmp_path / "me", tmp_path / "identity.toml"
+    code, _out, err = _run(
+        ["me", *map(str, projects), "--yes", "--email", EMAIL, "--save-identity", str(identity)]
+        + ["--out", str(out), "--as-of", "2025-04-01"]
+    )
+    assert code == 0, err
+    assert (out / "me.md").is_file() and not (out / "me.json").exists()
+    code, stdout, err = _run(
+        ["verify", str(out), "--identity", str(identity), "--repos", *map(str, projects)]
+    )
+    assert code == 2, (stdout, err)
+    assert "me.json" in err and "--format both" in err, err
+
+
 def _row(
     project: str, production: int, tested: int | None, first: str, last: str, months: int = 1
 ) -> dict:

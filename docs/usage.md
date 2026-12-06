@@ -33,7 +33,7 @@ grift verify me --identity me.toml --repos ~/src/flask ~/src/click ~/work/api
 
 - 1 枚の先頭に「プロジェクトをまたいだ記録（横軸）」を出します。中身は、本番のコードを変えたプロジェクトの数、変更の合計と期間、束ねた本番の変更のうちテストも変えた割合（束ねて 20 件以上のとき）、プロジェクトをまたいだ仮説です
 - 続けて「プロジェクトごとの関わり方（縦軸）」の表を出します。担った領域は「あなたの変更 / プロジェクト全体の変更」の件数です。ほかの人の名前や値は出しません
-- `--out DIR` には `me.md`、束ねた記録 `me.json`（`person-v1`）、プロジェクトごとの記録 `repos/<名前>.json`（report-v2）を書きます。プロジェクト全体の report は書きません（ほかの人の名前を含むため）
+- `--out DIR --format both` は、`me.md`、束ねた記録 `me.json`（`person-v1`）、プロジェクトごとの記録 `repos/<名前>.json`（report-v2）を書きます。`--format both` を付けないと `me.md` だけで、`grift verify` は計算し直せません。プロジェクト全体の report は書きません（ほかの人の名前を含むため）
 - `grift verify` は、`--repos` に記録した順で repo を渡すと、プロジェクトごとの記録と束ねた値を全部計算し直します
 - 手元にある repo だけを読みます。URL から取りに行くことや、メールから他人の repo を探すことはしません（[ADR-0006](adr/ADR-0006-person-across-repositories.md)）
 
