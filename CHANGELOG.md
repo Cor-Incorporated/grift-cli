@@ -18,6 +18,10 @@
 
 - `grift identity --init` の `canonical_id` の既定を、履歴でそのメールに記録された著者名から作るようにした。作り方は `grift repo` の actor 一覧と同じ `slug_author` なので、一覧で見た id と一致する。これまでは最初のメールのローカル部で、会社のアドレスだと `company` のような id になっていた。履歴にそのメールが無いときは、これまでどおりローカル部を使う。`--id` を渡せばそれが優先される（tests/test_v097_identity_default_id.py）
 
+### Fixed
+
+- 本人向けの文と根拠の表で、1 日に満たない間隔が「0.0 日」と表示されていた（0.9.6 の実例: 真ん中の値 0.0007 日、9 割のところ 0.0457 日）。小数第 1 位で 0.0 日に丸まる値は、時間（1.0〜1.2 時間）か分で出す。それ以外はこれまでどおり日で出す。JSON の値は変わらない（tests/test_v090_trait_units.py）
+
 ### Security
 
 - `grift repo --rev` と `grift verify` が、解析するリポジトリの設定に書かれたコマンドを実行していた。指定した版を `git worktree add` で取り出すときに、そのリポジトリの `.git/config` の smudge filter と `core.fsmonitor` が動いていた（0.9.6 で再現、2026-12-06）。取り出しと片付けのときは、hooks・fsmonitor・filter を止めて、保存されているとおりの中身を取り出す。既定の `grift repo` は、この取り出しを使わないので影響を受けない（tests/test_v097_checkout_safety.py）

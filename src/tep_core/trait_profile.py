@@ -68,6 +68,22 @@ def days_text(value: Decimal, *, ceiling: bool = False) -> str:
     return str(value.quantize(Decimal("0.1"), rounding=ROUND_CEILING if ceiling else ROUND_HALF_UP))
 
 
+def duration_text(value: Decimal) -> str:
+    """A gap with its unit: days to one decimal, or hours / minutes below 0.05 days.
+
+    A median gap of 0.0007 days used to read "0.0 日" (0.9.6, 2026-12-06), which
+    looks like no gap at all.  Below the first visible day decimal the same value
+    is shown in hours (1.0-1.2) or whole minutes, rounded half up.
+    """
+    day = days_text(value)
+    if day != "0.0":
+        return f"{day} 日"
+    hours = (value * 24).quantize(Decimal("0.1"), rounding=ROUND_HALF_UP)
+    if hours >= 1:
+        return f"{hours} 時間"
+    return f"{(value * 1440).quantize(Decimal(1), rounding=ROUND_HALF_UP)} 分"
+
+
 def share_count(share: Any, n: int) -> Decimal:
     """share × n, rounded half up: the count a rounded share stands for."""
     value = as_decimal(share) or Decimal(0)
@@ -166,8 +182,8 @@ def rhythm_sentences(rhythm: dict[str, Any]) -> list[str]:
         return [SENTENCES["rhythm_few"].format(n=n)]
     lead = rhythm_lead(rhythm)
     detail = SENTENCES["rhythm_detail"].format(
-        median=days_text(median),
-        p90=days_text(p90),
+        median=duration_text(median),
+        p90=duration_text(p90),
         n=n,
         burst=count_from_share(rhythm.get("burst_share_le_2d"), n),
         long=count_from_share(rhythm.get("long_gap_share_ge_30d"), n),

@@ -12,7 +12,7 @@ from typing import Any
 from tep_core.trait_profile import (
     as_decimal,
     as_int,
-    days_text,
+    duration_text,
     place_counts,
     process_counts,
     ranked_places,
@@ -97,9 +97,12 @@ def _rhythm_rows(rhythm: dict[str, Any], period: str) -> list[str]:
     long_gaps = share_count(rhythm.get("long_gap_share_ge_30d"), n)
     return [
         _row(
-            aspect, EVIDENCE_ROWS["rhythm_median"], days.format(days=days_text(median), n=n), period
+            aspect,
+            EVIDENCE_ROWS["rhythm_median"],
+            days.format(days=duration_text(median), n=n),
+            period,
         ),
-        _row(aspect, EVIDENCE_ROWS["rhythm_p90"], days.format(days=days_text(p90), n=n), _SAME),
+        _row(aspect, EVIDENCE_ROWS["rhythm_p90"], days.format(days=duration_text(p90), n=n), _SAME),
         _row(
             aspect,
             EVIDENCE_ROWS["rhythm_long"],

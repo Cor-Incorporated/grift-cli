@@ -115,7 +115,7 @@ A reason that could not be measured is written with a `PLAIN_REASONS` row. A rea
 | `place_tests_only` | Parts changed (work surface) | Denominator of 20 or more and every change touched tests only | {scope} {n} 件はどれもテストのファイルの変更でした。テストは「テストの付け方」で数えています。 |
 | `rhythm_steady` | Pace of change (change rhythm) | 20 to 9,999 gaps; no gap of 30 days or more and the 90th percentile within 7 days | 間をあまり空けずに出す進め方です。 |
 | `rhythm_bursty` | Pace of change (change rhythm) | 20 to 9,999 gaps; at least one gap of 30 days or more and half or more of the gaps within 2 days | 続けて出す時期と、長く空く時期がある進め方です。 |
-| `rhythm_detail` | Pace of change (change rhythm) | 20 gaps or more, with or without a lead sentence | 変更と変更の間隔は、真ん中の値が {median} 日、短い順に並べて 9 割のところが {p90} 日でした。間隔 {n} 回のうち、2 日以内が {burst} 回、30 日以上が {long} 回です。 |
+| `rhythm_detail` | Pace of change (change rhythm) | 20 gaps or more, with or without a lead sentence | 変更と変更の間隔は、真ん中の値が {median}、短い順に並べて 9 割のところが {p90}でした。間隔 {n} 回のうち、2 日以内が {burst} 回、30 日以上が {long} 回です。 |
 | `rhythm_few` | Pace of change (change rhythm) | Fewer than 20 gaps | 変更と変更の間隔が 20 回に届かないため、この観点の文は出していません（{n} 回）。 |
 | `rhythm_not_observed` | Pace of change (change rhythm) | The change rhythm is not_observed | 変更の間隔は、この記録からは測れませんでした（理由: {reason}）。 |
 | `verify_lead` | How tests are added (verification profile) | The share of changes that touched a test file is observed (20 changes or more) | テストのファイルも一緒に変えた変更が、{n} 件のうち {c} 件あります。 |
@@ -324,7 +324,7 @@ A reason that could not be measured is written with a `PLAIN_REASONS` row. A rea
 | `window` | {start}〜{end} |
 | `count_of` | {n} 件中 {c} 件 |
 | `gaps_of` | 間隔 {n} 回中 {c} 回 |
-| `days_with_gaps` | {days} 日（間隔 {n} 回） |
+| `days_with_gaps` | {days}（間隔 {n} 回） |
 | `count_list` | {n} 件中 {values} |
 | `count_unit` | {c} 件 |
 | `count_times` | {c} 回 |
