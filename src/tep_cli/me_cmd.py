@@ -385,6 +385,39 @@ def _write(args: Namespace, markdown: str, document: dict, actor_reports: list[t
     return 0
 
 
+def _one_per_history(
+    repos: list[Path],
+    names: list[str],
+    counted: list[tuple[str, list[tuple[str, int]]]],
+    rev: str | None,
+) -> tuple[list[Path], list[str], list[tuple[str, list[tuple[str, int]]]], list[str]]:
+    """Keep one checkout per history (ADR-0008 R2): the one holding the most of the
+    person's commits, the first given on a tie. Commits that only another checkout of
+    the same history holds (another branch) are not counted; the note says so."""
+
+    from tep_core.checkouts import group_by_history
+
+    kept: list[int] = []
+    notes: list[str] = []
+    for members in group_by_history(repos, rev):
+        best = max(members, key=lambda i: (sum(count for _e, count in counted[i][1]), -i))
+        kept.append(best)
+        others = [names[i] for i in members if i != best]
+        if others:
+            notes.append(
+                f"{names[best]} と {'、'.join(others)} は根元の変更が同じ履歴なので、1 つの"
+                f"プロジェクトとして数えます（数えるのは {names[best]}。ほかの作業木にだけある"
+                "変更は数えません）。"
+            )
+    kept.sort()
+    return (
+        [repos[i] for i in kept],
+        [names[i] for i in kept],
+        [counted[i] for i in kept],
+        notes,
+    )
+
+
 def run_me(args: Namespace) -> int:
     repos: list[Path] = list(getattr(args, "repos", None) or [Path(".")])
     for repo in repos:
@@ -412,6 +445,11 @@ def run_me(args: Namespace) -> int:
             canonical_id = canonical_id or _canonical_id(args, repo, emails)
     except GitError as exc:
         return _fail(str(exc))
+    repos, names, counted_by_repo, merged = _one_per_history(
+        repos, names, counted_by_repo, getattr(args, "rev", None)
+    )
+    for note in merged:
+        sys.stderr.write(note + "\n")
     if not any(count for _name, rows in counted_by_repo for _email, count in rows):
         return _fail(
             "このメールで書かれた変更が見つかりません。`grift identity --list` で"
