@@ -404,8 +404,6 @@ def test_default_selects_every_registered_offline_scenario_in_stable_order(
         defaults
         == registered
         == [
-            "R01-benevolent-director",
-            "R02-grift-landing-blueprint",
             "R03-shallow-history",
             "R04-grift-cli-baseline",
             "R07-voicevox",
@@ -444,7 +442,7 @@ def test_default_selects_every_registered_offline_scenario_in_stable_order(
     }
     with pytest.raises(matrix.ScenarioContractError, match="not selected"):
         matrix._parse_source_overrides(
-            [f"R01-benevolent-director={tmp_path}"],
+            [f"R03-shallow-history={tmp_path}"],
             selected_ids={"R07-voicevox"},
         )
 
@@ -496,7 +494,7 @@ def test_shallow_clone_detection_names_the_missing_runner_commit(tmp_path: Path)
     assert _shallow_clone_missing(source, ["0" * 40]) is None
 
 
-def test_checked_in_registry_closes_all_six_offline_results() -> None:
+def test_checked_in_registry_closes_all_four_offline_results() -> None:
     root = Path(__file__).resolve().parents[1] / "evidence" / "v060" / "scenarios"
     reason = _shallow_clone_missing(root.parents[2], _recorded_runner_commits(root))
     if reason is not None:
@@ -505,16 +503,14 @@ def test_checked_in_registry_closes_all_six_offline_results() -> None:
     assert matrix.main(["--verify-registry", "--output-root", str(root)]) == 0
     manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
     assert [row["id"] for row in manifest["scenarios"]] == [
-        "R01-benevolent-director",
-        "R02-grift-landing-blueprint",
         "R03-shallow-history",
         "R04-grift-cli-baseline",
         "R07-voicevox",
         "R08-kilo",
     ]
     assert summary["counts"] == {
-        "total": 6,
-        "pass": 6,
+        "total": 4,
+        "pass": 4,
         "fail": 0,
         "not_proven": 0,
         "source_drift": 0,

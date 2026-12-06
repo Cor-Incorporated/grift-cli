@@ -229,25 +229,17 @@ class ScenarioSpec:
     shallow_depth: int | None = None
 
 
+# R01-benevolent-director and R02-grift-landing-blueprint were retired on 2026-12-06:
+# their source repositories (BenevolentDirector, grift-landing-blueprint) no longer exist,
+# so their results can never be recomputed. Their last recorded results stay in the Git
+# history of evidence/v060/scenarios (public main 93ad902). Registering them again would
+# bind the registry to inputs nobody can check.
+RETIRED_SCENARIOS: dict[str, str] = {
+    "R01-benevolent-director": "source repository deleted (2026-12-06)",
+    "R02-grift-landing-blueprint": "source repository deleted (2026-12-06)",
+}
+
 LOCAL_SCENARIOS: tuple[ScenarioSpec, ...] = (
-    ScenarioSpec(
-        scenario_id="R01-benevolent-director",
-        tier="local",
-        repo_relative="BenevolentDirector",
-        target_oid="a650ffa6b5921b93fcc32398ab01e0043ce962ec",
-        expected=ExpectedCounts(total=3994, nonmerge=2607, merge=1387, actors=3),
-        timeout_seconds=600,
-        expected_complete=True,
-    ),
-    ScenarioSpec(
-        scenario_id="R02-grift-landing-blueprint",
-        tier="local",
-        repo_relative="grift-landing-blueprint",
-        target_oid="7efd09e22d06caa813149af891ae2001bebf6cb4",
-        expected=ExpectedCounts(total=54, nonmerge=34, merge=20, actors=2),
-        timeout_seconds=180,
-        expected_complete=True,
-    ),
     ScenarioSpec(
         scenario_id="R03-shallow-history",
         tier="local",
@@ -825,7 +817,7 @@ def _git_count(repo: Path, target_oid: str, *filters: str) -> int:
 def _expected_window(repo: Path, target_oid: str) -> dict[str, Any]:
     # The UTC day of the target's author time, as grift takes the observation
     # date without --as-of since 0.9.0. `%as` (the author's local day) moved
-    # R01 a day later: authored 00:51 JST is 15:51 UTC the day before. An
+    # the retired R01 a day later: authored 00:51 JST is 15:51 UTC the day before. An
     # ancestor authored later does not move it (as in grift; 0.9.2).
     # One author time per line. The error names the first line that is not one
     # (cut to 40 characters) and how many were read, not a slice of a list.
@@ -2145,7 +2137,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "--scenario",
         action="append",
         default=[],
-        help="Scenario ID to run (repeatable; default: all six registered local scenarios).",
+        help="Scenario ID to run (repeatable; default: all four registered local scenarios).",
     )
     parser.add_argument(
         "--cloudflare-bundle",

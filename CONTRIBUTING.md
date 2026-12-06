@@ -109,7 +109,7 @@ CI（`.github/workflows/ci.yml`）の job と、落ちたときに見る場所:
 
 | # | 証跡 | 見るテスト / CI | 検証コマンド | 再生成（意図した変更のとき） |
 |---|---|---|---|---|
-| 1 | `evidence/v060/scenarios`（private registry、R0x 6 本） | `tests/test_v060_scenario_matrix.py` | `python scripts/v060_scenario_matrix.py --verify-registry --output-root evidence/v060/scenarios` | `python scripts/v060_scenario_matrix.py --output-root evidence/v060/scenarios --replace` |
+| 1 | `evidence/v060/scenarios`（private registry、R0x 4 本。R01・R02 は元の repo が無くなったので 2026-12-06 に退役） | `tests/test_v060_scenario_matrix.py` | `python scripts/v060_scenario_matrix.py --verify-registry --output-root evidence/v060/scenarios` | `python scripts/v060_scenario_matrix.py --output-root evidence/v060/scenarios --replace` |
 | 2 | `evidence/v060/scenarios-public`（digest-only registry、P01〜P03） | CI `v060-golden`、`tests/test_v060_public_registry_export.py` | `python scripts/v060_scenario_matrix.py --verify-registry --digest-only --output-root evidence/v060/scenarios-public` | provider live gate の PR tier: `python scripts/v060_provider_live_gate.py --tier pr --registry-output evidence/v060/scenarios-public --replace-registry`（公開 repo への read-only fetch を伴う） |
 | 3 | `evidence/v070/benchmark.json`（この repo 自身の履歴を `PINNED_OID` で測る） | `tests/test_v070_benchmark.py` | `python scripts/v070_benchmark.py` | `python scripts/v070_benchmark.py --write` |
 | 4 | `benchmarks/v060/golden`（expected / manifest / migrations）と `DEFINITION_VERSION` | CI `v060-golden`、`scripts/v060_golden.py` | `python scripts/v060_golden.py --result /tmp/v060-golden-result.json` | 出力が正当に変わるなら `src/tep_core/version.py` の `DEFINITION_VERSION` を上げ、expected を更新。`DEFINITION_VERSION` を上げると、前の版で保存した report は `grift verify` で `CANNOT_VERIFY` になる |
