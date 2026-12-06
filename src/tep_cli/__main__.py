@@ -10,6 +10,7 @@ from pathlib import Path
 
 from tep_cli.benchmark_cmd import run_benchmark
 from tep_cli.identity_cmd import run_identity
+from tep_cli.me_cmd import run_me
 from tep_cli.options import build_parser
 from tep_cli.subject import run_actor, run_align, run_project, run_repo
 from tep_core.analyze import analyze_repository
@@ -1264,6 +1265,8 @@ def main(argv: list[str] | None = None) -> int:
         return run_benchmark(args)
     if args.command == "identity":
         return run_identity(args)
+    if args.command == "me":
+        return run_me(args)
     parser.error("unknown command")
     return 2
 

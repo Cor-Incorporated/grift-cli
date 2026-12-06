@@ -6,6 +6,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- `grift me`: 自分の記録から本人向けの 1 枚を 1 コマンドで作る。`git config user.email`（または `--email`）で自分の変更を探し、数えるメールと件数を画面に出して `yes` の入力を求める（非対話の環境では `--yes`）。そのあと、メールの digest と同意の記録だけを書いた identity で `grift actor` を実行する。計算は手元だけで行う。`--save-identity FILE` で identity を残すと、受け取った人が `grift verify` で検算できる。0.9.6 では、同じ 1 枚を出すのに `grift identity --init`・ファイルの 2 行を手で書き換える・`grift actor` の 3 手が要った（tests/test_v097_me.py）
+
 ### Changed
 
 - 同意の記録がある `grift actor` の Markdown を、本人向けの 1 枚だけにした。内容は、進め方の文、この記録の使い方、面談で確かめたいこと、根拠の表、共有するときの条件、分析 SHA と定義版。技術的な記録（「TEP 証拠レポート」）は `--detail` を付けると後ろに続く。JSON は変わらないので、`grift verify` の結果も変わらない。同意の記録が無いときは、これまでどおり技術的な記録を出す。0.9.6 で本人向けの節は 71 行、そのあとに技術的な記録が 110 行続いていた（tests/test_v097_actor_summary.py）

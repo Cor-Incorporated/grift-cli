@@ -4,6 +4,24 @@
 
 出力の数値の読み方は [metrics-guide.md](metrics-guide.md)、report-v2 の構成は [report-v2.md](report-v2.md) にあります。
 
+## 自分の記録を 1 コマンドでまとめる（`grift me`・0.9.7）
+
+自分のリポジトリで次を実行すると、本人向けの 1 枚（進め方の文・面談で確かめたいこと・根拠の表）が出ます。
+
+```bash
+grift me                                                        # 今いるリポジトリ
+grift me --save-identity .tep/identity.toml --format both --out me   # 渡すために保存する
+```
+
+1. `git config user.email`（または `--email`）で、あなたの変更を探します
+2. 数えるメールと件数を画面に出し、`yes` の入力を求めます。非対話の環境では `--yes` が要ります
+3. メールの digest と同意の記録（`consent = "recorded-explicit-consent"`、`authority = "subject-authorization"`）だけを書いた identity で、`grift actor` を実行します
+
+- 計算は手元だけで行い、どこにも送りません
+- id の既定は、`grift repo` の actor 一覧と同じ作り方で、あなたの著者名から作ります。`--id` で変えられます
+- 受け取った人に JSON を検算してもらうときは、`--save-identity FILE` で identity を保存して一緒に渡します（生のメールは含みません）。`grift verify me.json --repo REPO --identity FILE` で計算し直せます
+- 同意できるのは本人だけです。ほかの人の変更に `grift me` で同意することはできません（[利用規範](norms.md) 4 条）
+
 ## 1 人の記録と案件の要求を並べる
 
 ```bash
@@ -69,6 +87,7 @@ v0.6 からの基本の入口は **対象** を名前にしたコマンドです
 
 | コマンド | 動作 |
 |---|---|
+| `grift me` | 自分の変更を探し、`yes` の入力で同意を記録して、本人向けの 1 枚を出す（report-v2 の actor 観測。0.9.7） |
 | `grift repo` | Git working tree を観測（report-v2, repo scope） |
 | `grift actor ID` | stdout / `--out FILE.json|FILE.md` は1つの canonical_id のbasis-aware actor観測（report-v2）。`--out DIR` はexplicit strict collection。pattern 推測と `--export` はしない |
 | `grift project` | 観測した運用の形、または `--requirements` の宣言（project-v1）。混ぜない。Git-only では review/issue 運用は未観測 |

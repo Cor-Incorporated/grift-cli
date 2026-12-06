@@ -4,6 +4,24 @@ This page continues from "Try it" in the [README](../../README.en.md). grift is 
 
 How to read the numbers: [metrics-guide.md](metrics-guide.md). The report-v2 layout: [report-v2.md](../report-v2.md) (Japanese).
 
+## Your own record in one command (`grift me`, 0.9.7)
+
+Run this in your own repository to get the person-facing summary (sentences on how you work, questions for an interview, the evidence table).
+
+```bash
+grift me                                                        # the repository you are in
+grift me --save-identity .tep/identity.toml --format both --out me   # keep it to hand over
+```
+
+1. It finds your commits by `git config user.email` (or `--email`)
+2. It shows which emails and how many commits it will count, and asks you to type `yes`. Non-interactive runs need `--yes`
+3. It runs `grift actor` with an identity that holds only email digests and your consent (`consent = "recorded-explicit-consent"`, `authority = "subject-authorization"`)
+
+- Everything is computed locally; nothing is sent anywhere
+- The id defaults to the one the actor list of `grift repo` shows for your author name. Change it with `--id`
+- To let a receiver recompute the JSON, keep the identity with `--save-identity FILE` and hand it over too (it holds no raw email). They run `grift verify me.json --repo REPO --identity FILE`
+- Only you can consent for yourself. `grift me` cannot consent for someone else's commits ([norms](norms.md), section 4)
+
 ## One person's record next to a project's requirements
 
 ```bash
@@ -69,6 +87,7 @@ Since v0.6 the main entry points name the **subject**. `--out` is required to sa
 
 | Command | Action |
 |---|---|
+| `grift me` | Find your commits, record your consent when you type `yes`, and write your person-facing summary (`report-v2` actor observation, 0.9.7) |
 | `grift repo` | Observe a git working tree (`report-v2`, repo scope) |
 | `grift actor ID` | stdout / `--out FILE.json|FILE.md` is a basis-aware observation for one `canonical_id` (`report-v2`); `--out DIR` is an explicit strict collection. No pattern guessing, no `--export` |
 | `grift project` | Observed operating signature and/or declared requirements (`project-v1`). Git-only does not observe review/issue operations |

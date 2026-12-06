@@ -900,6 +900,57 @@ def _add_portfolio_parser(sub: argparse._SubParsersAction) -> None:
     )
 
 
+def _add_me_parser(sub: argparse._SubParsersAction) -> None:
+    parser = sub.add_parser(
+        "me",
+        help="Your own summary in one command: find your commits, ask your consent, summarize",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog=(
+            "Finds your commits by `git config user.email` (or --email), shows which emails\n"
+            "and how many commits it will count, and asks you to type yes. Then it runs\n"
+            "`grift actor` with an identity file that records only email digests and your\n"
+            "consent. Nothing leaves this machine. Non-interactive runs need --yes.\n"
+            "Examples:\n"
+            "  grift me\n"
+            "  grift me --save-identity .tep/identity.toml --format both --out me\n"
+        ),
+    )
+    parser.add_argument(
+        "repo", type=Path, nargs="?", default=None, help="Git working tree (default: .)"
+    )
+    parser.add_argument(
+        "--email",
+        action="append",
+        default=None,
+        metavar="EMAIL",
+        dest="emails",
+        help="Your author email; repeatable (default: git config user.email)",
+    )
+    parser.add_argument(
+        "--id",
+        default=None,
+        dest="canonical_id",
+        help="Your id (default: the actor-table id of your author name)",
+    )
+    parser.add_argument(
+        "--yes",
+        action="store_true",
+        help="Record your consent without the prompt (required when not interactive)",
+    )
+    parser.add_argument(
+        "--save-identity",
+        type=Path,
+        default=None,
+        metavar="FILE",
+        help="Also keep the identity file (digests only) so others can run grift verify",
+    )
+    add_format_out(parser, default_format="md")
+    add_as_of(parser)
+    add_disclosure_level(parser)
+    add_detail(parser)
+    parser.add_argument("--rev", default=None, help="Observe this revision instead of HEAD")
+
+
 def _add_identity_parser(sub: argparse._SubParsersAction) -> None:
     parser = sub.add_parser(
         "identity",
@@ -978,6 +1029,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--version", action="version", version=f"grift {__version__}")
     sub = parser.add_subparsers(dest="command", required=True)
+    _add_me_parser(sub)
     _add_repo_parser(sub)
     _add_actor_parser(sub)
     _add_project_parser(sub)
