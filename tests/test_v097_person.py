@@ -123,7 +123,9 @@ def test_verify_needs_every_repository(projects: tuple[Path, Path], tmp_path: Pa
     assert code == 2 and "alpha, beta" in err
 
 
-def _row(project: str, production: int, tested: int | None, first: str, last: str) -> dict:
+def _row(
+    project: str, production: int, tested: int | None, first: str, last: str, months: int = 1
+) -> dict:
     return {
         "project": project,
         "person_commits": production,
@@ -131,12 +133,13 @@ def _row(project: str, production: int, tested: int | None, first: str, last: st
         "production_with_tests": tested,
         "first_date": first,
         "last_date": last,
+        "active_months": months,
         "main_language": "py",
     }
 
 
-@pytest.mark.parametrize(("projects_with_code", "shown"), [(3, True), (2, False)])
-def test_many_projects_needs_three(projects_with_code: int, shown: bool) -> None:
+@pytest.mark.parametrize(("projects_with_code", "shown"), [(4, True), (3, False)])
+def test_many_projects_needs_four(projects_with_code: int, shown: bool) -> None:
     rows = [
         _row(f"p{index}", 5, 0, "2025-01-01", "2025-01-02") for index in range(projects_with_code)
     ]
@@ -162,13 +165,19 @@ def test_tests_across_projects_edges() -> None:
     assert cross_repo(small)["pooled_production_with_tests"] is None
 
 
-def test_long_tenure_edges() -> None:
-    assert "long_tenure" in cross_hypotheses(
-        cross_repo([_row("a", 5, 0, "2024-01-01", "2024-12-31")])
-    )
-    assert "long_tenure" not in cross_hypotheses(
-        cross_repo([_row("a", 5, 0, "2024-01-01", "2024-12-30")])
-    )
+@pytest.mark.parametrize(
+    ("first", "last", "months", "shown"),
+    [
+        ("2024-01-01", "2024-12-31", 6, True),
+        ("2024-01-01", "2024-12-30", 6, False),
+        ("2024-01-01", "2024-12-31", 5, False),
+    ],
+)
+def test_long_tenure_needs_a_year_and_six_active_months(
+    first: str, last: str, months: int, shown: bool
+) -> None:
+    rows = [_row("a", 5, 0, first, last, months)]
+    assert ("long_tenure" in cross_hypotheses(cross_repo(rows))) is shown
 
 
 def test_cross_wording_passes_the_template_vocabulary_gates() -> None:

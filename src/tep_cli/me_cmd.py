@@ -174,8 +174,8 @@ def recompute_person(document: dict, repos: list[Path], identity: Path) -> dict:
     for project, repo in zip(projects, repos):
         actor_report, repo_report = _analyze(repo, canonical_id, emails_digest_only, args)
         digest = digest or (actor_report.get("provenance") or {}).get("identity_digest")
-        first, last = _identity_date_range(repo, identity)
-        rows.append(vertical_row(project.get("project"), actor_report, repo_report, first, last))
+        first, last, months = _identity_date_range(repo, identity)
+        rows.append(vertical_row(project.get("project"), actor_report, repo_report, first, last, months))
     return build_person(
         canonical_id,
         rows,
@@ -186,7 +186,7 @@ def recompute_person(document: dict, repos: list[Path], identity: Path) -> dict:
     )
 
 
-def _identity_date_range(repo: Path, identity: Path) -> tuple[str | None, str | None]:
+def _identity_date_range(repo: Path, identity: Path) -> tuple[str | None, str | None, int]:
     """First and last dates of commits whose email digest is in the identity file."""
 
     from tep_core.identity import email_identity_sha256, load_identity, normalize_email
@@ -199,7 +199,9 @@ def _identity_date_range(repo: Path, identity: Path) -> tuple[str | None, str | 
         if "\x00" in line
         and email_identity_sha256(normalize_email(line.split("\x00", 1)[0])) in digests
     )
-    return (dates[0], dates[-1]) if dates else (None, None)
+    if not dates:
+        return None, None, 0
+    return dates[0], dates[-1], len({day[:7] for day in dates})
 
 
 def _common_flags(args: Namespace) -> list[str]:
@@ -386,8 +388,8 @@ def run_me(args: Namespace) -> int:
                 actor_report, repo_report = _analyze(repo, canonical_id, identity, args)
             except RuntimeError as exc:
                 return _fail(str(exc))
-            first, last = _identity_date_range(repo, identity)
-            rows.append(vertical_row(name, actor_report, repo_report, first, last))
+            first, last, months = _identity_date_range(repo, identity)
+            rows.append(vertical_row(name, actor_report, repo_report, first, last, months))
             summaries.append((name, render_markdown(actor_report, detail=bool(getattr(args, "detail", False)))))
             actor_reports.append((name, actor_report))
     person = build_person(

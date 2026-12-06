@@ -30,12 +30,12 @@ AREAS = (
 )
 
 CROSS_THRESHOLDS: dict[str, str] = {
-    "many_projects": "本番のコードを変えたプロジェクトが 3 つ以上",
+    "many_projects": "本番のコードを変えたプロジェクトが 4 つ以上",
     "tests_across_projects": (
         "束ねて本番の変更が 20 件以上、そのうちテストも変えた割合が 30% 以上、"
         "本番のコードを変えたプロジェクトが 2 つ以上"
     ),
-    "long_tenure": "1 つのプロジェクトで、最初と最後の変更が 365 日以上離れている",
+    "long_tenure": "1 つのプロジェクトで、最初と最後の変更が 365 日以上離れ、変更した月が 6 か月以上",
 }
 CROSS_HYPOTHESES: dict[str, str] = {
     "many_projects": "複数のプロジェクトに入って、本番のコードを変えてきた傾向が推定されます。",
@@ -94,6 +94,7 @@ def vertical_row(
     repo_report: dict[str, Any],
     first_date: str | None,
     last_date: str | None,
+    active_months: int | None = None,
 ) -> dict[str, Any]:
     """One project as seen from the person (縦軸). Counts only; no other person appears."""
 
@@ -124,6 +125,7 @@ def vertical_row(
         else None,
         "first_date": first_date,
         "last_date": last_date,
+        "active_months": active_months,
     }
 
 
@@ -148,6 +150,12 @@ def cross_repo(rows: list[dict[str, Any]]) -> dict[str, Any]:
     longest = max(
         (_days_between(row["first_date"], row["last_date"]) or 0 for row in rows), default=0
     )
+    sustained = [
+        row["project"]
+        for row in rows
+        if (_days_between(row["first_date"], row["last_date"]) or 0) >= 365
+        and (row.get("active_months") or 0) >= 6
+    ]
     return {
         "projects": len(rows),
         "projects_with_production_changes": len(with_production),
@@ -155,6 +163,7 @@ def cross_repo(rows: list[dict[str, Any]]) -> dict[str, Any]:
         "first_date": firsts[0] if firsts else None,
         "last_date": lasts[-1] if lasts else None,
         "longest_project_span_days": longest,
+        "sustained_projects": sustained,
         "pooled_production_commits": pooled_production,
         "pooled_production_with_tests": pooled_tests if pooled_production >= MIN_POOLED else None,
         "main_languages": sorted({row["main_language"] for row in rows if row["main_language"]}),
@@ -165,7 +174,9 @@ def cross_hypotheses(summary: dict[str, Any]) -> list[str]:
     """Keys of the cross-repository hypotheses that apply, in a fixed order."""
 
     keys: list[str] = []
-    if summary["projects_with_production_changes"] >= 3:
+    # Calibrated on 93 people who wrote in 3+ of 9 public Python repositories
+    # (2026-12-06): 3+ projects fired for 68 (73%); 4+ fires for 30 (32%).
+    if summary["projects_with_production_changes"] >= 4:
         keys.append("many_projects")
     pooled, tested = summary["pooled_production_commits"], summary["pooled_production_with_tests"]
     if (
@@ -175,7 +186,9 @@ def cross_hypotheses(summary: dict[str, Any]) -> list[str]:
         and summary["projects_with_production_changes"] >= 2
     ):
         keys.append("tests_across_projects")
-    if summary["longest_project_span_days"] >= 365:
+    # Same population: a 365-day span alone fired for 51 (55%); with 6+ active
+    # months it fires for 23 (24%).
+    if summary["sustained_projects"]:
         keys.append("long_tenure")
     return keys
 
@@ -302,10 +315,15 @@ def _cross_basis(key: str, person: dict[str, Any]) -> tuple[str, int]:
     if key == "tests_across_projects":
         tested = summary["pooled_production_with_tests"] or 0
         return (f"束ねた本番の変更 {pooled} 件のうち {tested} 件（{_percent(tested, pooled)}%）", pooled)
-    longest = max(rows, key=lambda row: _days_between(row["first_date"], row["last_date"]) or 0)
+    sustained = [row for row in rows if row["project"] in summary["sustained_projects"]]
+    longest = max(
+        sustained, key=lambda row: _days_between(row["first_date"], row["last_date"]) or 0
+    )
+    days = _days_between(longest["first_date"], longest["last_date"])
     return (
         f"{longest['project']} で {longest['first_date']}〜{longest['last_date']}"
-        f"（{summary['longest_project_span_days']} 日、変更 {longest['person_commits']} 件）",
+        f"（{days} 日、変更した月 {longest['active_months']} か月、"
+        f"変更 {longest['person_commits']} 件）",
         longest["person_commits"],
     )
 
