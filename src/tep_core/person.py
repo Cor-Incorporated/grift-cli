@@ -12,7 +12,8 @@ from __future__ import annotations
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
-from tep_core.patterns import evaluate, pattern_lines, undecidable
+from tep_core.patterns import evaluate, pattern_lines, period_reasons
+from tep_core.workflow import STYLE_NAMES
 from tep_core.trait_tables import PLACE_NAMES
 
 PERSON_SCHEMA_VERSION = "person-v1"
@@ -79,6 +80,7 @@ def vertical_row(
     project: dict[str, Any],
     actor_report: dict[str, Any],
     repo_report: dict[str, Any],
+    integration_style: str | None = None,
 ) -> dict[str, Any]:
     """One project as seen from the person (縦軸). Counts only; no other person appears.
 
@@ -109,9 +111,26 @@ def vertical_row(
         "first_date": person.get("first_day"),
         "last_date": person.get("last_day"),
         "active_months": person.get("active_months"),
+        "integration_style": integration_style,
         "timeline": person,
-        "patterns": evaluate(person),
+        "patterns": evaluate(person, integration_visible=_integration_visible(integration_style)),
     }
+
+
+def _integration_visible(style: str | None) -> bool:
+    return style in (None, "merge_commits")
+
+
+def _integration_reason(style: str | None) -> list[tuple[str, str]]:
+    if _integration_visible(style) or style == "no_changes":
+        return []
+    return [
+        (
+            "integrator",
+            f"取り込みが git に残らない進め方（{STYLE_NAMES.get(str(style), style)}）の"
+            "プロジェクトなので、判断できません",
+        )
+    ]
 
 
 def _days_between(first: str | None, last: str | None) -> int | None:
@@ -207,7 +226,12 @@ def build_person(
         "cross_repo": summary,
         "cross_hypotheses": cross_hypotheses(summary),
         "timeline_across": pooled,
-        "patterns_across": evaluate(pooled) if len(rows) >= 2 else [],
+        "patterns_across": evaluate(
+            pooled,
+            integration_visible=all(_integration_visible(row.get("integration_style")) for row in rows),
+        )
+        if len(rows) >= 2
+        else [],
     }
 
 
@@ -238,25 +262,77 @@ def vertical_lines(person: dict[str, Any]) -> list[str]:
         "",
         "担った領域は「あなたの変更 / プロジェクト全体の変更」の件数です。ほかの人の名前や値は出しません。",
         "",
-        "| プロジェクト | 主な言語 | あなたの変更 / 全体 | 担った領域（あなた / 全体） | 期間 | 本番の変更にテストも添えた割合 |",
-        "|---|---|---:|---|---|---|",
+        "| プロジェクト | 主な言語 | あなたの変更 / 全体 | 担った領域（あなた / 全体） | 期間 | 本番の変更にテストも添えた割合 | 取り込み方 |",
+        "|---|---|---:|---|---|---|---|",
     ]
     for row in person["projects"]:
         lines.append(
             f"| {row['project']} | {row['main_language'] or '—'} | "
             f"{row['person_commits']} / {row['project_commits']} | {_area_text(row)} | "
-            f"{_period(row)} | {_tests(row)} |"
+            f"{_period(row)} | {_tests(row)} | "
+            f"{STYLE_NAMES.get(str(row.get('integration_style')), '—')} |"
         )
     lines += ["", *window_lines(person.get("window") or {}), ""]
+    lines += cue_lines(person)
     window = person.get("window") or {}
     for row in person["projects"]:
         lines += pattern_lines(
             row.get("patterns") or [],
             f"### {row['project']} で見られる傾向",
-            cannot_judge=undecidable(window.get("period_days")),
-            period_days=window.get("period_days"),
+            cannot_judge=period_reasons(window.get("period_days"))
+            + _integration_reason(row.get("integration_style")),
         )
     return lines
+
+
+def _cross_integration_reason(person: dict[str, Any]) -> list[tuple[str, str]]:
+    rows = person.get("projects") or []
+    if all(_integration_visible(row.get("integration_style")) for row in rows):
+        return []
+    return [
+        (
+            "integrator",
+            "取り込みが git に残らない進め方のプロジェクトを含むので、プロジェクトをまたいでは"
+            "判断できません",
+        )
+    ]
+
+
+def cue_lines(person: dict[str, Any]) -> list[str]:
+    """Signs that some counted changes may be someone else's (ADR-0008 R5); cues to
+    check, never verdicts."""
+
+    lines: list[str] = []
+    for row in person.get("projects") or []:
+        cue = row.get("copy_checks") or {}
+        name = row["project"]
+        if cue.get("same_patch_as_others"):
+            against = "、".join(
+                part
+                for part, used in (
+                    ("ほかのプロジェクト", cue.get("compared_with_projects")),
+                    ("--parent-repo", cue.get("compared_with_parent")),
+                )
+                if used
+            )
+            lines.append(
+                f"- {name}: あなたの変更のうち {cue['same_patch_as_others']} 件が、ほかの人の変更と"
+                f"同じ差分でした（比べた相手: {against}）。この件数は表と傾向から外しています"
+                "（下の各プロジェクトの節には含まれます）。"
+            )
+        if cue.get("authored_before_root"):
+            lines.append(
+                f"- {name}: この repo の最初の変更（{cue.get('first_root_day')}）より前の日付の変更が"
+                f" {cue['authored_before_root']} 件あります。ほかの履歴から持ち込んだ変更かもしれません。"
+            )
+        if cue.get("bulk_root_files"):
+            lines.append(
+                f"- {name}: 最初の変更で {cue['bulk_root_files']} 個のファイルをまとめて足しています。"
+                "ほかから持ち込んだコードかもしれません（自分のプロジェクトのひな形でも起きます）。"
+            )
+    if not lines:
+        return []
+    return ["### 確かめてほしい点", "", *lines, ""]
 
 
 def window_lines(window: dict[str, Any]) -> list[str]:
@@ -329,8 +405,7 @@ def cross_lines(person: dict[str, Any]) -> list[str]:
             *pattern_lines(
                 across,
                 "### プロジェクトをまたいで見られる傾向",
-                cannot_judge=undecidable(window.get("period_days")),
-                period_days=window.get("period_days"),
+                cannot_judge=period_reasons(window.get("period_days")) + _cross_integration_reason(person),
             ),
         ]
     return [*lines, ""]
@@ -371,6 +446,7 @@ __all__ = [
     "CROSS_THRESHOLDS",
     "PERSON_SCHEMA_VERSION",
     "build_person",
+    "cue_lines",
     "cross_hypotheses",
     "cross_lines",
     "cross_repo",

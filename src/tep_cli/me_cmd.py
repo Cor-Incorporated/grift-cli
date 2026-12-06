@@ -18,6 +18,7 @@ so `grift verify` recomputes it with the saved identity file.
 
 from __future__ import annotations
 
+import subprocess
 import sys
 import tempfile
 from argparse import Namespace
@@ -57,6 +58,30 @@ def consented_identity(canonical_id: str, emails: list[str]) -> str:
     ).replace(f'# authority = "{SUBJECT_AUTHORITY}"', f'authority = "{SUBJECT_AUTHORITY}"')
 
 
+def _mailmap_aliases(repo: Path, given: set[str]) -> set[str]:
+    """Emails the repository's .mailmap (at HEAD) joins to one of the given emails.
+
+    The repository declares them the same person; grift me still counts only what the
+    person adds with --email, as `grift actor` counts identity emails only.
+    """
+
+    from tep_core.attribution import read_mailmap_at_revision
+    from tep_core.identity import normalize_email
+
+    try:
+        entries = read_mailmap_at_revision(repo, "HEAD").entries
+    except (GitError, ValueError, OSError, subprocess.TimeoutExpired):
+        return set()
+    found: set[str] = set()
+    for entry in entries:
+        canonical, alias = normalize_email(entry.canonical_email), normalize_email(entry.alias_email)
+        if canonical in given:
+            found.add(alias)
+        if alias in given:
+            found.add(canonical)
+    return found
+
+
 def other_emails(repo: Path, emails: list[str]) -> list[tuple[str, int]]:
     """Emails not given that carry an author name the given emails also carry.
 
@@ -76,10 +101,12 @@ def other_emails(repo: Path, emails: list[str]) -> list[tuple[str, int]]:
         if "\x00" in line
     ]
     names = {name.strip() for email, name in rows if normalize_email(email) in given}
+    aliases = _mailmap_aliases(repo, given)
     counts: dict[str, int] = {}
     for email, name in rows:
         address = normalize_email(email)
-        if name.strip() in names and address not in given and not is_bot_email(address):
+        related = name.strip() in names or address in aliases
+        if related and address not in given and not is_bot_email(address):
             counts[address] = counts.get(address, 0) + 1
     return sorted(counts.items(), key=lambda item: (-item[1], item[0]))
 
@@ -210,6 +237,43 @@ def _timelines(
     )
 
 
+def _parent(args: Namespace) -> tuple[Path | None, str | None]:
+    """`--parent-repo` and the commit it is read at (pinned when verify recomputes)."""
+
+    from tep_core.timeline import resolve_revision
+
+    parent = getattr(args, "parent_repo", None)
+    if parent is None:
+        return None, None
+    return parent, resolve_revision(parent, getattr(args, "parent_head", None))
+
+
+def _copy_matches(
+    repos: list[Path],
+    digests: set[str],
+    rev: str | None,
+    mine: list[set[str]],
+    parent: tuple[Path | None, str | None],
+) -> list[set[str]]:
+    """Per project, the person's commits whose patch equals another author's commit in
+    another project of the run or in the parent repository (ADR-0008 R5)."""
+
+    from tep_core.copycheck import author_shas, others_table, patch_ids, same_patch
+
+    if len(repos) < 2 and parent[0] is None:
+        return [set() for _repo in repos]
+    ids = [patch_ids(repo, rev) for repo in repos]
+    others = []
+    for repo, table in zip(repos, ids):
+        own = author_shas(repo, digests, rev)
+        others.append({sha: patch for sha, patch in table.items() if sha not in own})
+    upstream = others_table(parent[0], digests, parent[1]) if parent[0] else {}
+    return [
+        same_patch(mine[i], ids[i], [t for j, t in enumerate(others) if j != i] + [upstream])
+        for i in range(len(repos))
+    ]
+
+
 def _assemble(
     names: list[str],
     repos: list[Path],
@@ -222,32 +286,71 @@ def _assemble(
 ) -> tuple[dict, list[tuple[str, str]], list[tuple[str, dict]]]:
     """Analyse every repository and build person-v1; `grift me` and `grift verify` share it."""
 
-    from tep_core.person import build_person, vertical_row
+    from tep_core.copycheck import root_cues
     from tep_core.report import render_markdown
-    from tep_core.timeline import summarize
-    from tep_core.version import DEFINITION_VERSION, __version__
 
     digests, rev = _digests(identity), getattr(args, "rev", None)
-    rows, summaries, actor_reports = [], [], []
-    pooled: list[dict] = []
-    pooled_merges: list[str] = []
-    for name, repo in zip(names, repos):
+    parent = _parent(args)
+    seen = []
+    for repo in repos:
         actor_report, repo_report = _analyze(repo, canonical_id, identity, args)
-        person_records, merges, project_records = _timelines(repo, digests, rev, window)
-        pooled += person_records
+        seen.append((actor_report, repo_report, *_timelines(repo, digests, rev, window)))
+    matches = _copy_matches(
+        repos, digests, rev, [{row["sha"] for row in item[2]} for item in seen], parent
+    )
+    cues = [
+        {
+            "same_patch_as_others": len(found),
+            "compared_with_projects": len(repos) - 1,
+            "compared_with_parent": parent[0] is not None,
+            **root_cues(repo, item[2], rev),
+        }
+        for repo, item, found in zip(repos, seen, matches)
+    ]
+    detail = bool(getattr(args, "detail", False))
+    summaries = [(name, render_markdown(item[0], detail=detail)) for name, item in zip(names, seen)]
+    actor_reports = [(name, item[0]) for name, item in zip(names, seen)]
+    document = _person_document(
+        names, repos, seen, matches, cues, canonical_id, args, window, scope, parent[1]
+    )
+    return document, summaries, actor_reports
+
+
+def _person_document(
+    names: list[str],
+    repos: list[Path],
+    seen: list[tuple],
+    matches: list[set[str]],
+    cues: list[dict],
+    canonical_id: str,
+    args: Namespace,
+    window: Window,
+    scope: dict | None,
+    parent_head: str | None,
+) -> dict:
+    from tep_core.person import build_person, vertical_row
+    from tep_core.timeline import summarize
+    from tep_core.version import DEFINITION_VERSION, __version__
+    from tep_core.workflow import integration_style
+
+    rev = getattr(args, "rev", None)
+    rows, pooled, pooled_merges = [], [], []
+    for name, repo, item, found, cue in zip(names, repos, seen, matches, cues):
+        actor_report, repo_report, person_records, merges, project_records = item
+        kept = [row for row in person_records if row["sha"] not in found]
+        pooled += kept
         pooled_merges += merges
-        person = summarize(person_records, merge_days=merges, recent=window.recent)
-        rows.append(vertical_row(name, person, summarize(project_records), actor_report, repo_report))
-        detail = bool(getattr(args, "detail", False))
-        summaries.append((name, render_markdown(actor_report, detail=detail)))
-        actor_reports.append((name, actor_report))
-    document = build_person(
+        person = summarize(kept, merge_days=merges, recent=window.recent)
+        style = integration_style(repo, rev)
+        row = vertical_row(name, person, summarize(project_records), actor_report, repo_report, style)
+        rows.append({**row, "copy_checks": cue})
+    return build_person(
         canonical_id,
         rows,
         tool_version=__version__,
         definition_version=DEFINITION_VERSION,
-        identity_digest=(actor_reports[0][1].get("provenance") or {}).get("identity_digest"),
-        inputs=_recorded_inputs(args),
+        identity_digest=(seen[0][0].get("provenance") or {}).get("identity_digest"),
+        inputs={**_recorded_inputs(args), "parent_repo_head": parent_head},
         pooled_timeline=summarize(
             sorted(pooled, key=lambda row: row["day"]),
             merge_days=sorted(pooled_merges),
@@ -256,10 +359,11 @@ def _assemble(
         window=window.record(),
         scope=scope,
     )
-    return document, summaries, actor_reports
 
 
-def recompute_person(document: dict, repos: list[Path], identity: Path) -> dict:
+def recompute_person(
+    document: dict, repos: list[Path], identity: Path, parent_repo: Path | None = None
+) -> dict:
     """Rebuild a person-v1 document from the repositories, in the recorded order.
 
     The project names are the recorded ones: a receiver's clone may have another
@@ -267,6 +371,9 @@ def recompute_person(document: dict, repos: list[Path], identity: Path) -> dict:
     """
 
     inputs = (document.get("provenance") or {}).get("inputs") or {}
+    pinned = inputs.get("parent_repo_head")
+    if pinned and parent_repo is None:
+        raise ValueError("この記録は --parent-repo と突き合わせて作られています。--parent-repo を渡してください")
     args = Namespace(
         as_of=inputs.get("as_of"),
         disclosure_level=inputs.get("disclosure_level"),
@@ -275,6 +382,8 @@ def recompute_person(document: dict, repos: list[Path], identity: Path) -> dict:
         recent_days=inputs.get("recent_days"),
         rev=None,
         detail=False,
+        parent_repo=parent_repo if pinned else None,
+        parent_head=pinned,
     )
     canonical_id = (document.get("subject") or {}).get("canonical_id")
     names = [str(project.get("project")) for project in document.get("projects") or []]

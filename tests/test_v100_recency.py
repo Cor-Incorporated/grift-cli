@@ -110,9 +110,7 @@ def test_a_short_period_says_what_it_cannot_judge() -> None:
     assert patterns.undecidable(None) == []
     assert patterns.undecidable(364) == ["steady_maintenance"]
     assert patterns.undecidable(29) == ["sprint", "docs_steward", "steady_maintenance"]
-    text = "\n".join(
-        pattern_lines([], "### x", cannot_judge=["steady_maintenance"], period_days=200)
-    )
+    text = "\n".join(pattern_lines([], "### x", cannot_judge=patterns.period_reasons(200)))
     assert (
         "定期的な手入れは、この期間（200 日）では判断できません（365 日以上の期間が要ります）"
         in text

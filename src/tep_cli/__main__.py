@@ -109,17 +109,48 @@ def _run_person_verify(path: Path, args: argparse.Namespace) -> int:
             f"repositories in the recorded order ({', '.join(str(p.get('project')) for p in projects)})\n"
         )
         return 2
-    rebuilt = recompute_person(document, repos, args.identity)
+    parent = getattr(args, "parent_repo", None)
+    try:
+        rebuilt = recompute_person(document, repos, args.identity, parent)
+    except ValueError as exc:
+        sys.stdout.write(f"{CANNOT_VERIFY}: {exc}\n")
+        return 2
     differences = _person_differences(document, rebuilt)
     if not differences:
         sys.stdout.write(
             f"{VERIFIED}: person-v1 with {len(projects)} project(s) matches recomputation\n"
         )
+        recorded_parent = ((document.get("provenance") or {}).get("inputs") or {}).get(
+            "parent_repo_head"
+        )
+        if parent is not None and not recorded_parent:
+            _report_receiver_copy_check(repos, args.identity, parent)
         return 0
     sys.stdout.write(f"{MISMATCH}: {len(differences)} field(s) differ\n")
     for line in differences[:20]:
         sys.stdout.write(f"  - {line}\n")
     return 1
+
+
+def _report_receiver_copy_check(repos: list[Path], identity: Path, parent: Path) -> None:
+    """The receiver's own check against an upstream they chose (ADR-0008 R5).
+
+    The record was made without --parent-repo, so its counts stay as recorded; this
+    only tells the receiver how many of the person's commits have the same patch as a
+    commit by someone else in that upstream.
+    """
+
+    from tep_cli.me_cmd import _digests
+    from tep_core.copycheck import author_shas, others_table, patch_ids, same_patch
+
+    digests = _digests(identity)
+    upstream = others_table(parent, digests)
+    for repo in repos:
+        found = same_patch(author_shas(repo, digests), patch_ids(repo), [upstream])
+        sys.stdout.write(
+            f"  copy check against {parent}: {repo}: {len(found)} of the person's commits "
+            "have the same patch as another author's commit there\n"
+        )
 
 
 def _person_differences(recorded: Any, rebuilt: Any, path: str = "") -> list[str]:

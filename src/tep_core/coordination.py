@@ -16,7 +16,10 @@ from tep_core.v2_constants import (
 )
 from tep_core.version import COORDINATION_DEFINITION_VERSION
 
-_ISSUE_RE = re.compile(r"(#\d+|fixes\s+#|close[sd]?\s+#)", re.I)
+# GitHub issues and pull requests (#123) and GitLab merge requests (!123, group/project!123).
+_ISSUE_RE = re.compile(
+    r"(#\d+|(?:^|[\s(\[])(?:[\w.-]+/[\w./-]+)?!\d+\b|fixes\s+#|close[sd]?\s+#)", re.I
+)
 _REVIEW_KINDS = frozenset({"pull_request_review", "review_comment"})
 _LIFECYCLE_KINDS = frozenset(
     {"pull_request_opened", "pull_request_merged", "pull_request_lifecycle"}

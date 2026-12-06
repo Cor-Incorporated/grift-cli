@@ -120,8 +120,14 @@ def _share(part: int, whole: int) -> str:
     return _pct(Decimal(part) / Decimal(whole)) if whole else "0"
 
 
-def evaluate(summary: dict[str, Any], t: Thresholds = DEFAULT) -> list[dict[str, Any]]:
-    """Patterns the timeline shows, in a fixed order (not by merit)."""
+def evaluate(
+    summary: dict[str, Any], t: Thresholds = DEFAULT, *, integration_visible: bool = True
+) -> list[dict[str, Any]]:
+    """Patterns the timeline shows, in a fixed order (not by merit).
+
+    `integration_visible` is False for a project whose way of taking changes in leaves
+    no merge commit (ADR-0008 R6); the integrator tendency is then not judged.
+    """
 
     commits = int(summary.get("commits") or 0)
     if not commits:
@@ -189,7 +195,7 @@ def evaluate(summary: dict[str, Any], t: Thresholds = DEFAULT) -> list[dict[str,
             }
         )
     merges = int(summary.get("merge_commits") or 0)
-    if merges >= t.merge_min and Decimal(merges) >= t.merge_share * (commits + merges):
+    if integration_visible and merges >= t.merge_min and Decimal(merges) >= t.merge_share * (commits + merges):
         found.append(
             {
                 "key": "integrator",
@@ -215,6 +221,15 @@ def _with_support(item: dict[str, Any], summary: dict[str, Any]) -> dict[str, An
     if summary.get("recent_window"):
         out["recent_window"] = dict(summary["recent_window"])
     return out
+
+
+def period_reasons(period_days: int | None) -> list[tuple[str, str]]:
+    """(tendency, why it cannot be judged) for a period too short to show it."""
+
+    return [
+        (key, f"この期間（{period_days} 日）では判断できません（{MIN_PERIOD_DAYS[key]} 日以上の期間が要ります）")
+        for key in undecidable(period_days)
+    ]
 
 
 def undecidable(period_days: int | None) -> list[str]:
@@ -258,8 +273,7 @@ def pattern_lines(
     heading: str,
     t: Thresholds = DEFAULT,
     *,
-    cannot_judge: list[str] | None = None,
-    period_days: int | None = None,
+    cannot_judge: list[tuple[str, str]] | None = None,
 ) -> list[str]:
     if not found and not cannot_judge:
         return []
@@ -274,11 +288,8 @@ def pattern_lines(
             f"確からしさ: {strength}。目安: {texts[item['key']]}）",
             f"  - 確かめる問い: {QUESTIONS[item['key']].format(area=area)}",
         ]
-    for key in cannot_judge or []:
-        lines.append(
-            f"- {PATTERN_NAMES[key]}は、この期間（{period_days} 日）では判断できません"
-            f"（{MIN_PERIOD_DAYS[key]} 日以上の期間が要ります）。"
-        )
+    for key, reason in cannot_judge or []:
+        lines.append(f"- {PATTERN_NAMES[key]}は、{reason}。")
     return [*lines, ""]
 
 
@@ -293,6 +304,7 @@ __all__ = [
     "Thresholds",
     "evaluate",
     "pattern_lines",
+    "period_reasons",
     "thresholds_text",
     "undecidable",
 ]

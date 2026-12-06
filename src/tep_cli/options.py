@@ -619,6 +619,13 @@ def _add_verify_parser(sub: argparse._SubParsersAction) -> None:
             "explicit-consent marker"
         ),
     )
+    parser.add_argument(
+        "--parent-repo",
+        type=Path,
+        default=None,
+        metavar="DIR",
+        help="person-v1: the upstream the record was compared with, or one to check it against",
+    )
     parser.add_argument("--project", type=Path, default=None, help="project TOML for alignment-v1")
     parser.add_argument("--forge-export", type=Path, default=None)
     parser.add_argument("--tracker-export", type=Path, default=None)
@@ -1009,6 +1016,16 @@ def _add_me_parser(sub: argparse._SubParsersAction) -> None:
         "--hide-names",
         action="store_true",
         help="Show the projects as project-1, project-2, ... instead of folder names",
+    )
+    parser.add_argument(
+        "--parent-repo",
+        type=Path,
+        default=None,
+        metavar="DIR",
+        help=(
+            "An upstream to compare against: your commits with the same patch as another "
+            "author's commit there are left out of the counts and reported (ADR-0008)"
+        ),
     )
     add_disclosure_level(parser)
     add_detail(parser)
