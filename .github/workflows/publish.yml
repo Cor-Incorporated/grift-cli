@@ -53,7 +53,7 @@ jobs:
           RELEASE_TAG: ${{ inputs.tag }}
         run: |
           set -euo pipefail
-          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || {
+          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+((a|b|rc)[0-9]+)?$ ]] || {
             echo "invalid release tag: $RELEASE_TAG" >&2
             exit 2
           }
@@ -237,7 +237,7 @@ jobs:
           VERIFIED_TAG_OBJECT: ${{ needs.verify-release.outputs.tag_object }}
         run: |
           set -euo pipefail
-          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 2
+          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+((a|b|rc)[0-9]+)?$ ]] || exit 2
           test "$(git rev-parse HEAD)" = "$VERIFIED_COMMIT_OID"
           test "$(git rev-parse "refs/tags/$RELEASE_TAG")" = "$VERIFIED_TAG_OBJECT"
           test "$(git rev-parse "refs/tags/$RELEASE_TAG^{commit}")" = "$VERIFIED_COMMIT_OID"

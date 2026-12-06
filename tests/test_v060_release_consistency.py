@@ -13,6 +13,7 @@ import tomllib
 from pathlib import Path
 
 import pytest
+from tep_core.version import RELEASE_VERSION_PATTERN
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -124,7 +125,7 @@ def _require_fragments(path: Path, fragments: tuple[str, ...]) -> None:
 
 
 def _current_changelog_section(text: str) -> tuple[str, str]:
-    headers = list(re.finditer(r"(?m)^## \[(\d+\.\d+\.\d+)]", text))
+    headers = list(re.finditer(rf"(?m)^## \[({RELEASE_VERSION_PATTERN})]", text))
     assert headers, "CHANGELOG.md has no SemVer release heading"
     first = headers[0]
     end = headers[1].start() if len(headers) > 1 else len(text)
@@ -150,7 +151,7 @@ def test_version_py_is_the_only_project_version_source() -> None:
     matters is that one file is the source and everything else agrees with it.
     """
     version = _source_version()
-    assert re.fullmatch(r"\d+\.\d+\.\d+", version), version
+    assert re.fullmatch(RELEASE_VERSION_PATTERN, version), version
 
     pyproject = tomllib.loads(_read(ROOT / "pyproject.toml"))
     project = pyproject["project"]
@@ -489,7 +490,7 @@ def test_action_and_release_workflows_do_not_pin_a_different_grift_version() -> 
     assert 'python -m pip install --no-input "grift-cli==$GRIFT_ACTION_VERSION"' in action
 
     for readme in (ROOT / "README.md", ROOT / "README.en.md"):
-        refs = re.findall(r"Cor-Incorporated/grift-cli@v(\d+\.\d+\.\d+)", _read(readme))
+        refs = re.findall(rf"Cor-Incorporated/grift-cli@v({RELEASE_VERSION_PATTERN})", _read(readme))
         assert refs, f"{readme.name} must show the current composite-action pin"
         assert set(refs) == {version}, f"{readme.name} has stale action refs: {refs}"
 

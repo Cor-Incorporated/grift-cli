@@ -20,14 +20,14 @@ from urllib.parse import urlparse
 from typing import Any
 
 from tep_core.origin import ORIGIN_CLASSES
-from tep_core.version import REPORT_SCHEMA_VERSION
+from tep_core.version import RELEASE_VERSION_PATTERN, REPORT_SCHEMA_VERSION
 
 _SHA_RE = re.compile(r"^[0-9a-f]{40}$")
 _TS_RE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
 _MONTH_RE = re.compile(r"^\d{4}-\d{2}$")
 _DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _REASON_RE = re.compile(r"^[a-z][a-z0-9_.]*$")
-_SEMVER_RE = re.compile(r"^\d+\.\d+\.\d+$")
+_SEMVER_RE = re.compile(rf"^{RELEASE_VERSION_PATTERN}$")
 
 SCOPES = ("tenant", "repo")
 

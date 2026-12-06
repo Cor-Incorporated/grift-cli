@@ -1,4 +1,8 @@
 __version__ = "0.9.6"
+# One release-version form for the code, the JSON schemas, the release tests and
+# publish.yml: X.Y.Z, optionally a PEP 440 pre-release (aN / bN / rcN), so that
+# 1.0.0a1 can ship. tests/test_v100_version_pattern.py binds every copy to this one.
+RELEASE_VERSION_PATTERN = r"\d+\.\d+\.\d+(?:(?:a|b|rc)\d+)?"
 REPORT_SCHEMA_VERSION = "report-v1"
 REPORT_V2_SCHEMA_VERSION = "report-v2"
 PROJECT_SCHEMA_VERSION = "project-v1"

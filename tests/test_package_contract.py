@@ -791,7 +791,8 @@ _PROVIDER_LIVE_VERIFY_TOKENS = (
     "--expected-source-commit",
     "$VERIFIED_COMMIT_OID",
 )
-_EXACT_RELEASE_TAG_CHECK = r'[[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]'
+# The same release form as RELEASE_VERSION_PATTERN (tests/test_v100_version_pattern.py).
+_EXACT_RELEASE_TAG_CHECK = r'[[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+((a|b|rc)[0-9]+)?$ ]]'
 
 
 def _provider_live_verify_matcher(command: _ShellCommand) -> bool:
@@ -2009,7 +2010,7 @@ def test_publish_trigger_and_needs_mutations_are_rejected() -> None:
 def test_publish_weak_tag_and_version_binding_mutations_are_rejected() -> None:
     workflow = _workflow_text("publish.yml")
     weak_tag = workflow.replace(
-        r"^v[0-9]+\.[0-9]+\.[0-9]+$",
+        r"^v[0-9]+\.[0-9]+\.[0-9]+((a|b|rc)[0-9]+)?$",
         "v[0-9]*.[0-9]*.[0-9]*",
     )
     assert "exact SemVer tag" in " ".join(_publish_admission_errors(weak_tag))

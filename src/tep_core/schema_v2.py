@@ -19,6 +19,7 @@ from tep_core.v2_constants import (
     WINDOW_BASIS,
 )
 from tep_core.version import (
+    RELEASE_VERSION_PATTERN,
     ALIGNMENT_SCHEMA_VERSION,
     COORDINATION_DEFINITION_VERSION,
     PROJECT_SCHEMA_VERSION,
@@ -33,7 +34,7 @@ _GENERIC_SHA_RE = re.compile(r"^(?:[0-9a-f]{40}|[0-9a-f]{64})$")
 _TS_RE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
 _DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _REASON_RE = re.compile(r"^[a-z][a-z0-9_.]*$")
-_SEMVER_RE = re.compile(r"^\d+\.\d+\.\d+$")
+_SEMVER_RE = re.compile(rf"^{RELEASE_VERSION_PATTERN}$")
 _EMAIL_RE = re.compile(r"[A-Z0-9._%+\-]+@[A-Z0-9.\-]+\.[A-Z]{2,}", re.I)
 
 _PROFILE_VERSIONS = {
