@@ -229,6 +229,10 @@ On griftai.org and cor-jp.com this value is called コードの新しさ (Code r
   community. Examples: requests 802 / flask 870 / GitHub CLI 722 → community
 - **lifecycle_stage**: always read with the two raw observations.
   active = active_days_180d ≥ 12 / maintained = 3–11 / dormant = ≤ 2.
+  This `context_profile.active_days_180d` counts merge commits too. The
+  `change_rhythm.active_days_180d` counts the observed population without
+  merges, so a day with only merges makes the two differ in one report
+  (0.9.6 example: 16 and 15 days).
   Density does **not** distinguish development from maintenance (a
   high-density operational repo is legitimately active); density was chosen
   over recency so bulk housekeeping cannot fake freshness
