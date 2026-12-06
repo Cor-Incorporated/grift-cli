@@ -302,7 +302,7 @@ A reason that could not be measured is written with a `PLAIN_REASONS` row. A rea
 
 | id | Printed text |
 |---|---|
-| `actor_intro` | `{cid}` が共有した 1 つのリポジトリの git の記録を、仕事の言葉に直しました。本人が名乗った ID と同意の記録があるので、この節を出しています。点数・順位・合否は出しません。 |
+| `actor_intro` | `{cid}` が共有した 1 つのリポジトリの git の記録を、仕事の言葉に直しました。本人が名乗った ID と同意の記録があるので、この節を出しています。数字は、面談で何を話すかを決めるための材料です。 |
 | `record_scope` | - 数えた範囲: {end} までの全履歴（自分の変更 {total} 件） |
 | `record_scope_paths` | - 数えた範囲: {end} までの全履歴（自分の変更 {total} 件。ファイルを変えた変更は {paths} 件で、変えた部分の区分はこの {paths} 件で数えています） |
 | `rhythm_period` | - 間隔を数えた期間: {start}〜{end} の {days} 日（この間の変更 {n} 件） |

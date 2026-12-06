@@ -102,6 +102,21 @@ actor reportのmachine scopeは、explicit `verified|claimed`だけが`tenant`�
 またはexplicit非同意basisは`actor_cluster`です。`actor_cluster`はrepo-local Git
 primary-author clusterであり、表示根拠・本人同意・本人性の証明ではありません。
 
+## 本人向けの 1 枚と技術的な記録（`--detail`・0.9.7）
+
+同意の記録がある `grift actor` の Markdown は、本人向けの 1 枚だけを出します。進め方の文、
+この記録の使い方、面談で確かめたいこと、根拠の表、共有するときの条件、分析 SHA と定義版です。
+母数・分母・数えた期間・未観測の理由を含む技術的な記録（「TEP 証拠レポート」）は、`--detail` を
+付けるとその後ろに続きます。
+
+```bash
+grift actor alice --identity .tep/identity.toml --format md            # 本人向けの 1 枚
+grift actor alice --identity .tep/identity.toml --format md --detail   # 技術的な記録も続ける
+```
+
+- JSON は `--detail` の有無で変わりません。`grift verify` が計算し直すのは JSON です
+- 同意の記録が無いときは本人向けの 1 枚を出せないので、これまでどおり技術的な記録を出します
+
 ## 共有の範囲と使い方の条件（`--disclosure-level`・0.9.6）
 
 `repo` と `actor` の report-v2 には、共有するときの条件が `usage_terms` として残ります。許す使い方（本人の振り返り、経歴の要約の材料、面談で確かめたいことの材料、受け取った人による再計算）と、[利用規範](norms.md)の条文に当たる使ってはいけない使い方（`prohibited_uses`）の一覧です。`binding` は `declaration_only` で、共有したあとの使い方を技術で止めるものではありません。どの条件で渡したかを、見える形にして残します。

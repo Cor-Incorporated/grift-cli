@@ -119,6 +119,18 @@ def add_disclosure_level(parser: argparse.ArgumentParser) -> None:
     )
 
 
+def add_detail(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--detail",
+        action="store_true",
+        help=(
+            "Markdown: append the technical report (counts, denominators, windows, "
+            "not-observed reasons, reproduction) after the person-facing summary. "
+            "The JSON always keeps everything"
+        ),
+    )
+
+
 def add_local_exports(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--forge-export",
@@ -344,6 +356,7 @@ def _add_actor_parser(sub: argparse._SubParsersAction) -> None:
         action="store_true",
         help="Include the absolute local path in JSON (off by default)",
     )
+    add_detail(parser)
     parser.add_argument("--export", type=Path, default=None, help=argparse.SUPPRESS)
     parser.add_argument("--reference-version", default=None, help=argparse.SUPPRESS)
     selection = parser.add_mutually_exclusive_group()

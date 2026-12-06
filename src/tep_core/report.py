@@ -86,12 +86,15 @@ def shared_block(report: dict[str, Any]) -> list[str]:
     return lines
 
 
-def render_markdown(report: dict[str, Any]) -> str:
+def render_markdown(report: dict[str, Any], *, detail: bool = True) -> str:
+    """Render any report kind. ``detail=False`` keeps only the person-facing
+    summary of a consented actor report (0.9.7, A2); every other kind ignores it."""
+
     schema = report.get("schema_version")
     if schema == "report-v2":
         from tep_core.report_v2 import render_evidence_markdown
 
-        return render_evidence_markdown(report)
+        return render_evidence_markdown(report, detail=detail)
     if schema == "project-v1":
         from tep_core.report_v2 import render_project_markdown
 

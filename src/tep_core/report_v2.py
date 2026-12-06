@@ -131,7 +131,31 @@ def _actor_subject_line(subject: dict[str, Any]) -> str:
     )
 
 
-def render_evidence_markdown(report: dict[str, Any]) -> str:
+SUMMARY_DETAIL_HEADING = "## 詳しい数値と再現情報"
+
+
+def _summary_footer(report: dict[str, Any]) -> list[str]:
+    """What the person-facing summary keeps from the technical report (0.9.7, A2).
+
+    The summary stands alone, but sharing conditions (norms) and the minimum a
+    receiver needs to recompute the JSON stay in it.  The JSON is unchanged, so
+    ``grift verify`` sees exactly what it saw before the split.
+    """
+
+    prov = report.get("provenance") or {}
+    return [
+        *usage_terms_lines(report),
+        SUMMARY_DETAIL_HEADING,
+        "- 母数・分母・数えた期間・未観測の理由を含む技術的な記録は、`--detail` を付けると"
+        "この後ろに出ます。JSON（`--format json`）には、いつもすべて残ります。",
+        "- 受け取った人は、JSON とリポジトリから `grift verify` で計算し直せます。",
+        f"- 分析 SHA: `{prov.get('analyzed_commit_sha')}`",
+        f"- 定義版: {prov.get('definition_version')}",
+        "",
+    ]
+
+
+def render_evidence_markdown(report: dict[str, Any], *, detail: bool = True) -> str:
     subject = report.get("subject") or {}
     prov = report.get("provenance") or {}
     kind = subject.get("kind")
@@ -269,6 +293,8 @@ def render_evidence_markdown(report: dict[str, Any]) -> str:
     ]
     # ADR-0002: the plain sentences open the actor Markdown; the numbers follow.
     head = actor_section(view) if kind == "actor" else []
+    if kind == "actor" and not detail and not_shown_reason(view) is None:
+        return "\n".join([*head, "", *_summary_footer(report)])
     return "\n".join([*head, *lines])
 
 

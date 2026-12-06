@@ -762,7 +762,7 @@ def _run_actor_fixed(args: Namespace, *, deprecated_from_analyze: bool = False) 
         if errors:
             return _fail("report-v2 validation failed:\n" + "\n".join(errors))
         sys.stderr.write(_actor_basis_notice(report.get("subject") or {}) + "\n")
-        markdown = render_markdown(report)
+        markdown = render_markdown(report, detail=bool(getattr(args, "detail", False)))
         leaked = _refuse_leaks(
             markdown + json.dumps(report),
             allow_path=bool(getattr(args, "include_local_path", False)),

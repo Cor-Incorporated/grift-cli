@@ -362,7 +362,8 @@ HEADINGS: dict[str, str] = {
 SECTION_TEXTS: dict[str, str] = {
     "actor_intro": (
         "`{cid}` が共有した 1 つのリポジトリの git の記録を、仕事の言葉に直しました。"
-        "本人が名乗った ID と同意の記録があるので、この節を出しています。点数・順位・合否は出しません。"
+        "本人が名乗った ID と同意の記録があるので、この節を出しています。"
+        "数字は、面談で何を話すかを決めるための材料です。"
     ),
     "record_scope": "- 数えた範囲: {end} までの全履歴（自分の変更 {total} 件）",
     "record_scope_paths": (

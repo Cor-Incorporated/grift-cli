@@ -105,6 +105,23 @@ explicit nonconsenting bases use `actor_cluster`. `actor_cluster` is a repo-loca
 Git primary-author cluster, not a presentation basis or evidence of consent or
 personhood.
 
+## The person-facing summary and the technical record (`--detail`, 0.9.7)
+
+With a consent record, the Markdown of `grift actor` is the person-facing summary
+alone: the sentences on how the person works, how to use the record, the questions
+for an interview, the evidence table, the sharing conditions, and the analyzed SHA
+and definition version. The technical record ("TEP 証拠レポート") with populations,
+denominators, windows and not-observed reasons follows it when you pass `--detail`.
+
+```bash
+grift actor alice --identity .tep/identity.toml --format md            # the summary
+grift actor alice --identity .tep/identity.toml --format md --detail   # summary and the technical record
+```
+
+- The JSON is the same with or without `--detail`. `grift verify` recomputes the JSON
+- Without a consent record the summary cannot be shown, so the technical record is
+  written as before
+
 ## Sharing scope and usage terms (`--disclosure-level`, 0.9.6)
 
 A report-v2 from `repo` or `actor` records the conditions it was shared under as `usage_terms`: the permitted uses (the person's own review, material for a career summary, material for interview questions, recomputation by the recipient) and `prohibited_uses`, which point at articles of the [usage norms](norms.md). `binding` is `declaration_only`: nothing technically stops reuse after sharing. The field makes the conditions visible and quotable.
