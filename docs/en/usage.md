@@ -24,6 +24,19 @@ grift me --save-identity .tep/identity.toml --format both --out me   # keep it t
 - To let a receiver recompute the JSON, keep the identity with `--save-identity FILE` and hand it over too (it holds no raw email). They run `grift verify me.json --repo REPO --identity FILE`
 - Only you can consent for yourself. `grift me` cannot consent for someone else's commits ([norms](norms.md), section 4)
 
+### Several projects at once (both axes, 1.0.0 alpha)
+
+```bash
+grift me ~/src/flask ~/src/click ~/work/api --save-identity me.toml --format both --out me
+grift verify me --identity me.toml --repos ~/src/flask ~/src/click ~/work/api
+```
+
+- The summary opens with the record across projects: how many projects you changed production code in, your total changes and their period, the share of pooled production changes that also changed tests (from 20 pooled changes), and cross-project hypotheses
+- Then a table of how you contributed within each project: the areas you carried, as "your changes / all changes of the project". No other person's name or value appears
+- `--out DIR` writes `me.md`, the combined record `me.json` (`person-v1`) and one report-v2 per project under `repos/`. The project-wide report is not written, because it names other people
+- `grift verify` recomputes every project record and the combined values when you pass the repositories with `--repos` in the recorded order
+- Only local repositories are read. grift never fetches a URL or looks for someone's repositories from an email ([ADR-0006](../adr/ADR-0006-person-across-repositories.md), Japanese)
+
 ## One person's record next to a project's requirements
 
 ```bash

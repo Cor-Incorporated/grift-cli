@@ -146,57 +146,195 @@ def _confirmed(args: Namespace, text: str) -> int | None:
     return None
 
 
-def _out_target(args: Namespace) -> Path | None:
-    """`--out DIR` writes DIR/me.md (and me.json), never an actor collection.
+def _recorded_inputs(args: Namespace) -> dict:
+    """What `grift verify` needs to rerun `grift me` under the same conditions."""
 
-    A directory given to `grift actor` becomes a multi-actor collection whose
-    per-person Markdown is a technical card, so the summary the person asked for
-    would not be in it.
+    return {
+        "as_of": getattr(args, "as_of", None),
+        "disclosure_level": getattr(args, "disclosure_level", None),
+    }
+
+
+def recompute_person(document: dict, repos: list[Path], identity: Path) -> dict:
+    """Rebuild a person-v1 document from the repositories, in the recorded order.
+
+    The project names are the recorded ones: a receiver's clone may have another
+    directory name, and the name is not an observation.
     """
 
-    out: Path | None = getattr(args, "out", None)
-    if out is None or out.suffix.lower() in {".json", ".md"}:
-        return out
-    fmt = getattr(args, "format", None) or "md"
-    return out / ("me.md" if fmt == "md" else "me.json")
+    from tep_core.person import build_person, vertical_row
+    from tep_core.version import DEFINITION_VERSION, __version__
+
+    inputs = (document.get("provenance") or {}).get("inputs") or {}
+    args = Namespace(**{"as_of": inputs.get("as_of"), "disclosure_level": inputs.get("disclosure_level"), "rev": None})
+    canonical_id = (document.get("subject") or {}).get("canonical_id")
+    projects = document.get("projects") or []
+    emails_digest_only = identity
+    rows, digest = [], None
+    for project, repo in zip(projects, repos):
+        actor_report, repo_report = _analyze(repo, canonical_id, emails_digest_only, args)
+        digest = digest or (actor_report.get("provenance") or {}).get("identity_digest")
+        first, last = _identity_date_range(repo, identity)
+        rows.append(vertical_row(project.get("project"), actor_report, repo_report, first, last))
+    return build_person(
+        canonical_id,
+        rows,
+        tool_version=__version__,
+        definition_version=DEFINITION_VERSION,
+        identity_digest=digest,
+        inputs=inputs,
+    )
 
 
-def _actor_argv(args: Namespace, repo: Path, canonical_id: str, identity: Path) -> list[str]:
-    argv = ["actor", canonical_id, str(repo), "--identity", str(identity)]
-    argv += ["--format", getattr(args, "format", None) or "md"]
-    target = _out_target(args)
-    if target is not None:
-        argv += ["--out", str(target)]
-    for flag, name in (
-        ("--as-of", "as_of"),
-        ("--disclosure-level", "disclosure_level"),
-        ("--rev", "rev"),
-    ):
+def _identity_date_range(repo: Path, identity: Path) -> tuple[str | None, str | None]:
+    """First and last dates of commits whose email digest is in the identity file."""
+
+    from tep_core.identity import email_identity_sha256, load_identity, normalize_email
+
+    loaded = load_identity(identity)
+    digests = {digest for actor in loaded.actors for digest in (actor.email_sha256 or ())}
+    dates = sorted(
+        line.split("\x00", 1)[1][:10]
+        for line in _run_git(repo, ["log", "--no-merges", "--format=%ae%x00%aI"]).splitlines()
+        if "\x00" in line
+        and email_identity_sha256(normalize_email(line.split("\x00", 1)[0])) in digests
+    )
+    return (dates[0], dates[-1]) if dates else (None, None)
+
+
+def _common_flags(args: Namespace) -> list[str]:
+    argv: list[str] = []
+    for flag, name in (("--as-of", "as_of"), ("--disclosure-level", "disclosure_level"), ("--rev", "rev")):
         value = getattr(args, name, None)
         if value is not None:
             argv += [flag, str(value)]
-    if getattr(args, "detail", False):
-        argv.append("--detail")
     return argv
 
 
-def run_me(args: Namespace) -> int:
-    from tep_cli.options import build_parser
-    from tep_cli.subject import run_actor
+def _analyze(repo: Path, canonical_id: str, identity: Path, args: Namespace) -> tuple[dict, dict]:
+    """The person's actor report and the repository's report, both report-v2.
 
-    repo: Path = args.repo if args.repo is not None else Path(".")
-    if not (repo / ".git").exists() and not repo.joinpath("HEAD").exists():
-        return _fail(f"not a git repository: {repo}")
-    emails = _emails(args, repo)
+    The repository report is read only for project-wide counts (ADR-0006 R3); it is
+    never written out, because its actor directory names other people.
+    """
+
+    import io
+    import json
+    from contextlib import redirect_stderr, redirect_stdout
+
+    from tep_cli.options import build_parser
+    from tep_cli.subject import run_actor, run_repo
+
+    flags = _common_flags(args)
+    notices = io.StringIO()
+    with (
+        tempfile.TemporaryDirectory(prefix="grift-me-") as temporary,
+        redirect_stdout(io.StringIO()),
+        redirect_stderr(notices),
+    ):
+        actor_path, repo_path = Path(temporary) / "actor.json", Path(temporary) / "repo.json"
+        actor_argv = ["actor", canonical_id, str(repo), "--identity", str(identity)]
+        if run_actor(build_parser().parse_args([*actor_argv, "--format", "json", "--out", str(actor_path), *flags])):
+            raise RuntimeError(f"grift actor failed for {repo}: {notices.getvalue().strip()[-300:]}")
+        repo_flags = [flag for flag in flags if flag]  # same window and revision
+        if run_repo(build_parser().parse_args(["repo", str(repo), "--format", "json", "--out", str(repo_path), *repo_flags])):
+            raise RuntimeError(f"grift repo failed for {repo}: {notices.getvalue().strip()[-300:]}")
+        return (
+            json.loads(actor_path.read_text(encoding="utf-8")),
+            json.loads(repo_path.read_text(encoding="utf-8")),
+        )
+
+
+def _project_names(repos: list[Path]) -> list[str]:
+    names: list[str] = []
+    for repo in repos:
+        base = repo.resolve().name or "repo"
+        name, index = base, 2
+        while name in names:
+            name, index = f"{base}-{index}", index + 1
+        names.append(name)
+    return names
+
+
+def _demoted(summary: str, project: str) -> list[str]:
+    lines = summary.splitlines()
+    body = lines[1:] if lines and lines[0].startswith("# ") else lines
+    return [f"## {project}", *[("#" + line if line.startswith("#") else line) for line in body]]
+
+
+def _compose(canonical_id: str, person: dict, summaries: list[tuple[str, str]]) -> str:
+    from tep_core.person import cross_lines, vertical_lines
+
+    count = len(summaries)
+    lines = [f"# `{canonical_id}` の記録（{count} つのプロジェクト）", ""]
+    if count >= 2:
+        lines += cross_lines(person)
+    lines += vertical_lines(person)
+    for project, summary in summaries:
+        lines += [*_demoted(summary, project), ""]
+    return "\n".join(lines).rstrip("\n") + "\n"
+
+
+def _write(args: Namespace, markdown: str, document: dict, actor_reports: list[tuple[str, dict]]) -> int:
+    from tep_cli.output import encode_json
+
+    fmt = getattr(args, "format", None) or "md"
+    out: Path | None = getattr(args, "out", None)
+    many = len(actor_reports) >= 2
+    if out is None:
+        sys.stdout.write(markdown if fmt == "md" else encode_json(document))
+        if fmt == "both":
+            sys.stdout.write("\n" + markdown)
+        return 0
+    if out.suffix.lower() in {".json", ".md"}:
+        if many:
+            return _fail("複数のプロジェクトを渡したときは、--out にフォルダを指定してください")
+        target_md, target_json = out.with_suffix(".md"), out.with_suffix(".json")
+    else:
+        out.mkdir(parents=True, exist_ok=True)
+        target_md, target_json = out / "me.md", out / "me.json"
+    if fmt in {"md", "both"}:
+        target_md.parent.mkdir(parents=True, exist_ok=True)
+        target_md.write_text(markdown, encoding="utf-8")
+    if fmt in {"json", "both"}:
+        target_json.parent.mkdir(parents=True, exist_ok=True)
+        target_json.write_text(encode_json(document), encoding="utf-8")
+        if many:
+            folder = target_json.parent / "repos"
+            folder.mkdir(exist_ok=True)
+            for project, report in actor_reports:
+                (folder / f"{project}.json").write_text(encode_json(report), encoding="utf-8")
+    return 0
+
+
+def run_me(args: Namespace) -> int:
+    from tep_core.person import build_person, vertical_row
+    from tep_core.report import render_markdown
+    from tep_core.version import DEFINITION_VERSION, __version__
+
+    repos: list[Path] = list(getattr(args, "repos", None) or [Path(".")])
+    for repo in repos:
+        if not (repo / ".git").exists() and not repo.joinpath("HEAD").exists():
+            return _fail(f"not a git repository: {repo}")
+    if len(repos) >= 2 and getattr(args, "rev", None):
+        return _fail("--rev は、プロジェクトを 1 つだけ渡したときに使えます")
+    emails = dedupe_emails(getattr(args, "emails", None) or [])
+    if not emails:
+        emails = dedupe_emails([address for repo in repos for address in _emails(args, repo)])
     if not emails:
         return _fail("git config user.email が空です。--email で自分のメールを指定してください")
+    names = _project_names(repos)
     try:
-        counts = dict(author_email_counts(repo))
-        canonical_id = _canonical_id(args, repo, emails)
+        counted_by_repo = []
+        for name, repo in zip(names, repos):
+            counts = dict(author_email_counts(repo))
+            counted_by_repo.append((name, [(email, counts.get(email, 0)) for email in emails]))
+        canonical_id = getattr(args, "canonical_id", None)
+        for repo in repos:
+            canonical_id = canonical_id or _canonical_id(args, repo, emails)
     except GitError as exc:
         return _fail(str(exc))
-    counted = [(email, counts.get(email, 0)) for email in emails]
-    if not any(count for _email, count in counted):
+    if not any(count for _name, rows in counted_by_repo for _email, count in rows):
         return _fail(
             "このメールで書かれた変更が見つかりません。`grift identity --list` で"
             "メールを確かめ、--email で指定してください"
@@ -207,11 +345,22 @@ def run_me(args: Namespace) -> int:
         or RESERVED_ACTOR_HASH_RE.fullmatch(canonical_id)
     ):
         return _fail(f"--id を指定してください（{CANONICAL_ID_PATTERN} に合う名前）")
-    try:
-        others = other_emails(repo, emails)
-    except GitError:
-        others = []
-    refused = _confirmed(args, disclosure(canonical_id, counted, others))
+    others: dict[str, int] = {}
+    for repo in repos:
+        try:
+            for email, count in other_emails(repo, emails):
+                others[email] = others.get(email, 0) + count
+        except GitError:
+            continue
+    counted = (
+        counted_by_repo[0][1]
+        if len(repos) == 1
+        else [(f"{name}: {email}", count) for name, rows in counted_by_repo for email, count in rows]
+    )
+    refused = _confirmed(
+        args,
+        disclosure(canonical_id, counted, sorted(others.items(), key=lambda item: (-item[1], item[0]))),
+    )
     if refused is not None:
         return refused
     text = consented_identity(canonical_id, emails)
@@ -225,17 +374,42 @@ def run_me(args: Namespace) -> int:
         except OSError as exc:
             return _fail(f"could not write identity file {saved}: {exc.strerror or exc}")
         sys.stderr.write(f"identity を {saved} に書きました（メールの digest だけ）。\n")
-        return run_actor(build_parser().parse_args(_actor_argv(args, repo, canonical_id, saved)))
-    with tempfile.TemporaryDirectory(prefix="grift-me-") as temporary:
-        identity = Path(temporary) / "identity.toml"
-        identity.write_text(text, encoding="utf-8")
-        identity.chmod(0o600)
-        code = run_actor(build_parser().parse_args(_actor_argv(args, repo, canonical_id, identity)))
-    sys.stderr.write(
-        "受け取った人に JSON を検算してもらうときは、--save-identity FILE で identity を保存し、"
-        "一緒に渡してください（メールの digest だけを含みます）。\n"
+    with tempfile.TemporaryDirectory(prefix="grift-me-identity-") as temporary:
+        identity = saved
+        if identity is None:
+            identity = Path(temporary) / "identity.toml"
+            identity.write_text(text, encoding="utf-8")
+            identity.chmod(0o600)
+        rows, summaries, actor_reports = [], [], []
+        for name, repo in zip(names, repos):
+            try:
+                actor_report, repo_report = _analyze(repo, canonical_id, identity, args)
+            except RuntimeError as exc:
+                return _fail(str(exc))
+            first, last = _identity_date_range(repo, identity)
+            rows.append(vertical_row(name, actor_report, repo_report, first, last))
+            summaries.append((name, render_markdown(actor_report, detail=bool(getattr(args, "detail", False)))))
+            actor_reports.append((name, actor_report))
+    person = build_person(
+        canonical_id,
+        rows,
+        tool_version=__version__,
+        definition_version=DEFINITION_VERSION,
+        identity_digest=(actor_reports[0][1].get("provenance") or {}).get("identity_digest"),
+        inputs=_recorded_inputs(args),
     )
+    document = actor_reports[0][1] if len(repos) == 1 else person
+    code = _write(args, _compose(canonical_id, person, summaries), document, actor_reports)
+    sys.stderr.write(
+        "この 1 枚は、本人が名乗った identity（attribution_state=claimed）と、いま記録した同意に"
+        "もとづきます。CLI は本人性を証明しません。\n"
+    )
+    if saved is None:
+        sys.stderr.write(
+            "受け取った人に JSON を検算してもらうときは、--save-identity FILE で identity を保存し、"
+            "一緒に渡してください（メールの digest だけを含みます）。\n"
+        )
     return code
 
 
-__all__ = ["consented_identity", "disclosure", "other_emails", "run_me"]
+__all__ = ["consented_identity", "disclosure", "other_emails", "recompute_person", "run_me"]

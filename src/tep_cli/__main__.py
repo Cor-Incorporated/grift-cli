@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+from typing import Any
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -79,6 +80,64 @@ def _run_analyze(args: argparse.Namespace) -> int:
     return 0
 
 
+def _is_person_document(path: Path) -> bool:
+    try:
+        return json.loads(path.read_text(encoding="utf-8")).get("schema_version") == "person-v1"
+    except (OSError, ValueError, AttributeError):
+        return False
+
+
+def _run_person_verify(path: Path, args: argparse.Namespace) -> int:
+    """Recompute a person-v1 document (grift me with several projects, ADR-0006)."""
+
+    from tep_cli.me_cmd import recompute_person
+    from tep_core.version import DEFINITION_VERSION
+
+    document = json.loads(path.read_text(encoding="utf-8"))
+    recorded = (document.get("provenance") or {}).get("definition_version")
+    if recorded != DEFINITION_VERSION:
+        sys.stdout.write(
+            f"{CANNOT_VERIFY}: definition version {recorded!r} is not the current "
+            f"{DEFINITION_VERSION!r}\n"
+        )
+        return 2
+    repos = list(getattr(args, "person_repos", None) or [])
+    projects = document.get("projects") or []
+    if len(repos) != len(projects) or args.identity is None:
+        sys.stderr.write(
+            f"verify: person-v1 needs --identity FILE and --repos with {len(projects)} "
+            f"repositories in the recorded order ({', '.join(str(p.get('project')) for p in projects)})\n"
+        )
+        return 2
+    rebuilt = recompute_person(document, repos, args.identity)
+    differences = _person_differences(document, rebuilt)
+    if not differences:
+        sys.stdout.write(
+            f"{VERIFIED}: person-v1 with {len(projects)} project(s) matches recomputation\n"
+        )
+        return 0
+    sys.stdout.write(f"{MISMATCH}: {len(differences)} field(s) differ\n")
+    for line in differences[:20]:
+        sys.stdout.write(f"  - {line}\n")
+    return 1
+
+
+def _person_differences(recorded: Any, rebuilt: Any, path: str = "") -> list[str]:
+    if isinstance(recorded, dict) and isinstance(rebuilt, dict):
+        lines: list[str] = []
+        for key in sorted(set(recorded) | set(rebuilt)):
+            if path == "provenance" and key == "tool_version":
+                continue
+            lines += _person_differences(recorded.get(key), rebuilt.get(key), f"{path}.{key}" if path else key)
+        return lines
+    if isinstance(recorded, list) and isinstance(rebuilt, list) and len(recorded) == len(rebuilt):
+        lines = []
+        for index, (left, right) in enumerate(zip(recorded, rebuilt)):
+            lines += _person_differences(left, right, f"{path}[{index}]")
+        return lines
+    return [] if recorded == rebuilt else [f"{path}: recorded {recorded!r}, recomputed {rebuilt!r}"]
+
+
 def _run_verify(args: argparse.Namespace) -> int:
     repo = args.repo if args.repo is not None else Path(".")
     if (
@@ -92,6 +151,10 @@ def _run_verify(args: argparse.Namespace) -> int:
         sys.stderr.write("verify: pass the report either positionally or with --report, not both\n")
         return 2
     report = args.report or args.report_positional or GRIFT_DIR / "report.json"
+    if report.is_dir() and (report / "me.json").is_file():
+        report = report / "me.json"
+    if args.bundle is None and report.is_file() and _is_person_document(report):
+        return _run_person_verify(report, args)
     if args.bundle is None and report.name == "repo-report.json" and report.is_file():
         from tep_core.actor_artifacts import MANIFEST_NAME
 

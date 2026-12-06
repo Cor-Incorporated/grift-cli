@@ -601,6 +601,15 @@ def _add_verify_parser(sub: argparse._SubParsersAction) -> None:
         help="Path to the target repository (default: current directory)",
     )
     parser.add_argument(
+        "--repos",
+        type=Path,
+        nargs="+",
+        default=None,
+        dest="person_repos",
+        metavar="REPO",
+        help="person-v1 (grift me with several projects): the repositories in the recorded order",
+    )
+    parser.add_argument(
         "--identity",
         type=Path,
         default=None,
@@ -917,7 +926,12 @@ def _add_me_parser(sub: argparse._SubParsersAction) -> None:
         ),
     )
     parser.add_argument(
-        "repo", type=Path, nargs="?", default=None, help="Git working tree (default: .)"
+        "repos",
+        type=Path,
+        nargs="*",
+        default=None,
+        metavar="REPO",
+        help="Your git working trees; several give the cross-project view (default: .)",
     )
     parser.add_argument(
         "--email",
