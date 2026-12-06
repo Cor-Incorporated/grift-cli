@@ -44,7 +44,7 @@ def _project(path: Path, months: list[str]) -> Path:
             email=EMAIL,
             date=f"{month}-15",
             message=f"feat: {index}",
-            filename=f"src/mod_{index}.py",
+            filename=f"src/{path.name}_{index}.py",  # distinct histories per repository
             name="Kousuke Terada",
         )
     return repo

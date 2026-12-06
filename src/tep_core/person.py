@@ -188,6 +188,7 @@ def build_person(
     inputs: dict[str, Any] | None = None,
     pooled_timeline: dict[str, Any] | None = None,
     window: dict[str, Any] | None = None,
+    scope: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     summary = cross_repo(rows)
     pooled = dict(pooled_timeline or {})
@@ -200,6 +201,7 @@ def build_person(
             "identity_digest": identity_digest,
             "inputs": dict(inputs or {}),
         },
+        "scope": dict(scope or {}),
         "window": dict(window or {}),
         "projects": rows,
         "cross_repo": summary,

@@ -217,6 +217,8 @@ def _assemble(
     canonical_id: str,
     args: Namespace,
     window: Window,
+    *,
+    scope: dict | None = None,
 ) -> tuple[dict, list[tuple[str, str]], list[tuple[str, dict]]]:
     """Analyse every repository and build person-v1; `grift me` and `grift verify` share it."""
 
@@ -252,6 +254,7 @@ def _assemble(
             recent=window.recent,
         ),
         window=window.record(),
+        scope=scope,
     )
     return document, summaries, actor_reports
 
@@ -276,7 +279,9 @@ def recompute_person(document: dict, repos: list[Path], identity: Path) -> dict:
     canonical_id = (document.get("subject") or {}).get("canonical_id")
     names = [str(project.get("project")) for project in document.get("projects") or []]
     window = _window(args, repos)
-    person, _summaries, _reports = _assemble(names, repos, identity, canonical_id, args, window)
+    person, _summaries, _reports = _assemble(
+        names, repos, identity, canonical_id, args, window, scope=document.get("scope")
+    )
     return person
 
 
@@ -377,7 +382,9 @@ def _write(args: Namespace, markdown: str, document: dict, actor_reports: list[t
     if fmt in {"json", "both"}:
         target_json.parent.mkdir(parents=True, exist_ok=True)
         target_json.write_text(encode_json(document), encoding="utf-8")
-        if many:
+        # Each report-v2 names its repository and remote; with --hide-names only the
+        # person-v1 record is written, and grift verify recomputes that.
+        if many and not getattr(args, "hide_names", False):
             folder = target_json.parent / "repos"
             folder.mkdir(exist_ok=True)
             for project, report in actor_reports:
@@ -418,33 +425,82 @@ def _one_per_history(
     )
 
 
+def _given_repos(args: Namespace) -> list[Path]:
+    """The checkouts to read: the ones named, the current one, or with `--all` every
+    checkout found under the folders (ADR-0008 R1). ValueError explains a bad mix."""
+
+    folders = getattr(args, "all_dirs", None)
+    named = list(getattr(args, "repos", None) or [])
+    if getattr(args, "exclude", None) and not folders:
+        raise ValueError("--exclude は --all と一緒に使います")
+    if not folders:
+        return named or [Path(".")]
+    if named:
+        raise ValueError("--all と REPO は一緒に使えません")
+    if getattr(args, "rev", None):
+        raise ValueError("--rev は、プロジェクトを 1 つだけ渡したときに使えます")
+    from tep_core.checkouts import find_checkouts
+
+    found = find_checkouts(folders, getattr(args, "exclude", None) or [])
+    if not found:
+        raise ValueError("指定したフォルダの下に git の作業木が見つかりません")
+    sys.stderr.write(
+        f"{len(found)} 個の git の作業木を見つけました。あなたの変更がある履歴を数えます。\n"
+    )
+    return found
+
+
+def _scope(args: Namespace, found: int, counted: int) -> dict:
+    """How the projects were chosen (ADR-0008 R1/R7); recorded as declared, not recomputed."""
+
+    if getattr(args, "all_dirs", None):
+        mode = "all"
+    elif getattr(args, "repos", None):
+        mode = "chosen"
+    else:
+        mode = "this"
+    return {
+        "mode": mode,
+        "checkouts_found": found if mode == "all" else None,
+        "projects_counted": counted,
+        "names_hidden": bool(getattr(args, "hide_names", False)),
+    }
+
+
+def _counts(repos: list[Path], names: list[str], emails: list[str]) -> list[tuple[str, list[tuple[str, int]]]]:
+    counted = []
+    for name, repo in zip(names, repos):
+        counts = dict(author_email_counts(repo))
+        counted.append((name, [(email, counts.get(email, 0)) for email in emails]))
+    return counted
+
+
 def run_me(args: Namespace) -> int:
-    repos: list[Path] = list(getattr(args, "repos", None) or [Path(".")])
+    try:
+        repos = _given_repos(args)
+    except ValueError as exc:
+        return _fail(str(exc))
+    found = len(repos)
     for repo in repos:
         if not (repo / ".git").exists() and not repo.joinpath("HEAD").exists():
             return _fail(f"not a git repository: {repo}")
     if len(repos) >= 2 and getattr(args, "rev", None):
         return _fail("--rev は、プロジェクトを 1 つだけ渡したときに使えます")
-    try:
-        window = _window(args, repos)
-    except (ValueError, GitError) as exc:
-        return _fail(str(exc))
     emails = dedupe_emails(getattr(args, "emails", None) or [])
     if not emails:
-        emails = dedupe_emails([address for repo in repos for address in _emails(args, repo)])
+        config_repos = [Path(".")] if getattr(args, "all_dirs", None) else repos
+        emails = dedupe_emails([address for repo in config_repos for address in _emails(args, repo)])
     if not emails:
         return _fail("git config user.email が空です。--email で自分のメールを指定してください")
     names = _project_names(repos)
     try:
-        counted_by_repo = []
-        for name, repo in zip(names, repos):
-            counts = dict(author_email_counts(repo))
-            counted_by_repo.append((name, [(email, counts.get(email, 0)) for email in emails]))
-        canonical_id = getattr(args, "canonical_id", None)
-        for repo in repos:
-            canonical_id = canonical_id or _canonical_id(args, repo, emails)
+        counted_by_repo = _counts(repos, names, emails)
     except GitError as exc:
         return _fail(str(exc))
+    if getattr(args, "all_dirs", None):
+        mine = [i for i, (_n, rows) in enumerate(counted_by_repo) if any(c for _e, c in rows)]
+        repos, names = [repos[i] for i in mine], [names[i] for i in mine]
+        counted_by_repo = [counted_by_repo[i] for i in mine]
     repos, names, counted_by_repo, merged = _one_per_history(
         repos, names, counted_by_repo, getattr(args, "rev", None)
     )
@@ -455,6 +511,13 @@ def run_me(args: Namespace) -> int:
             "このメールで書かれた変更が見つかりません。`grift identity --list` で"
             "メールを確かめ、--email で指定してください"
         )
+    try:
+        canonical_id = getattr(args, "canonical_id", None)
+        for repo in repos:
+            canonical_id = canonical_id or _canonical_id(args, repo, emails)
+        window = _window(args, repos)
+    except (ValueError, GitError) as exc:
+        return _fail(str(exc))
     if (
         not canonical_id
         or not CANONICAL_ID_RE.fullmatch(canonical_id)
@@ -496,13 +559,20 @@ def run_me(args: Namespace) -> int:
             identity = Path(temporary) / "identity.toml"
             identity.write_text(text, encoding="utf-8")
             identity.chmod(0o600)
+        shown = (
+            [f"project-{index}" for index in range(1, len(repos) + 1)]
+            if getattr(args, "hide_names", False)
+            else names
+        )
         try:
             person, summaries, actor_reports = _assemble(
-                names, repos, identity, canonical_id, args, window
+                shown, repos, identity, canonical_id, args, window,
+                scope=_scope(args, found, len(repos)),
             )
         except RuntimeError as exc:
             return _fail(str(exc))
-    document = actor_reports[0][1] if len(repos) == 1 else person
+    hidden = bool(getattr(args, "hide_names", False))
+    document = actor_reports[0][1] if len(repos) == 1 and not hidden else person
     code = _write(args, _compose(canonical_id, person, summaries), document, actor_reports)
     sys.stderr.write(
         "この 1 枚は、本人が名乗った identity（attribution_state=claimed）と、いま記録した同意に"

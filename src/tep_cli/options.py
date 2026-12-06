@@ -985,6 +985,31 @@ def _add_me_parser(sub: argparse._SubParsersAction) -> None:
         metavar="DAYS",
         help="Length of the recent window in days for --window recent (default 365)",
     )
+    parser.add_argument(
+        "--all",
+        nargs="+",
+        type=Path,
+        default=None,
+        dest="all_dirs",
+        metavar="DIR",
+        help=(
+            "Read every git checkout under these folders that has your commits; checkouts "
+            "of one history count once (ADR-0008). Only local clones can be read"
+        ),
+    )
+    parser.add_argument(
+        "--exclude",
+        action="append",
+        type=Path,
+        default=None,
+        metavar="PATH",
+        help="With --all, skip checkouts under this path; repeatable",
+    )
+    parser.add_argument(
+        "--hide-names",
+        action="store_true",
+        help="Show the projects as project-1, project-2, ... instead of folder names",
+    )
     add_disclosure_level(parser)
     add_detail(parser)
     parser.add_argument("--rev", default=None, help="Observe this revision instead of HEAD")
