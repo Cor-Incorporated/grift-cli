@@ -24,7 +24,9 @@ SKIP_DIRS = frozenset(
 
 def root_commits(repo: Path, rev: str | None = None) -> frozenset[str]:
     try:
-        output = _run_git(repo, ["rev-list", "--max-parents=0", rev or "HEAD", "--"])
+        output = _run_git(
+            repo, ["rev-list", "--max-parents=0", "--end-of-options", rev or "HEAD", "--"]
+        )
     except GitError:
         return frozenset()
     return frozenset(line.strip() for line in output.splitlines() if line.strip())

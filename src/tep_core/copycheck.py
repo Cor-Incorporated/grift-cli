@@ -27,6 +27,63 @@ from tep_core.timeline import _utc_day, resolve_revision
 BULK_ROOT_FILES = 50
 _GIT = ["git", *READ_ONLY_GIT_CONFIG]
 _ENV = {**os.environ, "GIT_NO_LAZY_FETCH": "1"}
+_TIMEOUT = 600
+# A patch id depends on how the diff is written. These pin every setting a person or a
+# repository could change, so the author and a receiver get the same ids and a copy
+# cannot hide behind diff.context=0 (found in review, 2026-12-06).
+_DIFF_CONFIG = [
+    "-c", "diff.noprefix=false",
+    "-c", "diff.mnemonicPrefix=false",
+    "-c", "diff.relative=false",
+    "-c", "core.quotePath=true",
+    "-c", "diff.suppressBlankEmpty=false",
+]
+_DIFF_FLAGS = [
+    "-U3",
+    "--inter-hunk-context=0",
+    "--diff-algorithm=myers",
+    "--indent-heuristic",
+    "--no-renames",
+    "--src-prefix=a/",
+    "--dst-prefix=b/",
+]
+
+
+def _git_out(repo: Path, args: list[str]) -> str:
+    try:
+        result = subprocess.run(  # noqa: S603
+            [*_GIT, "-C", str(repo), *args],
+            capture_output=True,
+            text=True,
+            errors="replace",
+            timeout=_TIMEOUT,
+            check=False,
+            env=_ENV,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise GitError(f"git {args[0]} timed out for {repo}") from exc
+    if result.returncode != 0:
+        raise GitError(result.stderr.strip() or f"git {args[0]} failed for {repo}")
+    return result.stdout
+
+
+def _patch_log_command(repo: Path, target: str) -> list[str]:
+    return [
+        *_GIT,
+        *_DIFF_CONFIG,
+        "-C",
+        str(repo),
+        "log",
+        "-p",
+        "--no-merges",
+        "--no-ext-diff",
+        "--no-textconv",
+        "--no-color",
+        *_DIFF_FLAGS,
+        "--format=commit %H",
+        target,
+        "--",
+    ]
 
 
 def patch_ids(repo: Path, rev: str | None = None) -> dict[str, str]:
@@ -37,22 +94,8 @@ def patch_ids(repo: Path, rev: str | None = None) -> dict[str, str]:
     its commands.
     """
 
-    target = resolve_revision(repo, rev)
     log = subprocess.Popen(  # noqa: S603
-        [
-            *_GIT,
-            "-C",
-            str(repo),
-            "log",
-            "-p",
-            "--no-merges",
-            "--no-ext-diff",
-            "--no-textconv",
-            "--no-color",
-            "--format=commit %H",
-            target,
-            "--",
-        ],
+        _patch_log_command(repo, resolve_revision(repo, rev)),
         stdout=subprocess.PIPE,
         stderr=subprocess.DEVNULL,
         env=_ENV,
@@ -64,10 +107,13 @@ def patch_ids(repo: Path, rev: str | None = None) -> dict[str, str]:
             capture_output=True,
             text=True,
             errors="replace",
-            timeout=600,
+            timeout=_TIMEOUT,
             check=False,
             env=_ENV,
         )
+    except subprocess.TimeoutExpired as exc:
+        log.kill()
+        raise GitError(f"git patch-id timed out for {repo}") from exc
     finally:
         if log.stdout is not None:
             log.stdout.close()
@@ -97,13 +143,7 @@ def root_cues(repo: Path, records: list[dict], rev: str | None = None) -> dict[s
     """Changes dated before the repository's first commit, and a bulk root by the person."""
 
     target = resolve_revision(repo, rev)
-    roots = subprocess.run(  # noqa: S603
-        [*_GIT, "-C", str(repo), "log", "--max-parents=0", "--format=%H%x00%at", target, "--"],
-        capture_output=True,
-        text=True,
-        check=False,
-        env=_ENV,
-    ).stdout.split()
+    roots = _git_out(repo, ["log", "--max-parents=0", "--format=%H%x00%at", target, "--"]).split()
     root_days, root_shas = [], []
     for row in roots:
         sha, _, when = row.partition("\x00")
@@ -117,24 +157,9 @@ def root_cues(repo: Path, records: list[dict], rev: str | None = None) -> dict[s
     for sha in root_shas:
         if sha not in mine:
             continue
-        files = subprocess.run(  # noqa: S603
-            [
-                *_GIT,
-                "-C",
-                str(repo),
-                "show",
-                "--no-ext-diff",
-                "--no-textconv",
-                "--name-only",
-                "--format=",
-                sha,
-                "--",
-            ],
-            capture_output=True,
-            text=True,
-            check=False,
-            env=_ENV,
-        ).stdout
+        files = _git_out(
+            repo, ["show", "--no-ext-diff", "--no-textconv", "--name-only", "--format=", sha, "--"]
+        )
         count = sum(1 for line in files.splitlines() if line.strip())
         if count >= BULK_ROOT_FILES:
             bulk = max(bulk or 0, count)
@@ -146,15 +171,9 @@ def author_shas(repo: Path, digests: set[str], rev: str | None = None) -> set[st
 
     from tep_core.identity import email_identity_sha256, normalize_email
 
-    output = subprocess.run(  # noqa: S603
-        [*_GIT, "-C", str(repo), "log", "--no-merges", "--format=%H%x00%ae",
-         resolve_revision(repo, rev), "--"],
-        capture_output=True,
-        text=True,
-        errors="replace",
-        check=False,
-        env=_ENV,
-    ).stdout
+    output = _git_out(
+        repo, ["log", "--no-merges", "--format=%H%x00%ae", resolve_revision(repo, rev), "--"]
+    )
     found = set()
     for line in output.splitlines():
         sha, _, email = line.partition("\x00")

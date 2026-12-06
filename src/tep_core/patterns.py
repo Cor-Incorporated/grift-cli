@@ -121,18 +121,36 @@ def _share(part: int, whole: int) -> str:
 
 
 def evaluate(
-    summary: dict[str, Any], t: Thresholds = DEFAULT, *, integration_visible: bool = True
+    summary: dict[str, Any],
+    t: Thresholds = DEFAULT,
+    *,
+    integration_visible: bool = True,
+    period_days: int | None = None,
 ) -> list[dict[str, Any]]:
     """Patterns the timeline shows, in a fixed order (not by merit).
 
     `integration_visible` is False for a project whose way of taking changes in leaves
-    no merge commit (ADR-0008 R6); the integrator tendency is then not judged.
+    no merge commit (ADR-0008 R6); the integrator tendency is then not judged. A
+    tendency the period is too short for (`period_days`) is not judged either; the
+    summary says so instead.
     """
 
     commits = int(summary.get("commits") or 0)
     if not commits:
         return []
-    found: list[dict[str, Any]] = []
+    found = [
+        *_area_items(summary, commits, t),
+        *_docs_items(summary, commits, t),
+        *_sprint_items(summary, t),
+        *_steady_items(summary, commits, t),
+        *(_integrator_items(summary, commits, t) if integration_visible else []),
+    ]
+    blocked = set(undecidable(period_days))
+    return [_with_support(item, summary) for item in found if item["key"] not in blocked]
+
+
+def _area_items(summary: dict[str, Any], commits: int, t: Thresholds) -> list[dict[str, Any]]:
+    found = []
     areas, tested = summary.get("area_commits") or {}, summary.get("area_with_tests") or {}
     for area in PRODUCTION_AREAS:
         count, with_tests = int(areas.get(area) or 0), int(tested.get(area) or 0)
@@ -153,60 +171,56 @@ def evaluate(
                     "n": count,
                 }
             )
+    return found
+
+
+def _docs_items(summary: dict[str, Any], commits: int, t: Thresholds) -> list[dict[str, Any]]:
     docs, months = int(summary.get("docs_only_commits") or 0), int(summary.get("docs_months") or 0)
-    if docs >= t.docs_min and Decimal(docs) >= t.docs_share * commits and months >= t.docs_months:
-        found.append(
-            {
-                "key": "docs_steward",
-                "evidence": (
-                    f"本人の変更 {commits} 件のうち文書だけの変更が {docs} 件（{_share(docs, commits)}%）、"
-                    f"文書を直した月が {months} か月"
-                ),
-                "n": docs,
-            }
-        )
+    if not (docs >= t.docs_min and Decimal(docs) >= t.docs_share * commits and months >= t.docs_months):
+        return []
+    evidence = (
+        f"本人の変更 {commits} 件のうち文書だけの変更が {docs} 件（{_share(docs, commits)}%）、"
+        f"文書を直した月が {months} か月"
+    )
+    return [{"key": "docs_steward", "evidence": evidence, "n": docs}]
+
+
+def _sprint_items(summary: dict[str, Any], t: Thresholds) -> list[dict[str, Any]]:
     production = int(summary.get("production_commits") or 0)
     densest = int(summary.get("densest_30d_production") or 0)
-    if production >= t.sprint_min and Decimal(densest) >= t.sprint_share * production:
-        found.append(
-            {
-                "key": "sprint",
-                "evidence": (
-                    f"本番の変更 {production} 件のうち {densest} 件（{_share(densest, production)}%）が、"
-                    "いちばん密な 30 日に集まっている"
-                ),
-                "n": production,
-            }
-        )
+    if not (production >= t.sprint_min and Decimal(densest) >= t.sprint_share * production):
+        return []
+    evidence = (
+        f"本番の変更 {production} 件のうち {densest} 件（{_share(densest, production)}%）が、"
+        "いちばん密な 30 日に集まっている"
+    )
+    return [{"key": "sprint", "evidence": evidence, "n": production}]
+
+
+def _steady_items(summary: dict[str, Any], commits: int, t: Thresholds) -> list[dict[str, Any]]:
     span, active = int(summary.get("span_months") or 0), int(summary.get("active_months") or 0)
-    if (
+    if not (
         commits >= t.steady_min
         and span >= t.steady_span_months
         and Decimal(active) >= t.steady_active_share * span
     ):
-        found.append(
-            {
-                "key": "steady_maintenance",
-                "evidence": (
-                    f"{summary.get('first_day', '')[:7]}〜{summary.get('last_day', '')[:7]} の "
-                    f"{span} か月のうち {active} か月（{_share(active, span)}%）で変更、変更 {commits} 件"
-                ),
-                "n": commits,
-            }
-        )
+        return []
+    evidence = (
+        f"{summary.get('first_day', '')[:7]}〜{summary.get('last_day', '')[:7]} の "
+        f"{span} か月のうち {active} か月（{_share(active, span)}%）で変更、変更 {commits} 件"
+    )
+    return [{"key": "steady_maintenance", "evidence": evidence, "n": commits}]
+
+
+def _integrator_items(summary: dict[str, Any], commits: int, t: Thresholds) -> list[dict[str, Any]]:
     merges = int(summary.get("merge_commits") or 0)
-    if integration_visible and merges >= t.merge_min and Decimal(merges) >= t.merge_share * (commits + merges):
-        found.append(
-            {
-                "key": "integrator",
-                "evidence": (
-                    f"本人の commit {commits + merges} 件のうち取り込み（merge）が {merges} 件"
-                    f"（{_share(merges, commits + merges)}%）"
-                ),
-                "n": commits + merges,
-            }
-        )
-    return [_with_support(item, summary) for item in found]
+    if not (merges >= t.merge_min and Decimal(merges) >= t.merge_share * (commits + merges)):
+        return []
+    evidence = (
+        f"本人の commit {commits + merges} 件のうち取り込み（merge）が {merges} 件"
+        f"（{_share(merges, commits + merges)}%）"
+    )
+    return [{"key": "integrator", "evidence": evidence, "n": commits + merges}]
 
 
 def _with_support(item: dict[str, Any], summary: dict[str, Any]) -> dict[str, Any]:

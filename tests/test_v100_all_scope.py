@@ -123,3 +123,31 @@ def test_exclude_and_mixing_are_explained(workspace: Path, tmp_path: Path) -> No
     assert code == 2 and "--exclude は --all" in err
     code, _out, err = _run(["me", "--all", str(tmp_path / "nothing-here"), "--yes"])
     assert code == 2 and "見つかりません" in err
+
+
+def test_hidden_names_with_a_revision_verify(tmp_path: Path) -> None:
+    """Review H1: one project with --hide-names writes person-v1; verify must reuse --rev."""
+
+    repo = _project(tmp_path / "alpha", 5)
+    out, identity = tmp_path / "me", tmp_path / "identity.toml"
+    code, _out, err = _run(
+        ["me", str(repo), "--rev", "HEAD~2", "--hide-names", "--yes", "--email", EMAIL]
+        + ["--save-identity", str(identity), "--format", "both", "--out", str(out)]
+    )
+    assert code == 0, err
+    person = json.loads((out / "me.json").read_text(encoding="utf-8"))
+    assert person["projects"][0]["person_commits"] == 3
+    code, stdout, _err = _run(["verify", str(out), "--identity", str(identity), "--repos", str(repo)])
+    assert code == 0 and stdout.startswith("VERIFIED"), stdout
+
+
+def test_all_skips_a_checkout_git_cannot_read(workspace: Path, tmp_path: Path) -> None:
+    """Review H2: one empty checkout under the folder stopped the whole run."""
+
+    init_repo(workspace / "fresh")  # no commits yet
+    code, _out, err = _run(
+        ["me", "--all", str(workspace), "--yes", "--email", EMAIL]
+        + ["--format", "md", "--out", str(tmp_path / "me")]
+    )
+    assert code == 0, err
+    assert "読めない作業木（変更が無い・壊れている）が 1 個" in err

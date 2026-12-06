@@ -18,7 +18,6 @@ from dataclasses import dataclass
 from datetime import date
 from typing import Any
 
-from tep_core.patterns import undecidable
 from tep_core.timeline import RECENT_DAYS, recent_window
 
 MODES = ("recent", "all", "period")
@@ -47,10 +46,6 @@ class Window:
         if self.mode != "period" or not self.since:
             return None
         return (date.fromisoformat(self.anchor) - date.fromisoformat(self.since)).days + 1
-
-    @property
-    def cannot_judge(self) -> list[str]:
-        return undecidable(self.period_days)
 
     def record(self) -> dict[str, Any]:
         recent = self.recent

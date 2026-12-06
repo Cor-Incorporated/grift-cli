@@ -191,3 +191,33 @@ def test_reading_patches_runs_no_configured_command(tmp_path: Path) -> None:
     (repo / ".git" / "info" / "attributes").write_text("* diff=conv\n", encoding="utf-8")
     assert len(patch_ids(repo)) == 5
     assert not marker.exists()
+
+
+def test_patch_ids_do_not_follow_diff_settings(tmp_path: Path) -> None:
+    """Review M3: diff.context=0 in a clone changed the ids, so a copy could hide."""
+
+    repo = _upstream(tmp_path / "up")
+    clone = tmp_path / "clone"
+    subprocess.run(["git", "clone", "-q", str(repo), str(clone)], check=True)
+    for key, value in (
+        ("diff.context", "0"),
+        ("diff.noprefix", "true"),
+        ("diff.algorithm", "patience"),
+        ("diff.renames", "copies"),
+    ):
+        subprocess.run(["git", "-C", str(clone), "config", key, value], check=True)
+    assert patch_ids(clone) == patch_ids(repo)
+
+
+def test_verify_with_an_unrelated_parent_cannot_verify(tmp_path: Path) -> None:
+    """Review M4: a parent without the pinned commit raised a traceback."""
+
+    upstream, copied, own = _upstream(tmp_path / "up"), _copied(tmp_path / "copied"), _own(tmp_path / "own")
+    out, identity = tmp_path / "me", tmp_path / "identity.toml"
+    _me([copied, own], out, identity, "--parent-repo", str(upstream))
+    stranger = _own(tmp_path / "stranger")
+    code, stdout, _err = _run(
+        ["verify", str(out), "--identity", str(identity), "--repos", str(copied), str(own)]
+        + ["--parent-repo", str(stranger)]
+    )
+    assert code == 2 and stdout.startswith("CANNOT_VERIFY"), stdout

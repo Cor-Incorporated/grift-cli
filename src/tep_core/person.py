@@ -81,6 +81,7 @@ def vertical_row(
     actor_report: dict[str, Any],
     repo_report: dict[str, Any],
     integration_style: str | None = None,
+    period_days: int | None = None,
 ) -> dict[str, Any]:
     """One project as seen from the person (縦軸). Counts only; no other person appears.
 
@@ -113,7 +114,11 @@ def vertical_row(
         "active_months": person.get("active_months"),
         "integration_style": integration_style,
         "timeline": person,
-        "patterns": evaluate(person, integration_visible=_integration_visible(integration_style)),
+        "patterns": evaluate(
+            person,
+            integration_visible=_integration_visible(integration_style),
+            period_days=period_days,
+        ),
     }
 
 
@@ -229,6 +234,7 @@ def build_person(
         "patterns_across": evaluate(
             pooled,
             integration_visible=all(_integration_visible(row.get("integration_style")) for row in rows),
+            period_days=(window or {}).get("period_days"),
         )
         if len(rows) >= 2
         else [],
@@ -386,17 +392,7 @@ def cross_lines(person: dict[str, Any]) -> list[str]:
             f"- 束ねた本番の変更は {summary['pooled_production_commits']} 件で、"
             f"{MIN_POOLED} 件に満たないので割合は出していません"
         )
-    keys = person["cross_hypotheses"]
-    if keys:
-        lines += ["", "### プロジェクトをまたいで推定される特性（仮説）", ""]
-        for key in keys:
-            basis, n = _cross_basis(key, person)
-            strength = "中くらい" if n >= 100 else "弱い"
-            lines += [
-                f"- {CROSS_HYPOTHESES[key]}（根拠: {basis}。確からしさ: {strength}。"
-                f"目安: {CROSS_THRESHOLDS[key]}）",
-                f"  - 確かめる問い: {CROSS_QUESTIONS[key]}",
-            ]
+    lines += _cross_hypothesis_lines(person)
     across = person.get("patterns_across") or []
     window = person.get("window") or {}
     if across:
@@ -409,6 +405,22 @@ def cross_lines(person: dict[str, Any]) -> list[str]:
             ),
         ]
     return [*lines, ""]
+
+
+def _cross_hypothesis_lines(person: dict[str, Any]) -> list[str]:
+    keys = person["cross_hypotheses"]
+    if not keys:
+        return []
+    lines = ["", "### プロジェクトをまたいで推定される特性（仮説）", ""]
+    for key in keys:
+        basis, n = _cross_basis(key, person)
+        strength = "中くらい" if n >= 100 else "弱い"
+        lines += [
+            f"- {CROSS_HYPOTHESES[key]}（根拠: {basis}。確からしさ: {strength}。"
+            f"目安: {CROSS_THRESHOLDS[key]}）",
+            f"  - 確かめる問い: {CROSS_QUESTIONS[key]}",
+        ]
+    return lines
 
 
 def _cross_basis(key: str, person: dict[str, Any]) -> tuple[str, int]:

@@ -264,3 +264,12 @@ def test_documented_past_wording_and_periods_are_the_code(doc: str) -> None:
         days = patterns.MIN_PERIOD_DAYS.get(key)
         expected = f"{days} 日" if days else "—"
         assert period.startswith(expected), (doc, key, period, expected)
+
+
+def test_a_tendency_the_period_cannot_show_is_not_stated() -> None:
+    """Review M2: a 10-day period stated the sprint tendency and said it could not judge it."""
+
+    days = [f"2025-03-{day:02d}" for day in range(1, 11)] * 3
+    found = evaluate(summarize([_record(day) for day in days]), period_days=10)
+    assert "sprint" not in {item["key"] for item in found}
+    assert "sprint" in {item["key"] for item in evaluate(summarize([_record(day) for day in days]))}

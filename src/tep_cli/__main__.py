@@ -91,6 +91,7 @@ def _run_person_verify(path: Path, args: argparse.Namespace) -> int:
     """Recompute a person-v1 document (grift me with several projects, ADR-0006)."""
 
     from tep_cli.me_cmd import recompute_person
+    from tep_core.gitutil import GitError
     from tep_core.version import DEFINITION_VERSION
 
     document = json.loads(path.read_text(encoding="utf-8"))
@@ -112,7 +113,7 @@ def _run_person_verify(path: Path, args: argparse.Namespace) -> int:
     parent = getattr(args, "parent_repo", None)
     try:
         rebuilt = recompute_person(document, repos, args.identity, parent)
-    except ValueError as exc:
+    except (ValueError, GitError) as exc:
         sys.stdout.write(f"{CANNOT_VERIFY}: {exc}\n")
         return 2
     differences = _person_differences(document, rebuilt)
@@ -169,6 +170,24 @@ def _person_differences(recorded: Any, rebuilt: Any, path: str = "") -> list[str
     return [] if recorded == rebuilt else [f"{path}: recorded {recorded!r}, recomputed {rebuilt!r}"]
 
 
+def _person_verify_dispatch(report: Path, args: argparse.Namespace) -> int | None:
+    """Verify a `grift me` record (a folder or me.json); None when `report` is not one."""
+
+    if report.is_dir() and (report / "me.json").is_file():
+        report = report / "me.json"
+    elif report.is_dir() and (report / "me.md").is_file() and args.bundle is None:
+        # `grift me --out DIR` writes me.json only with --format both; without it the
+        # folder is not an actor collection either, so say what to run instead.
+        sys.stderr.write(
+            f"verify: {report} has me.md but no me.json. "
+            "Run grift me again with --format both to write the record that verify recomputes.\n"
+        )
+        return 2
+    if args.bundle is None and report.is_file() and _is_person_document(report):
+        return _run_person_verify(report, args)
+    return None
+
+
 def _run_verify(args: argparse.Namespace) -> int:
     repo = args.repo if args.repo is not None else Path(".")
     if (
@@ -182,18 +201,9 @@ def _run_verify(args: argparse.Namespace) -> int:
         sys.stderr.write("verify: pass the report either positionally or with --report, not both\n")
         return 2
     report = args.report or args.report_positional or GRIFT_DIR / "report.json"
-    if report.is_dir() and (report / "me.json").is_file():
-        report = report / "me.json"
-    elif report.is_dir() and (report / "me.md").is_file() and args.bundle is None:
-        # `grift me --out DIR` writes me.json only with --format both; without it the
-        # folder is not an actor collection either, so say what to run instead.
-        sys.stderr.write(
-            f"verify: {report} has me.md but no me.json. "
-            "Run grift me again with --format both to write the record that verify recomputes.\n"
-        )
-        return 2
-    if args.bundle is None and report.is_file() and _is_person_document(report):
-        return _run_person_verify(report, args)
+    person = _person_verify_dispatch(report, args)
+    if person is not None:
+        return person
     if args.bundle is None and report.name == "repo-report.json" and report.is_file():
         from tep_core.actor_artifacts import MANIFEST_NAME
 

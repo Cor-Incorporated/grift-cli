@@ -13,7 +13,7 @@ import re
 from pathlib import Path
 
 from tep_core.gitutil import _run_git
-from tep_core.timeline import resolve_revision
+from tep_core.timeline import _utc_day, resolve_revision
 
 # Committers a forge writes when a change is merged from its web interface.
 FORGE_WEB_COMMITTERS = frozenset({"noreply@github.com"})
@@ -30,8 +30,9 @@ STYLE_NAMES: dict[str, str] = {
 }
 
 
-def integration_style(repo: Path, rev: str | None = None) -> str:
-    """The way the last year of the project (ending on its latest commit) took changes in.
+def integration_style(repo: Path, rev: str | None = None, until: str | None = None) -> str:
+    """The way the last year of the project (ending on its latest commit, or on `until`)
+    took changes in.
 
     merge_commits: merge commits are at least 20% of the year's commits.
     squash_on_forge: otherwise, at least half of the non-merge commits were committed by
@@ -43,6 +44,8 @@ def integration_style(repo: Path, rev: str | None = None) -> str:
         repo, ["log", "--format=%P%x00%ce%x00%ct%x00%s", resolve_revision(repo, rev), "--"]
     )
     rows = [line.split("\x00", 3) for line in output.splitlines() if line.count("\x00") == 3]
+    if until is not None:  # the year ends on --as-of, as the rest of the person view
+        rows = [row for row in rows if _utc_day(row[2]) <= until]
     if not rows:
         return "no_changes"
     latest = max(int(row[2]) for row in rows)

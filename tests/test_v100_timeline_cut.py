@@ -98,3 +98,16 @@ def test_a_value_that_is_not_a_commit_is_refused(tmp_path: Path) -> None:
     repo = _project(tmp_path / "alpha", _months(2024, 1))
     with pytest.raises(GitError):
         resolve_revision(repo, "--output=/tmp/grift-should-not-exist")
+
+
+def test_a_revision_cannot_become_a_git_option(tmp_path: Path) -> None:
+    """Review M1: --rev reached `git rev-list` unchecked and wrote the --output file."""
+
+    repo = _project(tmp_path / "alpha", _months(2024, 2))
+    target = tmp_path / "should-not-exist"
+    code, _out, _err = _run(
+        ["me", str(repo), f"--rev=--output={target}", "--yes", "--email", EMAIL]
+        + ["--format", "md", "--out", str(tmp_path / "me")]
+    )
+    assert code == 2
+    assert not target.exists()

@@ -195,3 +195,35 @@ def test_mailmap_aliases_are_offered(tmp_path: Path) -> None:
         name="Kousuke Terada",
     )
     assert other_emails(repo, [EMAIL]) == [("old@example.com", 1)]
+
+
+def test_a_person_with_a_bot_like_address_is_counted_in_the_project(tmp_path: Path) -> None:
+    """Review LOW: the person's own changes left the project total when their address
+    looked like a bot's, so "your changes / all" read 3 / 0."""
+
+    first, second = init_repo(tmp_path / "alpha"), init_repo(tmp_path / "beta")
+    for repo in (first, second):
+        for index in range(3):
+            commit(repo, email="kt.bot@example.com", date=f"2025-0{index + 1}-10", message=f"feat: {repo.name} {index}", filename=f"src/{repo.name}_{index}.py", name="Kousuke Terada")
+    out = tmp_path / "me"
+    code, _out, err = _run(
+        ["me", str(first), str(second), "--yes", "--email", "kt.bot@example.com"]
+        + ["--format", "both", "--out", str(out)]
+    )
+    assert code == 0, err
+    row = json.loads((out / "me.json").read_text(encoding="utf-8"))["projects"][0]
+    assert row["person_commits"] == row["project_commits"] == 3
+
+
+def test_integration_style_ends_on_as_of(tmp_path: Path) -> None:
+    """Review LOW: the style looked at the year before HEAD, not before --as-of."""
+
+    repo = init_repo(tmp_path / "late-merges")
+    commit(repo, email=EMAIL, date="2024-01-10", message="feat: early", filename="a.py")
+    commit(repo, email=EMAIL, date="2024-02-10", message="feat: early 2", filename="b.py")
+    for index in range(3):
+        commit(repo, email=EMAIL, date=f"2025-0{index + 1}-10", message=f"feat: {index}", filename=f"c{index}.py")
+        merge_commit(repo, email=EMAIL, date=f"2025-0{index + 1}-11")
+        subprocess.run(["git", "-C", str(repo), "branch", "-D", "feature"], check=True, capture_output=True)
+    assert integration_style(repo) == "merge_commits"
+    assert integration_style(repo, until="2024-12-31") == "linear"

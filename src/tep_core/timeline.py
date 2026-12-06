@@ -121,17 +121,6 @@ def merge_days_by_email(
     return {email: sorted(values) for email, values in days.items()}
 
 
-def merges_by_email(
-    repo: Path, rev: str | None = None, until: str | None = None, since: str | None = None
-) -> dict[str, int]:
-    """Merge commits per normalized author email (git records who made the merge)."""
-
-    return {
-        email: len(values)
-        for email, values in merge_days_by_email(repo, rev, until, since).items()
-    }
-
-
 def commit_records(
     repo: Path,
     digests: set[str],
@@ -221,6 +210,33 @@ def _support(days: list[str], recent: tuple[str, str] | None) -> dict[str, Any]:
     return entry
 
 
+def _supports(
+    records: list[dict[str, Any]],
+    production_days: list[str],
+    docs_days: list[str],
+    recent: tuple[str, str] | None,
+) -> tuple[int, dict[str, Any]]:
+    """The densest 30-day count and when each tendency's supporting changes happened."""
+
+    densest, window_first, window_last = densest_window_span(production_days)
+    window_days = [
+        day for day in production_days if window_first and window_first <= day <= window_last
+    ]
+    tested_areas: dict[str, list[str]] = {}
+    for record in records:
+        if record["test"]:
+            for area in record.get("areas") or ():
+                tested_areas.setdefault(area, []).append(record["day"])
+    return densest, {
+        "all": _support([record["day"] for record in records], recent),
+        "docs_only": _support(docs_days, recent),
+        "sprint_window": _support(window_days, recent),
+        "area_with_tests": {
+            area: _support(values, recent) for area, values in sorted(tested_areas.items())
+        },
+    }
+
+
 def summarize(
     records: list[dict[str, Any]],
     *,
@@ -241,23 +257,7 @@ def summarize(
     days = [record["day"] for record in records]
     production_days = [record["day"] for record in records if record["production"]]
     docs_days = [record["day"] for record in records if record["docs_only"]]
-    densest, window_first, window_last = densest_window_span(production_days)
-    window_days = [
-        day for day in production_days if window_first and window_first <= day <= window_last
-    ]
-    tested_areas: dict[str, list[str]] = {}
-    for record in records:
-        if record["test"]:
-            for area in record.get("areas") or ():
-                tested_areas.setdefault(area, []).append(record["day"])
-    support: dict[str, Any] = {
-        "all": _support(days, recent),
-        "docs_only": _support(docs_days, recent),
-        "sprint_window": _support(window_days, recent),
-        "area_with_tests": {
-            area: _support(values, recent) for area, values in sorted(tested_areas.items())
-        },
-    }
+    densest, support = _supports(records, production_days, docs_days, recent)
     summary = {
         "commits": len(records),
         "first_day": min(days),
@@ -292,12 +292,6 @@ def _area_counts(records: list[dict[str, Any]], *, with_tests: bool) -> dict[str
     return dict(sorted(counts.items()))
 
 
-def person_timeline(repo: Path, digests: set[str]) -> dict[str, Any]:
-    summary = summarize(commit_records(repo, digests))
-    summary["merge_commits"] = merge_count(repo, digests)
-    return summary
-
-
 __all__ = [
     "WINDOW_DAYS",
     "commit_records",
@@ -308,8 +302,6 @@ __all__ = [
     "merge_count",
     "merge_days",
     "merge_days_by_email",
-    "merges_by_email",
-    "person_timeline",
     "recent_window",
     "records_by_email",
     "resolve_revision",

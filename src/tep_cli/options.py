@@ -917,57 +917,9 @@ def _add_portfolio_parser(sub: argparse._SubParsersAction) -> None:
     )
 
 
-def _add_me_parser(sub: argparse._SubParsersAction) -> None:
-    parser = sub.add_parser(
-        "me",
-        help="Your own summary in one command: find your commits, ask your consent, summarize",
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog=(
-            "Finds your commits by `git config user.email` (or --email), shows which emails\n"
-            "and how many commits it will count, and asks you to type yes. Then it runs\n"
-            "`grift actor` with an identity file that records only email digests and your\n"
-            "consent. Nothing leaves this machine. Non-interactive runs need --yes.\n"
-            "Examples:\n"
-            "  grift me\n"
-            "  grift me --save-identity .tep/identity.toml --format both --out me\n"
-        ),
-    )
-    parser.add_argument(
-        "repos",
-        type=Path,
-        nargs="*",
-        default=None,
-        metavar="REPO",
-        help="Your git working trees; several give the cross-project view (default: .)",
-    )
-    parser.add_argument(
-        "--email",
-        action="append",
-        default=None,
-        metavar="EMAIL",
-        dest="emails",
-        help="Your author email; repeatable (default: git config user.email)",
-    )
-    parser.add_argument(
-        "--id",
-        default=None,
-        dest="canonical_id",
-        help="Your id (default: the actor-table id of your author name)",
-    )
-    parser.add_argument(
-        "--yes",
-        action="store_true",
-        help="Record your consent without the prompt (required when not interactive)",
-    )
-    parser.add_argument(
-        "--save-identity",
-        type=Path,
-        default=None,
-        metavar="FILE",
-        help="Also keep the identity file (digests only) so others can run grift verify",
-    )
-    add_format_out(parser, default_format="md")
-    add_as_of(parser)
+def _add_me_window_options(parser: argparse.ArgumentParser) -> None:
+    """--window, --since and --recent of grift me (ADR-0008 R3)."""
+
     parser.add_argument(
         "--window",
         choices=("recent", "all"),
@@ -992,6 +944,11 @@ def _add_me_parser(sub: argparse._SubParsersAction) -> None:
         metavar="DAYS",
         help="Length of the recent window in days for --window recent (default 365)",
     )
+
+
+def _add_me_scope_options(parser: argparse.ArgumentParser) -> None:
+    """--all, --exclude, --hide-names and --parent-repo of grift me (ADR-0008 R1/R5/R7)."""
+
     parser.add_argument(
         "--all",
         nargs="+",
@@ -1027,6 +984,67 @@ def _add_me_parser(sub: argparse._SubParsersAction) -> None:
             "author's commit there are left out of the counts and reported (ADR-0008)"
         ),
     )
+
+
+def _add_me_identity_options(parser: argparse.ArgumentParser) -> None:
+    """--email, --id, --yes and --save-identity of grift me."""
+
+    parser.add_argument(
+        "--email",
+        action="append",
+        default=None,
+        metavar="EMAIL",
+        dest="emails",
+        help="Your author email; repeatable (default: git config user.email)",
+    )
+    parser.add_argument(
+        "--id",
+        default=None,
+        dest="canonical_id",
+        help="Your id (default: the actor-table id of your author name)",
+    )
+    parser.add_argument(
+        "--yes",
+        action="store_true",
+        help="Record your consent without the prompt (required when not interactive)",
+    )
+    parser.add_argument(
+        "--save-identity",
+        type=Path,
+        default=None,
+        metavar="FILE",
+        help="Also keep the identity file (digests only) so others can run grift verify",
+    )
+
+
+def _add_me_parser(sub: argparse._SubParsersAction) -> None:
+    parser = sub.add_parser(
+        "me",
+        help="Your own summary in one command: find your commits, ask your consent, summarize",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog=(
+            "Finds your commits by `git config user.email` (or --email), shows which emails\n"
+            "and how many commits it will count, and asks you to type yes. Then it runs\n"
+            "`grift actor` with an identity file that records only email digests and your\n"
+            "consent. Nothing leaves this machine. Non-interactive runs need --yes.\n"
+            "Examples:\n"
+            "  grift me\n"
+            "  grift me --save-identity .tep/identity.toml --format both --out me\n"
+        ),
+    )
+    parser.add_argument(
+        "repos",
+        type=Path,
+        nargs="*",
+        default=None,
+        metavar="REPO",
+        help="Your git working trees; several give the cross-project view (default: .)",
+    )
+    _add_me_identity_options(parser)
+    add_format_out(parser, default_format="md")
+    add_as_of(parser)
+    _add_me_window_options(parser)
+    _add_me_scope_options(parser)
     add_disclosure_level(parser)
     add_detail(parser)
     parser.add_argument("--rev", default=None, help="Observe this revision instead of HEAD")

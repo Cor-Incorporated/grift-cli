@@ -225,9 +225,10 @@ def _timelines(
     person: list[dict] = []
     project: list[dict] = []
     for email, rows in by_email.items():
-        if email_identity_sha256(email) in digests:
+        mine = email_identity_sha256(email) in digests
+        if mine:
             person.extend(rows)
-        if not is_bot_email(email):
+        if mine or not is_bot_email(email):
             project.extend(rows)
     merges = merge_days(repo, digests, rev, until=window.as_of, since=window.since)
     return (
@@ -289,8 +290,11 @@ def _assemble(
     from tep_core.copycheck import root_cues
     from tep_core.report import render_markdown
 
+    from tep_core.timeline import resolve_revision
+
     digests, rev = _digests(identity), getattr(args, "rev", None)
     parent = _parent(args)
+    resolved = resolve_revision(repos[0], rev) if rev else None
     seen = []
     for repo in repos:
         actor_report, repo_report = _analyze(repo, canonical_id, identity, args)
@@ -311,7 +315,7 @@ def _assemble(
     summaries = [(name, render_markdown(item[0], detail=detail)) for name, item in zip(names, seen)]
     actor_reports = [(name, item[0]) for name, item in zip(names, seen)]
     document = _person_document(
-        names, repos, seen, matches, cues, canonical_id, args, window, scope, parent[1]
+        names, repos, seen, matches, cues, canonical_id, args, window, scope, (parent[1], resolved)
     )
     return document, summaries, actor_reports
 
@@ -326,7 +330,7 @@ def _person_document(
     args: Namespace,
     window: Window,
     scope: dict | None,
-    parent_head: str | None,
+    pinned: tuple[str | None, str | None],
 ) -> dict:
     from tep_core.person import build_person, vertical_row
     from tep_core.timeline import summarize
@@ -341,8 +345,11 @@ def _person_document(
         pooled += kept
         pooled_merges += merges
         person = summarize(kept, merge_days=merges, recent=window.recent)
-        style = integration_style(repo, rev)
-        row = vertical_row(name, person, summarize(project_records), actor_report, repo_report, style)
+        style = integration_style(repo, rev, until=window.as_of)
+        row = vertical_row(
+            name, person, summarize(project_records), actor_report, repo_report, style,
+            window.period_days,
+        )
         rows.append({**row, "copy_checks": cue})
     return build_person(
         canonical_id,
@@ -350,7 +357,7 @@ def _person_document(
         tool_version=__version__,
         definition_version=DEFINITION_VERSION,
         identity_digest=(seen[0][0].get("provenance") or {}).get("identity_digest"),
-        inputs={**_recorded_inputs(args), "parent_repo_head": parent_head},
+        inputs={**_recorded_inputs(args), "parent_repo_head": pinned[0], "rev": pinned[1]},
         pooled_timeline=summarize(
             sorted(pooled, key=lambda row: row["day"]),
             merge_days=sorted(pooled_merges),
@@ -380,7 +387,7 @@ def recompute_person(
         since=inputs.get("since"),
         window=inputs.get("window"),
         recent_days=inputs.get("recent_days"),
-        rev=None,
+        rev=inputs.get("rev"),
         detail=False,
         parent_repo=parent_repo if pinned else None,
         parent_head=pinned,
@@ -576,63 +583,81 @@ def _scope(args: Namespace, found: int, counted: int) -> dict:
     }
 
 
-def _counts(repos: list[Path], names: list[str], emails: list[str]) -> list[tuple[str, list[tuple[str, int]]]]:
-    counted = []
+class _Stop(Exception):
+    """A reason to stop before anything is written; run_me prints it and exits 2."""
+
+
+Counted = list[tuple[str, list[tuple[str, int]]]]
+
+
+def _counts(
+    repos: list[Path], names: list[str], emails: list[str], *, skip_broken: bool
+) -> tuple[list[Path], list[str], Counted, int]:
+    """Commits per given email in each checkout. With `--all`, a checkout git cannot
+    read (no commits yet, a pruned worktree) is skipped and counted, not fatal."""
+
+    kept, kept_names, counted, skipped = [], [], [], 0
     for name, repo in zip(names, repos):
-        counts = dict(author_email_counts(repo))
+        try:
+            counts = dict(author_email_counts(repo))
+        except GitError:
+            if not skip_broken:
+                raise
+            skipped += 1
+            continue
+        kept.append(repo)
+        kept_names.append(name)
         counted.append((name, [(email, counts.get(email, 0)) for email in emails]))
-    return counted
+    return kept, kept_names, counted, skipped
 
 
-def run_me(args: Namespace) -> int:
-    try:
-        repos = _given_repos(args)
-    except ValueError as exc:
-        return _fail(str(exc))
-    found = len(repos)
+def _select(args: Namespace) -> tuple[list[Path], list[str], Counted, int, list[str]]:
+    """The checkouts to count, their names and counts, how many were found, the emails."""
+
+    repos = _given_repos(args)
+    found, every = len(repos), bool(getattr(args, "all_dirs", None))
     for repo in repos:
         if not (repo / ".git").exists() and not repo.joinpath("HEAD").exists():
-            return _fail(f"not a git repository: {repo}")
+            raise _Stop(f"not a git repository: {repo}")
     if len(repos) >= 2 and getattr(args, "rev", None):
-        return _fail("--rev は、プロジェクトを 1 つだけ渡したときに使えます")
+        raise _Stop("--rev は、プロジェクトを 1 つだけ渡したときに使えます")
     emails = dedupe_emails(getattr(args, "emails", None) or [])
     if not emails:
-        config_repos = [Path(".")] if getattr(args, "all_dirs", None) else repos
+        config_repos = [Path(".")] if every else repos
         emails = dedupe_emails([address for repo in config_repos for address in _emails(args, repo)])
     if not emails:
-        return _fail("git config user.email が空です。--email で自分のメールを指定してください")
-    names = _project_names(repos)
-    try:
-        counted_by_repo = _counts(repos, names, emails)
-    except GitError as exc:
-        return _fail(str(exc))
-    if getattr(args, "all_dirs", None):
-        mine = [i for i, (_n, rows) in enumerate(counted_by_repo) if any(c for _e, c in rows)]
-        repos, names = [repos[i] for i in mine], [names[i] for i in mine]
-        counted_by_repo = [counted_by_repo[i] for i in mine]
-    repos, names, counted_by_repo, merged = _one_per_history(
-        repos, names, counted_by_repo, getattr(args, "rev", None)
-    )
+        raise _Stop("git config user.email が空です。--email で自分のメールを指定してください")
+    repos, names, counted, skipped = _counts(repos, _project_names(repos), emails, skip_broken=every)
+    if skipped:
+        sys.stderr.write(f"読めない作業木（変更が無い・壊れている）が {skipped} 個あったので、外しました。\n")
+    if every:
+        mine = [i for i, (_n, rows) in enumerate(counted) if any(c for _e, c in rows)]
+        repos, names, counted = [repos[i] for i in mine], [names[i] for i in mine], [counted[i] for i in mine]
+    repos, names, counted, merged = _one_per_history(repos, names, counted, getattr(args, "rev", None))
     for note in merged:
         sys.stderr.write(note + "\n")
-    if not any(count for _name, rows in counted_by_repo for _email, count in rows):
-        return _fail(
+    if not any(count for _name, rows in counted for _email, count in rows):
+        raise _Stop(
             "このメールで書かれた変更が見つかりません。`grift identity --list` で"
             "メールを確かめ、--email で指定してください"
         )
-    try:
-        canonical_id = getattr(args, "canonical_id", None)
-        for repo in repos:
-            canonical_id = canonical_id or _canonical_id(args, repo, emails)
-        window = _window(args, repos)
-    except (ValueError, GitError) as exc:
-        return _fail(str(exc))
+    return repos, names, counted, found, emails
+
+
+def _identity_id(args: Namespace, repos: list[Path], emails: list[str]) -> str:
+    canonical_id = getattr(args, "canonical_id", None)
+    for repo in repos:
+        canonical_id = canonical_id or _canonical_id(args, repo, emails)
     if (
         not canonical_id
         or not CANONICAL_ID_RE.fullmatch(canonical_id)
         or RESERVED_ACTOR_HASH_RE.fullmatch(canonical_id)
     ):
-        return _fail(f"--id を指定してください（{CANONICAL_ID_PATTERN} に合う名前）")
+        raise _Stop(f"--id を指定してください（{CANONICAL_ID_PATTERN} に合う名前）")
+    return canonical_id
+
+
+def _consent(args: Namespace, repos: list[Path], counted: Counted, emails: list[str], canonical_id: str) -> int | None:
     others: dict[str, int] = {}
     for repo in repos:
         try:
@@ -640,47 +665,55 @@ def run_me(args: Namespace) -> int:
                 others[email] = others.get(email, 0) + count
         except GitError:
             continue
-    counted = (
-        counted_by_repo[0][1]
+    listed = (
+        counted[0][1]
         if len(repos) == 1
-        else [(f"{name}: {email}", count) for name, rows in counted_by_repo for email, count in rows]
+        else [(f"{name}: {email}", count) for name, rows in counted for email, count in rows]
     )
-    refused = _confirmed(
-        args,
-        disclosure(canonical_id, counted, sorted(others.items(), key=lambda item: (-item[1], item[0]))),
-    )
+    ordered = sorted(others.items(), key=lambda item: (-item[1], item[0]))
+    return _confirmed(args, disclosure(canonical_id, listed, ordered))
+
+
+def _keep_identity(saved: Path | None, text: str) -> None:
+    if saved is None:
+        return
+    try:
+        with saved.open("x", encoding="utf-8") as stream:
+            stream.write(text)
+    except FileExistsError as exc:
+        raise _Stop(f"refusing to overwrite existing file: {saved}") from exc
+    except OSError as exc:
+        raise _Stop(f"could not write identity file {saved}: {exc.strerror or exc}") from exc
+    sys.stderr.write(f"identity を {saved} に書きました（メールの digest だけ）。\n")
+
+
+def run_me(args: Namespace) -> int:
+    try:
+        repos, names, counted, found, emails = _select(args)
+        canonical_id = _identity_id(args, repos, emails)
+        window = _window(args, repos)
+    except (_Stop, ValueError, GitError) as exc:
+        return _fail(str(exc))
+    refused = _consent(args, repos, counted, emails, canonical_id)
     if refused is not None:
         return refused
     text = consented_identity(canonical_id, emails)
     saved: Path | None = getattr(args, "save_identity", None)
-    if saved is not None:
-        try:
-            with saved.open("x", encoding="utf-8") as stream:
-                stream.write(text)
-        except FileExistsError:
-            return _fail(f"refusing to overwrite existing file: {saved}")
-        except OSError as exc:
-            return _fail(f"could not write identity file {saved}: {exc.strerror or exc}")
-        sys.stderr.write(f"identity を {saved} に書きました（メールの digest だけ）。\n")
-    with tempfile.TemporaryDirectory(prefix="grift-me-identity-") as temporary:
-        identity = saved
-        if identity is None:
-            identity = Path(temporary) / "identity.toml"
-            identity.write_text(text, encoding="utf-8")
-            identity.chmod(0o600)
-        shown = (
-            [f"project-{index}" for index in range(1, len(repos) + 1)]
-            if getattr(args, "hide_names", False)
-            else names
-        )
-        try:
-            person, summaries, actor_reports = _assemble(
-                shown, repos, identity, canonical_id, args, window,
-                scope=_scope(args, found, len(repos)),
-            )
-        except RuntimeError as exc:
-            return _fail(str(exc))
     hidden = bool(getattr(args, "hide_names", False))
+    shown = [f"project-{index}" for index in range(1, len(repos) + 1)] if hidden else names
+    try:
+        _keep_identity(saved, text)
+        with tempfile.TemporaryDirectory(prefix="grift-me-identity-") as temporary:
+            identity = saved or Path(temporary) / "identity.toml"
+            if saved is None:
+                identity.write_text(text, encoding="utf-8")
+                identity.chmod(0o600)
+            scope = _scope(args, found, len(repos))
+            person, summaries, actor_reports = _assemble(
+                shown, repos, identity, canonical_id, args, window, scope=scope
+            )
+    except (_Stop, RuntimeError, GitError) as exc:
+        return _fail(str(exc))
     document = actor_reports[0][1] if len(repos) == 1 and not hidden else person
     code = _write(args, _compose(canonical_id, person, summaries), document, actor_reports)
     sys.stderr.write(
