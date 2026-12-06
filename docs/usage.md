@@ -17,6 +17,8 @@ grift me --save-identity .tep/identity.toml --format both --out me   # 渡すた
 2. 数えるメールと件数を画面に出し、`yes` の入力を求めます。非対話の環境では `--yes` が要ります
 3. メールの digest と同意の記録（`consent = "recorded-explicit-consent"`、`authority = "subject-authorization"`）だけを書いた identity で、`grift actor` を実行します
 
+- 同じ著者名で、ほかのメールでも変更が書かれていれば、そのメールと件数を画面に出します。あなたのものなら `--email` で足してください。grift はメールで人をまとめるので、足さないとその変更は数えません
+- `--out DIR` は `DIR/me.md`（`--format both` なら `me.json` も）に本人向けの 1 枚を書きます
 - 計算は手元だけで行い、どこにも送りません
 - id の既定は、`grift repo` の actor 一覧と同じ作り方で、あなたの著者名から作ります。`--id` で変えられます
 - 受け取った人に JSON を検算してもらうときは、`--save-identity FILE` で identity を保存して一緒に渡します（生のメールは含みません）。`grift verify me.json --repo REPO --identity FILE` で計算し直せます

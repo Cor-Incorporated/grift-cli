@@ -132,3 +132,51 @@ def test_consented_identity_records_consent_and_digests_only() -> None:
     assert f'consent = "{RECORDED_EXPLICIT_CONSENT}"' in text
     assert 'authority = "subject-authorization"' in text
     assert "# consent" not in text
+
+
+def test_other_emails_with_the_same_name_are_offered_not_counted(repo: Path) -> None:
+    for index in range(5):
+        commit(
+            repo,
+            email="kt.personal@example.com",
+            date=f"2025-03-0{index + 1}",
+            message=f"chore: personal {index}",
+            name="Kousuke Terada",
+        )
+    code, _out, err = _run(["me", str(repo), "--yes", "--as-of", AS_OF])
+    assert code == 0
+    assert "kt.personal@example.com: 5 件" in err
+    assert "--email で足してください" in err
+    assert "other@example.com" not in err  # a different author name is not offered
+
+
+def test_adding_the_other_email_counts_both(repo: Path, tmp_path: Path) -> None:
+    for index in range(5):
+        commit(
+            repo,
+            email="kt.personal@example.com",
+            date=f"2025-03-0{index + 1}",
+            message=f"chore: personal {index}",
+            name="Kousuke Terada",
+        )
+    report = tmp_path / "me.json"
+    code, _out, err = _run(
+        ["me", str(repo), "--yes", "--email", EMAIL, "--email", "kt.personal@example.com"]
+        + ["--format", "json", "--out", str(report)]
+    )
+    assert code == 0
+    assert "--email で足してください" not in err
+    activity = json.loads(report.read_text(encoding="utf-8"))["activity"]
+    assert activity["tenant_commits"]["value"] == 29
+
+
+def test_out_directory_writes_the_summary_not_a_collection(repo: Path, tmp_path: Path) -> None:
+    target = tmp_path / "me"
+    code, _out, _err = _run(
+        ["me", str(repo), "--yes", "--format", "both", "--out", str(target), "--as-of", AS_OF]
+    )
+    assert code == 0
+    assert sorted(path.name for path in target.iterdir()) == ["me.json", "me.md"]
+    assert (target / "me.md").read_text(encoding="utf-8").startswith(
+        "# `kousuke-terada` の記録から見える進め方"
+    )

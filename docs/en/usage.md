@@ -17,6 +17,8 @@ grift me --save-identity .tep/identity.toml --format both --out me   # keep it t
 2. It shows which emails and how many commits it will count, and asks you to type `yes`. Non-interactive runs need `--yes`
 3. It runs `grift actor` with an identity that holds only email digests and your consent (`consent = "recorded-explicit-consent"`, `authority = "subject-authorization"`)
 
+- If the same author name also wrote commits under other emails, it shows those emails and counts. Add yours with `--email`: grift groups a person by email, so commits under an address you leave out are not counted
+- `--out DIR` writes the summary to `DIR/me.md` (and `me.json` with `--format both`)
 - Everything is computed locally; nothing is sent anywhere
 - The id defaults to the one the actor list of `grift repo` shows for your author name. Change it with `--id`
 - To let a receiver recompute the JSON, keep the identity with `--save-identity FILE` and hand it over too (it holds no raw email). They run `grift verify me.json --repo REPO --identity FILE`
