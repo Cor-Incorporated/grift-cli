@@ -174,7 +174,7 @@ def recompute_person(document: dict, repos: list[Path], identity: Path) -> dict:
     for project, repo in zip(projects, repos):
         actor_report, repo_report = _analyze(repo, canonical_id, emails_digest_only, args)
         digest = digest or (actor_report.get("provenance") or {}).get("identity_digest")
-        timeline, records, merges = _identity_timeline(repo, identity)
+        timeline, records, merges = _identity_timeline(repo, identity, args)
         pooled_records += records
         pooled_merges += merges
         rows.append(vertical_row(project.get("project"), actor_report, repo_report, timeline))
@@ -189,16 +189,26 @@ def recompute_person(document: dict, repos: list[Path], identity: Path) -> dict:
     )
 
 
-def _identity_timeline(repo: Path, identity: Path) -> tuple[dict, list[dict], int]:
-    """The person's timeline in one repository (ADR-0007), from the identity's digests."""
+def _identity_timeline(
+    repo: Path, identity: Path, args: Namespace
+) -> tuple[dict, list[dict], int]:
+    """The person's timeline in one repository (ADR-0007), from the identity's digests.
+
+    Cut where `grift actor` cuts the person's own counts: commits reachable from
+    `--rev` (default HEAD), up to `--as-of` when it is given. Without `--as-of` every
+    reachable commit counts, as in the actor report (analyze_v2: only an explicit
+    --as-of cuts activity).
+    """
 
     from tep_core.identity import load_identity
     from tep_core.timeline import commit_records, merge_count, summarize
 
     loaded = load_identity(identity)
     digests = {digest for actor in loaded.actors for digest in (actor.email_sha256 or ())}
-    records = commit_records(repo, digests)
-    merges = merge_count(repo, digests)
+    rev = getattr(args, "rev", None)
+    until = getattr(args, "as_of", None)
+    records = commit_records(repo, digests, rev=rev, until=until)
+    merges = merge_count(repo, digests, rev=rev, until=until)
     summary = summarize(records)
     summary["merge_commits"] = merges
     return summary, records, merges
@@ -397,7 +407,7 @@ def run_me(args: Namespace) -> int:
                 actor_report, repo_report = _analyze(repo, canonical_id, identity, args)
             except RuntimeError as exc:
                 return _fail(str(exc))
-            timeline, records, merges = _identity_timeline(repo, identity)
+            timeline, records, merges = _identity_timeline(repo, identity, args)
             pooled_records += records
             pooled_merges += merges
             rows.append(vertical_row(name, actor_report, repo_report, timeline))

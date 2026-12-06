@@ -32,25 +32,65 @@ def _utc_day(value: str) -> str:
     return datetime.fromtimestamp(int(value), tz=timezone.utc).date().isoformat()
 
 
-def records_by_email(repo: Path) -> dict[str, list[dict[str, Any]]]:
-    """Every non-merge commit with files, grouped by normalized author email, oldest first."""
+def resolve_revision(repo: Path, rev: str | None = None) -> str:
+    """The commit id of `rev` (default HEAD), refusing anything that is not a commit."""
+
+    return _run_git(
+        repo, ["rev-parse", "--verify", "--end-of-options", f"{rev or 'HEAD'}^{{commit}}"]
+    ).strip()
+
+
+def head_day(repo: Path, rev: str | None = None) -> str:
+    """UTC day of the author time of `rev` (default HEAD).
+
+    The same day `grift actor` and `grift repo` end their window on when `--as-of` is
+    not given (window_basis=legacy_head_date), so the timeline is cut where the
+    reports are cut.
+    """
+
+    return _utc_day(_run_git(repo, ["log", "-1", "--format=%at", resolve_revision(repo, rev)]).strip())
+
+
+def _in_range(day: str, until: str | None, since: str | None) -> bool:
+    return (until is None or day <= until) and (since is None or day >= since)
+
+
+def records_by_email(
+    repo: Path, rev: str | None = None, until: str | None = None, since: str | None = None
+) -> dict[str, list[dict[str, Any]]]:
+    """Every non-merge commit with files, grouped by normalized author email, oldest first.
+
+    Only commits reachable from `rev` (default HEAD) whose author UTC day falls within
+    `since`..`until` (inclusive) are read, as `grift actor` and `grift repo` cut them.
+    """
 
     output = _run_git(
-        repo, ["log", "--no-merges", "--reverse", "--format=%x1e%ae%x00%at%x00%s", "--name-only"]
+        repo,
+        [
+            "log",
+            "--no-merges",
+            "--reverse",
+            "--format=%x1e%H%x00%ae%x00%at%x00%s",
+            "--name-only",
+            resolve_revision(repo, rev),
+            "--",
+        ],
     )
     grouped: dict[str, list[dict[str, Any]]] = {}
     for chunk in output.split("\x1e")[1:]:
         head, _, body = chunk.partition("\n")
-        parts = head.split("\x00", 2)
-        if len(parts) != 3:
+        parts = head.split("\x00", 3)
+        if len(parts) != 4:
             continue
-        email, when, subject = parts
+        sha, email, when, subject = parts
         files = [line for line in body.splitlines() if line.strip()]
-        if not files:
+        day = _utc_day(when)
+        if not files or not _in_range(day, until, since):
             continue
         grouped.setdefault(normalize_email(email), []).append(
             {
-                "day": _utc_day(when),
+                "sha": sha,
+                "day": day,
                 "production": any(is_prod_path(path) for path in files),
                 "test": any(is_test_path(path) for path in files),
                 "docs_only": all(classify_surface(path) == "docs" for path in files),
@@ -61,33 +101,75 @@ def records_by_email(repo: Path) -> dict[str, list[dict[str, Any]]]:
     return grouped
 
 
-def merges_by_email(repo: Path) -> dict[str, int]:
+def merge_days_by_email(
+    repo: Path, rev: str | None = None, until: str | None = None, since: str | None = None
+) -> dict[str, list[str]]:
+    """UTC days of the merge commits per normalized author email (git records who merged)."""
+
+    days: dict[str, list[str]] = {}
+    output = _run_git(
+        repo, ["log", "--merges", "--format=%ae%x00%at", resolve_revision(repo, rev), "--"]
+    )
+    for line in output.splitlines():
+        email, _, when = line.partition("\x00")
+        if not when.strip():
+            continue
+        day = _utc_day(when)
+        if _in_range(day, until, since):
+            days.setdefault(normalize_email(email), []).append(day)
+    return {email: sorted(values) for email, values in days.items()}
+
+
+def merges_by_email(
+    repo: Path, rev: str | None = None, until: str | None = None, since: str | None = None
+) -> dict[str, int]:
     """Merge commits per normalized author email (git records who made the merge)."""
 
-    counts: dict[str, int] = {}
-    for line in _run_git(repo, ["log", "--merges", "--format=%ae"]).splitlines():
-        if line.strip():
-            email = normalize_email(line)
-            counts[email] = counts.get(email, 0) + 1
-    return counts
+    return {
+        email: len(values)
+        for email, values in merge_days_by_email(repo, rev, until, since).items()
+    }
 
 
-def commit_records(repo: Path, digests: set[str]) -> list[dict[str, Any]]:
+def commit_records(
+    repo: Path,
+    digests: set[str],
+    rev: str | None = None,
+    until: str | None = None,
+    since: str | None = None,
+) -> list[dict[str, Any]]:
     """One record per non-merge commit by the person, oldest first."""
 
     records: list[dict[str, Any]] = []
-    for email, rows in records_by_email(repo).items():
+    for email, rows in records_by_email(repo, rev, until, since).items():
         if email_identity_sha256(email) in digests:
             records.extend(rows)
     return sorted(records, key=lambda record: record["day"])
 
 
-def merge_count(repo: Path, digests: set[str]) -> int:
-    return sum(
-        count
-        for email, count in merges_by_email(repo).items()
+def merge_days(
+    repo: Path,
+    digests: set[str],
+    rev: str | None = None,
+    until: str | None = None,
+    since: str | None = None,
+) -> list[str]:
+    return sorted(
+        day
+        for email, values in merge_days_by_email(repo, rev, until, since).items()
         if email_identity_sha256(email) in digests
+        for day in values
     )
+
+
+def merge_count(
+    repo: Path,
+    digests: set[str],
+    rev: str | None = None,
+    until: str | None = None,
+    since: str | None = None,
+) -> int:
+    return len(merge_days(repo, digests, rev, until, since))
 
 
 def _months_between(first: str, last: str) -> int:
@@ -150,9 +232,13 @@ __all__ = [
     "WINDOW_DAYS",
     "commit_records",
     "densest_window",
+    "head_day",
     "merge_count",
+    "merge_days",
+    "merge_days_by_email",
     "merges_by_email",
     "person_timeline",
     "records_by_email",
+    "resolve_revision",
     "summarize",
 ]
