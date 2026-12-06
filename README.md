@@ -25,12 +25,12 @@ grift は、エンジニアが自分の仕事を、git（コードの変更を 1
 エンジニアの方は次の 3 行で自分の記録をまとめられます。リポジトリ全体を見るときは `grift repo` です。
 
 ```bash
-uv tool install grift-cli
+uv tool install grift-cli==1.0.0a1
 cd your-repo
 grift me
 ```
 
-- `uv` を使わないなら `pipx install grift-cli`、または仮想環境を作って `pip install grift-cli` でも同じです（どちらも手元に Python 3.11 以上が要ります）
+- 1.0.0a1 は 1.0.0 の alpha（pre-release）なので、版を指定して入れます。`uv` を使わないなら `pipx install grift-cli==1.0.0a1`、または仮想環境を作って `pip install grift-cli==1.0.0a1` でも同じです（どちらも手元に Python 3.11 以上が要ります）
 - **`pip install grift` は別のライブラリです。** このツールのパッケージ名は `grift-cli` です
 - `grift identity --list .` と `grift identity --init --out .tep/identity.toml --email you@example.com` で、actor 用の identity ファイル（メールアドレスそのものではなく digest だけを記録）を生成できます。手順は [docs/usage.md](docs/usage.md) と [docs/identity-schema.md](docs/identity-schema.md)
 
@@ -78,7 +78,7 @@ TEP（Technical Evidence Pipeline）は、grift が使っている手法の名�
 
 ## 主なコマンド
 
-- `grift me`: 自分の変更を探し、`yes` の入力で同意を記録して、本人向けの 1 枚を出します。
+- `grift me`: 自分の変更を探し、`yes` の入力で同意を記録して、本人向けの 1 枚を出します。repo を複数渡すか `--all DIR` で手元の作業木をまとめて読み、期間は直近の割合（既定）・`--window all`・`--since` から選べます（[使い方](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/usage.md)）。
 - `grift repo`: リポジトリ全体の記録を出します。公開リポジトリの中での位置も付きます。
 - `grift actor ID`: 1 人（actor）の記録を出します。ID は identity ファイルの canonical_id か、identity が無いときに履歴から作る actor id です。
 - `grift project`: リポジトリの運用の形を観測するか、案件側が宣言した要求（`--requirements`）を読み込みます。`--init --out FILE` で要求の書式のひな形を作れます。
@@ -117,7 +117,7 @@ steps:
   - uses: actions/setup-python@v5
     with:
       python-version: "3.12"
-  - uses: Cor-Incorporated/grift-cli@v0.9.6
+  - uses: Cor-Incorporated/grift-cli@v1.0.0a1
     with:
       scope: repo
       comment: false
@@ -153,7 +153,7 @@ docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/repo" grift-cli repo . --fo
 - [指標の検証と限界](docs/validation.md)。数値を出すときの設計の選択とその限界、公開 117 リポジトリで指標を確かめた結果（差が出た比較と出なかった比較の両方）を載せています
 - [verify が保証すること、しないこと](docs/verify-guarantees.md)。`grift verify` の保証の範囲を、偽装の手口ごとに整理しています
 - 出力の形式: [report-v2](docs/report-v2.md)、[report-v1](docs/report-schema.md)、[alignment](docs/alignment-schema.md)、[project](docs/project-schema.md)、[identity](docs/identity-schema.md)、[export](docs/export-schema.md)、[ローカル export の入力](docs/input-export-schema.md)
-- [変更履歴（CHANGELOG）](CHANGELOG.md)と、0.9.6 への[移行の注意](docs/migration-v096.md)
+- [変更履歴（CHANGELOG）](CHANGELOG.md)と、1.0.0a1 への[移行の注意](docs/migration-v100a1.md)
 
 製品サイトは [griftai.org](https://griftai.org) です。
 

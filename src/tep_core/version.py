@@ -1,4 +1,4 @@
-__version__ = "0.9.6"
+__version__ = "1.0.0a1"
 # One release-version form for the code, the JSON schemas, the release tests and
 # publish.yml: X.Y.Z, optionally a PEP 440 pre-release (aN / bN / rcN), so that
 # 1.0.0a1 can ship. tests/test_v100_version_pattern.py binds every copy to this one.
@@ -10,14 +10,14 @@ PROJECT_TOML_SCHEMA_VERSION = "tep-project-v1"
 ALIGNMENT_SCHEMA_VERSION = "alignment-v1"
 FORGE_EXPORT_SCHEMA_VERSION = "tep-forge-export-v1"
 TRACKER_EXPORT_SCHEMA_VERSION = "tep-tracker-export-v1"
-DEFINITION_VERSION = "tep-v0.9.6-2026-11-24"
-ORIGIN_DEFINITION_VERSION = "origin-v1.1-2026-08-22"
+DEFINITION_VERSION = "tep-v1.0.0a1-2026-12-06"
+ORIGIN_DEFINITION_VERSION = "origin-v1.2-2026-12-06"
 ACTIVITY_DEFINITION_VERSION = "activity-v1-2026-08-16"
 CORE_ACTIVITY_DEFINITION_VERSION = "core-activity-v1-2026-08-16"
 IDENTITY_SCHEMA_VERSION = "identity-v1"
 SURFACE_DEFINITION_VERSION = "surface-v1-2026-08-29"
 RHYTHM_DEFINITION_VERSION = "change-rhythm-v1-2026-08-29"
 VERIFICATION_DEFINITION_VERSION = "verification-v1-2026-08-29"
-COORDINATION_DEFINITION_VERSION = "coordination-v1-2026-08-29"
+COORDINATION_DEFINITION_VERSION = "coordination-v1.1-2026-12-06"
 SIGNATURE_DEFINITION_VERSION = "signature-presence-v1-2026-11-24"
 USAGE_TERMS_DEFINITION_VERSION = "usage-terms-v1-2026-11-24"

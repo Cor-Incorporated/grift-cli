@@ -25,12 +25,12 @@ Run `grift project --init --out .tep/project.toml` to get an empty template, and
 Engineers can summarize their own record with three commands. Use `grift repo` to look at the whole repository:
 
 ```bash
-uv tool install grift-cli
+uv tool install grift-cli==1.0.0a1
 cd your-repo
 grift me
 ```
 
-- Without `uv`, `pipx install grift-cli` or `pip install grift-cli` inside a virtual environment works the same (both need Python 3.11 or newer available locally).
+- 1.0.0a1 is the alpha (a pre-release) of 1.0.0, so name the version. Without `uv`, `pipx install grift-cli==1.0.0a1` or `pip install grift-cli==1.0.0a1` inside a virtual environment works the same (both need Python 3.11 or newer available locally).
 - **`pip install grift` installs a different library.** This tool's package name is `grift-cli`.
 - `grift identity --list .` and `grift identity --init --out .tep/identity.toml --email you@example.com` generate the identity file used by `grift actor` (it records email digests only, never the raw addresses). See [usage](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/en/usage.md) and the [identity schema](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/en/identity-schema.md).
 
@@ -80,7 +80,7 @@ How the numbers may be used is set out in seven [usage norms](https://github.com
 
 ## Main commands
 
-- `grift me`: find your own commits, record your consent when you type `yes`, and write your person-facing summary.
+- `grift me`: find your own commits, record your consent when you type `yes`, and write your person-facing summary. Pass several repositories, or `--all DIR` to read your local checkouts; choose the recent share (default), `--window all` or `--since` ([usage](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/en/usage.md)).
 - `grift repo`: the record for the whole repository, with its position among public repositories.
 - `grift actor ID`: the record for one person (actor). The ID is a canonical_id from the identity file, or an actor id derived from history when there is no identity file.
 - `grift project`: observe how the repository is run, or read a project's declared requirements (`--requirements`). `--init --out FILE` writes an empty requirements template.
@@ -119,7 +119,7 @@ steps:
   - uses: actions/setup-python@v5
     with:
       python-version: "3.12"
-  - uses: Cor-Incorporated/grift-cli@v0.9.6
+  - uses: Cor-Incorporated/grift-cli@v1.0.0a1
     with:
       scope: repo
       comment: false
@@ -155,7 +155,7 @@ docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/repo" grift-cli repo . --fo
 - [Metric validation and limits](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/en/validation.md): the design choices behind the numbers and their limits, and results from 117 public repositories, including the comparisons that did not separate
 - [What verify guarantees, and what it does not](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/en/verify-guarantees.md): the scope of `grift verify`, laid out as an attack tree
 - Output formats: [report-v1](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/en/report-schema.md), [export](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/en/export-schema.md), [identity](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/en/identity-schema.md); in Japanese: [report-v2](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/report-v2.md), [alignment](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/alignment-schema.md), [project](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/project-schema.md)
-- [Changelog](https://github.com/Cor-Incorporated/grift-cli/blob/main/CHANGELOG.md) (in Japanese) and [0.9.6 migration notes](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/en/migration-v096.md)
+- [Changelog](https://github.com/Cor-Incorporated/grift-cli/blob/main/CHANGELOG.md) (in Japanese) and [1.0.0a1 migration notes](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/en/migration-v100a1.md)
 
 Product site: [griftai.org](https://griftai.org) (Japanese).
 
@@ -174,12 +174,12 @@ MIT. See [LICENSE](https://github.com/Cor-Incorporated/grift-cli/blob/main/LICEN
 
 このページは PyPI でも表示されるため、日本語の要点をここに置いています。全文は[日本語の README](https://github.com/Cor-Incorporated/grift-cli/blob/main/README.md) をご覧ください。
 
-grift を使うと、エンジニアがこれまでどんなコードを、どれくらい、テストで確かめながら変えてきたかを、git（コードの変更を 1 件ずつ記録する仕組み）に残った記録から件数つきで知ることができます。点数や順位はつけません。人材紹介会社や SES の営業が推薦の理由を説明するときにも、エンジニア本人が経歴書に確かめられる事実を添えるときにも使えます。
+grift は、エンジニアが自分の仕事を、git に残った記録から根拠つきで説明するための CLI です。どんなコードを、どれくらい、テストで確かめながら変えてきたかを件数つきで取り出し、経歴書に添える要約と面談で話す材料を手元の PC だけで作ります。複数のプロジェクトをまとめて渡すと、プロジェクトをまたいだ記録と、プロジェクトごとの関わり方も出します。受け取った人は、同じ記録から計算し直して確かめられます。
 
 ```bash
-uv tool install grift-cli
+uv tool install grift-cli==1.0.0a1
 cd your-repo
-grift repo
+grift me
 ```
 
 MBTI のような性格診断は、本人の回答からタイプを出します。grift は質問をせず、git に残った記録を数えて、傾向とその根拠の件数を出します。人をタイプに分けたり、名前を付けたりはしません（grift は MBTI と関係も提携もありません）。
