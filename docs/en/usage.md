@@ -4,9 +4,9 @@ This page continues from "Try it" in the [README](../../README.en.md). grift is 
 
 How to read the numbers: [metrics-guide.md](metrics-guide.md). The report-v2 layout: [report-v2.md](../report-v2.md) (Japanese).
 
-## Your own record in one command (`grift me`, 0.9.7)
+## Your own record in one command (`grift me`)
 
-Run this in your own repository to get the person-facing summary (sentences on how you work, questions for an interview, the evidence table).
+Run this in your own repository to get the person-facing summary (sentences on how you work, questions for an interview, the evidence table). If you are new to grift, the [getting-started steps in the README](../../README.en.md#getting-started-from-install-to-your-own-record) go from installing to reading the output.
 
 ```bash
 grift me                                                        # the repository you are in
@@ -21,7 +21,7 @@ grift me --save-identity .tep/identity.toml --format both --out me   # keep it t
 - `--out DIR` writes the summary to `DIR/me.md` (and `me.json` with `--format both`)
 - Everything is computed locally; nothing is sent anywhere
 - The id defaults to the one the actor list of `grift repo` shows for your author name. Change it with `--id`
-- To let a receiver recompute the JSON, keep the identity with `--save-identity FILE` and hand it over too (it holds no raw email). They run `grift verify me.json --repo REPO --identity FILE`
+- To let a receiver recompute the JSON, keep the identity with `--save-identity FILE` and hand it over too (it holds no raw email). They run `grift verify me.json --repo REPO --identity FILE` (`--repo .` works inside the checkout)
 - Only you can consent for yourself. `grift me` cannot consent for someone else's commits ([norms](norms.md), section 4)
 
 ### Several projects at once (both axes, 1.0.0 alpha)
@@ -59,14 +59,15 @@ The choices are described in [ADR-0008](../adr/ADR-0008-person-scope-and-window.
 | Period | `--since YYYY-MM-DD` (and `--as-of`) | Only the changes in the period count; a tendency the period is too short for says so |
 
 - The anchor of "recent" is `--as-of`, or the latest HEAD day among the repositories passed
-- The table shows how each project takes changes in (merge commits / squash on the forge / linear). The integrator tendency is judged only in projects that take changes in with merge commits
+- The table shows how each project took changes in over its last year (merge commits / squash on the forge / linear). The integrator tendency is judged only in projects that take changes in with merge commits. Squash is recognised only for commits taken in through the GitHub web interface for now (committer `noreply@github.com` and a subject ending in `(#123)`)
+- The areas count each file in one place, chosen the way the work areas of `grift actor` are. A file under `tests/` is a test, not also server-side code
 - With `--parent-repo DIR`, your commits with the same patch as another author's commit in that repository leave the table and the tendencies, and their number is listed under "確かめてほしい点"; the other projects of the run are compared too. Changes dated before a repository's first commit and a first commit that adds many files are listed there as well
 - A receiver can run `grift verify me --identity FILE --repos ... --parent-repo UPSTREAM` to check against an upstream of their choice. A record made with `--parent-repo` needs the same `--parent-repo` to verify
 
 ## One person's record next to a project's requirements
 
 ```bash
-pipx install grift-cli
+uv tool install grift-cli==1.0.0a1
 cd your-repo
 grift repo                  # this repository's record (report-v2)
 grift actor candidate_001 --identity .tep/identity.toml --format both --out actor-report.json
@@ -95,7 +96,7 @@ grift verify alignment.json --repo . \
   --identity .tep/identity.toml --project .tep/project.toml
 ```
 
-On both paths the `subject` (including the consent record `actor_consent` and `project_id`) is rebuilt from the inputs and compared, never copied from the saved JSON. The repository path also rebuilds the provenance and limitations, and reads from the saved JSON only the recompute inputs (what `--as-of`, `--role-lens`, `--disclosure-level`, `--vendor-scan`, `--survival` and `--reference` were). An alignment made with `--event-window` does not yet verify on the repository path (to be fixed in 0.9.2). The saved-report path trusts the actor report it is handed and rebuilds from it; check that actor report separately with `grift verify actor-report.json --repo REPO --identity IDENTITY`.
+On both paths the `subject` (including the consent record `actor_consent` and `project_id`) is rebuilt from the inputs and compared, never copied from the saved JSON. The repository path also rebuilds the provenance and limitations, and reads from the saved JSON only the recompute inputs (what `--as-of`, `--role-lens`, `--disclosure-level`, `--vendor-scan`, `--survival` and `--reference` were). An alignment made with `--event-window` does not yet verify on the repository path. The saved-report path trusts the actor report it is handed and rebuilds from it; check that actor report separately with `grift verify actor-report.json --repo REPO --identity IDENTITY`.
 
 `grift report alignment-out/alignment.json` only re-renders the Markdown from the saved JSON; it checks nothing. Whether the interview questions are shown comes straight from the actor selection, identity kind and consent record written in the JSON (`subject.actor_selection`, `subject.actor_attribution_state` and `subject.actor_consent`); re-rendering an actor report treats its person-facing sentences the same way. `grift verify` is what checks that the JSON was not changed (for an alignment made from saved reports, check the actor report too, as above). The Markdown says the same under "数字の読み方と限界" (how to read the numbers and their limits).
 
@@ -128,7 +129,7 @@ Since v0.6 the main entry points name the **subject**. `--out` is required to sa
 
 | Command | Action |
 |---|---|
-| `grift me` | Find your commits, record your consent when you type `yes`, and write your person-facing summary (`report-v2` actor observation, 0.9.7) |
+| `grift me` | Find your commits, record your consent when you type `yes`, and write your person-facing summary (the JSON is a `report-v2` actor observation for one repository, and `person-v1` for two or more or with `--hide-names`) |
 | `grift repo` | Observe a git working tree (`report-v2`, repo scope) |
 | `grift actor ID` | stdout / `--out FILE.json|FILE.md` is a basis-aware observation for one `canonical_id` (`report-v2`); `--out DIR` is an explicit strict collection. No pattern guessing, no `--export` |
 | `grift project` | Observed operating signature and/or declared requirements (`project-v1`). Git-only does not observe review/issue operations |
@@ -151,7 +152,7 @@ The verbs from the 0.5 series keep their meaning: **analyze = display (stdout)**
 
 At repo scope, the report-v1 written by `grift analyze` / `grift report` includes one reference position line ("decile N"): where the repository's value falls in the distribution of public repositories at repo scope. At tenant scope it is `not_observed(scope_is_tenant)`. It locates a repository among repositories; it does not rank people. Reference distribution v2026.09 is compared **only at repo scope**. Do not plot tenant values on the repo distribution (mixing scopes makes the distribution a lie). The band definition is in [metrics-guide.md](metrics-guide.md); distribution sizes are in [validation.md](validation.md).
 
-From 0.9.7 the Markdown of `grift repo` (report-v2, repo scope) also shows the positions of test co-change and corrective rework under "基準値・比較材料". They are computed from the JSON values and the shipped distribution, so the JSON does not change. Below a population of 20 the reason replaces the position. How refusing scores and ranks relates to showing a position in a published reference is in [ADR-0004](../adr/ADR-0004-no-score-as-means.md) (Japanese).
+From 1.0.0a1 the Markdown of `grift repo` (report-v2, repo scope) also shows the positions of test co-change and corrective rework under "基準値・比較材料". They are computed from the JSON values and the shipped distribution, so the JSON does not change. Below a population of 20 the reason replaces the position. How refusing scores and ranks relates to showing a position in a published reference is in [ADR-0004](../adr/ADR-0004-no-score-as-means.md) (Japanese).
 
 ## Actor presentation basis
 
@@ -167,7 +168,7 @@ explicit nonconsenting bases use `actor_cluster`. `actor_cluster` is a repo-loca
 Git primary-author cluster, not a presentation basis or evidence of consent or
 personhood.
 
-## The person-facing summary and the technical record (`--detail`, 0.9.7)
+## The person-facing summary and the technical record (`--detail`)
 
 With a consent record, the Markdown of `grift actor` is the person-facing summary
 alone: the sentences on how the person works, how to use the record, the questions
@@ -346,7 +347,7 @@ grift identity --init --out .tep/identity.toml --email a@example.com --email b@e
 - Without `--email` an empty template is written
 - `canonical_id` defaults to the id made from the author name recorded for that
   `--email` in the history of REPO (`.` when omitted). It is made the same way as
-  the actor list of `grift repo`, so it matches the id you saw there (0.9.7).
+  the actor list of `grift repo`, so it matches the id you saw there (1.0.0a1).
   Without a matching commit it is the local part of the first `--email`. When that
   does not fit the pattern, or has the reserved `actor_` + hex shape, pass
   `--id`
@@ -509,6 +510,15 @@ grift update          # upgrade the running environment and show its resulting v
 ```
 
 `update` uses pipx only when the running environment is managed by pipx; otherwise it uses the running Python's `-P -m pip`. It does not select another environment's pip from PATH. It passes on neither `PYTHONPATH` nor `PIP_TARGET`, `PIP_PREFIX` or `PIP_ROOT`, and it does not start in the repository you are analysing (the working directory). There is no automatic upgrade or version-check request from measurement commands. Read the diagnostic if the network is unavailable or the upgrade fails.
+
+## Upgrading from 0.9.6
+
+See [migration-v100a1.md](migration-v100a1.md) and the [CHANGELOG](../../CHANGELOG.md) (Japanese).
+
+- 1.0.0a1 is a pre-release, so name the version: `uv tool install grift-cli==1.0.0a1`
+- A report saved by 0.9.6 gives CANNOT_VERIFY (exit code 2) under 1.0.0a1 `grift verify` because `DEFINITION_VERSION` changed. Regenerate it with 1.0.0a1, or verify it with the CLI version that made it
+- 0.9.6 `grift verify` and `grift repo --rev` could run commands written in the analysed repository's configuration. Use 1.0.0a1 on repositories you received from someone else
+- Inside the checkout, `grift verify REPORT --repo .` was a MISMATCH on `repository.name` alone up to 0.9.6. 1.0.0a1 gives VERIFIED
 
 ## Upgrading from 0.9.5
 

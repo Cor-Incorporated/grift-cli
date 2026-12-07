@@ -38,6 +38,7 @@ pip install --pre grift-cli
 - With a consent record, the Markdown of `grift actor` is the person-facing summary alone; `--detail` appends the technical record. The JSON is unchanged.
 - `grift identity --init` derives the default id from the author name recorded for the email in the history (the id the actor list of `grift repo` shows).
 - Gaps shorter than a day are shown in hours or minutes instead of "0.0 日".
+- Inside the checkout, `grift verify REPORT --repo .` no longer differs on `repository.name`. Up to 0.9.6 this field alone gave a MISMATCH.
 
 ## Security
 

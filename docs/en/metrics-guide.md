@@ -174,6 +174,24 @@ questions for a person to confirm, never fit/hire/rank.
 
 ---
 
+## The `grift me` summary (1.0.0a1)
+
+`grift me` builds a person-facing summary from the record the person consented to. The [getting-started steps in the README](../../README.en.md#getting-started-from-install-to-your-own-record) go from installing to an example of the output. The summary itself is in Japanese; the section names are given here in Japanese with a translation.
+
+| Section | What it holds |
+|---|---|
+| プロジェクトをまたいだ記録（横軸）, across projects | Only when two or more repositories are given: how many projects you changed production code in, the total changes and their period, the share of pooled production changes that also changed tests, and the hypotheses and tendencies across projects |
+| プロジェクトごとの関わり方（縦軸）, in each project | A table per project (your changes / all, the areas you worked in, the period, production changes with tests, how changes are taken in) and the tendencies seen in that project |
+| 確かめてほしい点, points to check | Cues of work brought in from elsewhere, such as commits with the same patch as another author's, or commits dated before the repository's first commit. Shown only when there is a cue |
+| The project sections | The person-facing summary of `grift actor`: how you work, trait hypotheses, what the record cannot show, questions for an interview, the evidence table, and the conditions for sharing |
+
+- A tendency (見られる傾向) combines two or three observations into a way of working; a trait hypothesis (推定される特性（仮説）) is read from one observation. Neither is a verdict: each comes with the numbers, a confidence, the threshold and a question to confirm. The thresholds are in the [decision tables](trait-profile.md)
+- The areas are counts of "your changes / all changes in the project". Each file counts in one place. No other person's name or values appear
+- Each tendency shows when its evidence happened and how much of it falls in the last year. A tendency with no support in the last year is written in the past
+- The integrator tendency is judged only in projects that take changes in with merge commits. In squash or linear projects the taking-in leaves no trace in git, so the summary says it cannot be judged
+
+---
+
 ## Evidence: test co-change
 
 **Unit**: ratio (0.0–1.0). **Population**: commits that changed production code.

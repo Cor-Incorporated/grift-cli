@@ -38,6 +38,7 @@ pip install --pre grift-cli
 - 同意の記録がある `grift actor` の Markdown は、本人向けの 1 枚だけになりました。技術的な記録は `--detail` で後ろに続きます。JSON は変わりません。
 - `grift identity --init` の id の既定は、履歴でそのメールに記録された著者名から作ります（`grift repo` の actor 一覧と同じ id）。
 - 1 日に満たない間隔は「0.0 日」ではなく、時間か分で出します。
+- リポジトリの中で `grift verify REPORT --repo .` を実行しても、`repository.name` が食い違わなくなりました。0.9.6 までは、ここだけが MISMATCH になっていました。
 
 ## セキュリティ
 

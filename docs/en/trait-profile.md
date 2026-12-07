@@ -376,7 +376,7 @@ A reason that could not be measured is written with a `PLAIN_REASONS` row. A rea
 | `inputs` | 共有してほしい記録 |
 | `role_lens` | 表示の型（role_lens） |
 
-## Trait hypotheses (`trait_hypotheses.THRESHOLDS`, 0.9.7)
+## Trait hypotheses (`trait_hypotheses.THRESHOLDS`, 1.0.0a1)
 
 With a consent record, the person-facing summary lists "この記録から推定される特性（仮説）" ([ADR-0005](../adr/ADR-0005-trait-hypotheses.md), Japanese). Each hypothesis reads one observation only and carries its number and population, a strength ("弱い" below 100, "中くらい" from 100), the threshold, and a question that would confirm or refute it. Nothing is said from fewer than 20. Thresholds are reading aids, not criteria validated on people.
 

@@ -2,15 +2,164 @@
 
 # grift
 
-grift helps engineers explain their own work with evidence from git, the system that records every change to a codebase. It shows what kind of code you have changed, how much, and how often those changes came with tests, and turns that into a summary for your résumé and material for interviews, all on your own machine. Whoever receives it can recompute it from the same record.
+grift helps engineers explain their own work with evidence from git, the system that records every change to a codebase. It is a CLI, a command you run in a terminal. It shows what kind of code you have changed, how much, and how often those changes came with tests, and turns that into a summary for your résumé and material for interviews, all on your own machine. Whoever receives it can recompute it from the same record.
 
 The numbers are never folded into one score or a ranking of people: a single target is what gets gamed, and it hides the evidence. Instead each metric comes with its counts and its position among public repositories ([ADR-0004](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/adr/ADR-0004-no-score-as-means.md)).
+
+- The counting runs on your machine. grift uses the network only when you explicitly ask it to fetch public data or submit something (see "Data and network" below).
+- It writes "it looks like…" and "a tendency to … shows", never a verdict. Every sentence comes with the counts behind it and a question to ask in an interview.
+- No large language model is involved. The same record counted by the same version gives the same numbers on anyone's machine.
+
+The report text is currently in Japanese; the JSON output uses English keys.
+
+## Getting started: from install to your own record
+
+This walk-through assumes you have used git and have a repository on your machine (the place where code and its change history live) that contains your own commits. Follow the steps in order and your own summary appears in the terminal.
+
+### 1. Check what you need
+
+Run these two commands in a terminal:
+
+```bash
+git --version
+git config user.email
+```
+
+- The first should print `git version 2.…`.
+- The second prints the email you commit with. grift looks for your changes by this email. If it prints nothing, add `--email` in step 3.
+- You do not need Python installed: uv, in the next step, provides it. Installing without uv needs Python 3.11 or newer.
+
+### 2. Install grift
+
+The easiest way is [uv](https://docs.astral.sh/uv/), a tool that installs Python command-line tools. If you do not have uv yet, follow [uv's installation guide](https://docs.astral.sh/uv/getting-started/installation/) first.
+
+```bash
+uv tool install grift-cli==1.0.0a1
+grift --version
+```
+
+It is installed when this prints `grift 1.0.0a1`.
+
+- 1.0.0a1 is the alpha of 1.0.0, a version published for trying out before the final release. Without `==1.0.0a1` you get the previous stable release (0.9.6).
+- Without uv, `pipx install grift-cli==1.0.0a1`, or `pip install grift-cli==1.0.0a1` inside a virtual environment, works the same.
+- **`pip install grift` installs a different library.** This tool's package name is `grift-cli`.
+- If your shell cannot find `grift`, run `uv tool update-shell` (or `pipx ensurepath` with pipx) and open a new terminal.
+
+### 3. Run `grift me` in your repository
+
+```bash
+cd ~/src/your-repo
+grift me
+```
+
+Replace `~/src/your-repo` with the location of a repository that holds your commits. grift first shows the emails and counts it will treat as yours, and asks whether to go on (the messages are in Japanese):
+
+```text
+grift me は、次のメールで書かれた変更を、あなた（hanako-example）の変更として数えます。
+  - hanako@example.com: 58 件
+（中略）
+続けるなら yes と入力してください:
+```
+
+If the emails and counts are yours, type `yes` and press Enter. This attaches your consent record to the run. You cannot consent on behalf of someone else ([usage norms](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/en/norms.md), article 4). Anything other than `yes` stops without doing anything.
+
+- If commits under the same name use another email, grift lists that email and its count too. If they are yours, pass every one: `grift me --email a@example.com --email b@example.com`. grift tells people apart by email, so changes under an email you do not pass are not counted.
+- The result is printed to your terminal. No file is written (saving is step 5).
+
+### 4. Read the output
+
+Your person-facing summary is printed as Markdown. Here is the top of it for a made-up person (Hanako Example) in a made-up repository `my-app`:
+
+```markdown
+| プロジェクト | 主な言語 | あなたの変更 / 全体 | 担った領域（あなた / 全体） | 期間 | 本番の変更にテストも添えた割合 | 取り込み方 |
+|---|---|---:|---|---|---|---|
+| my-app | py | 58 / 81 | サーバー側の処理 28 / 51・テスト 23 / 23・文書 7 / 7 | 2024-01〜2025-11 | 0%（28 件のうち 0 件） | 履歴が一直線 |
+
+### my-app で見られる傾向
+
+- 間を空けずに、定期的に手入れを続けてきたように見えます。（根拠: 2024-01〜2025-11 の 23 か月のうち 23 か月（100%）で変更、変更 58 件。根拠になった変更は 2024-01-05〜2025-11-06、そのうち直近 1 年（2024-11-13〜2025-11-12）に 31 件（53%）。確からしさ: 弱い。目安: 変更が 20 件以上、最初と最後が 12 か月以上離れ、その間の月の 50% 以上で変更している）
+  - 確かめる問い: 手入れを続ける中で、優先して直したのはどんなことでしたか。
+```
+
+The columns of the table:
+
+| Column | Meaning |
+|---|---|
+| あなたの変更 / 全体 (your changes / all) | Your commits, and all commits in the repository |
+| 担った領域 (areas you worked in) | Commits per place in the code (server side, frontend, tests, docs and so on). Each file counts in one place |
+| 本番の変更にテストも添えた割合 (production changes with tests) | Of the commits that changed production code (anything but tests, docs and configuration), the share that also changed tests in the same commit. The person in the example wrote features and their tests in separate commits, so it is 0% |
+| 取り込み方 (how changes are taken in) | How the repository took changes in over its last year: merge commits, squash through the GitHub web interface, or a straight line. The integrator tendency is judged only in repositories that keep merge commits |
+
+The "見られる傾向" (tendencies) combine two or three numbers into a way of working. They are never a verdict: each comes with the numbers used, a confidence (弱い, weak, when fewer than 100 items were counted), the threshold, and a question to confirm in an interview. A tendency with no supporting change in the last year is written in the past ("there seems to have been a period when…").
+
+The sections that follow hold sentences on how you work, trait hypotheses from single numbers, what the record cannot show, questions for an interview, the evidence table, and the conditions for sharing. The numbers are material for deciding what to talk about. A missing record does not mean missing experience, and work that never reaches git, such as design and meetings, is invisible.
+
+### 5. Save it and share it
+
+To attach it to a résumé or hand it over before an interview, save it to files:
+
+```bash
+grift me --save-identity me-identity.toml --format both --out me
+```
+
+| File | What it holds |
+|---|---|
+| `me/me.md` | The summary to read (the same as on screen) |
+| `me/me.json` | The record to recompute |
+| `me-identity.toml` | Your ID, a digest of your email (its SHA-256 value), and the consent record. No raw email |
+
+The recipient gets the same repository and recomputes:
+
+```bash
+grift verify me/me.json --repo path/to/your-repo --identity me-identity.toml
+```
+
+`VERIFIED` means the numbers in the JSON match a recomputation from the record. An edited file gives `MISMATCH`. Only the JSON is checked, not the Markdown (`me.md`). For several repositories (step 6), pass the saved folder and the repositories in the order they were given: `grift verify me --identity me-identity.toml --repos A B`.
+
+`VERIFIED` confirms that this record, counted this way, gives these numbers. It does not prove that the numbers reflect the quality of the work, or that the person wrote the commits ([what verify guarantees, and what it does not](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/en/verify-guarantees.md)).
+
+### 6. Choose what to count and when
+
+You choose which repositories, and which part of their history, to count ([ADR-0008](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/adr/ADR-0008-person-scope-and-window.md), in Japanese).
+
+| Scope | Example | Good for |
+|---|---|---|
+| This repository | `grift me` | Talking about one piece of work in detail |
+| Repositories you name | `grift me ~/src/app ~/src/lib` | Showing a field or track record |
+| Everything on your machine | `grift me --all ~/src ~/work` | Talking about your career |
+
+| Period | Option | How it counts |
+|---|---|---|
+| Recent share (default) | none (same as `--recent 365`) | Judges over the whole history and adds each tendency's count in the last 365 days |
+| Whole history | `--window all` | Judges over the whole history and shows when the evidence happened |
+| A period | `--since 2025-01-01` | Counts only changes from that day. A tendency the period is too short for is reported as undecidable |
+
+- With several repositories, the summary starts with the record across projects (横軸, the horizontal axis), followed by how you worked in each project (縦軸, the vertical axis).
+- `--all` reads only the git repositories under the folders that hold your commits, and skips folders such as `node_modules`. Leave one out with `--exclude PATH`. Clones of the same repository are counted once.
+- `--hide-names` replaces repository names with `project-1` and so on.
+- grift also shows cues for other people's changes that sit under your name (`--parent-repo DIR` compares with the original repository).
+
+Details are in the [usage guide](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/en/usage.md).
+
+### When something goes wrong
+
+| What you see | What to do |
+|---|---|
+| `command not found` for grift | Run `uv tool update-shell` (`pipx ensurepath` with pipx) and open a new terminal |
+| `このメールで書かれた変更が見つかりません` (no changes under this email) | Run `grift identity --list .` to see the emails in the repository and their counts, and pass yours with `--email` |
+| `git config user.email が空です` (user.email is empty) | Pass your email: `grift me --email you@example.com` |
+| `非対話の環境では、内容を確かめたうえで --yes を指定してください` (non-interactive) | You ran it where nothing can be typed, such as CI. Check the emails and counts, then add `--yes` |
+| `not a git repository` | Run it inside a git repository, or pass the repository's location |
+| Fewer changes than expected | A shallow clone (`git clone --depth 1`) holds only part of the history. Run `git fetch --unshallow` first |
+| What `pip install grift` installed does not work | That is a different library. Install `grift-cli` |
+
+For anything else, ask in [Issues](https://github.com/Cor-Incorporated/grift-cli/issues).
 
 ## How you might use it
 
 ### If you are an engineer looking for a project
 
-Run `grift me` in your own repository (the place where code and its change history live). It counts only your changes and writes your person-facing summary: sentences on how you work, questions for an interview, and the evidence table, with the areas you have worked in, how much, and how often your changes came with tests. It counts them, with a consent record, only after you check the emails and counts it shows and type `yes`. Either way, you can put checkable facts next to the experience listed on your résumé. You decide which repositories to show and whether to share them at all.
+The getting-started steps above give you your own summary. It shows the areas you have worked in, how much, and how often your changes came with tests, so you can put checkable facts next to the experience listed on your résumé. You decide which repositories to show and whether to share them at all.
 
 ### If you introduce engineers to projects
 
@@ -19,24 +168,6 @@ You can use a record that a candidate chose to share as material when you explai
 ### If you are looking for engineers for a project
 
 Run `grift project --init --out .tep/project.toml` to get an empty template, and fill in the areas and testing practices you need. `grift align` then places each candidate's record next to those requirements, item by item. It produces no total score and no pass/fail result. Use the numbers to decide what to ask in an interview.
-
-## Try it
-
-Engineers can summarize their own record with three commands. Use `grift repo` to look at the whole repository:
-
-```bash
-uv tool install grift-cli==1.0.0a1
-cd your-repo
-grift me
-```
-
-- 1.0.0a1 is the alpha (a pre-release) of 1.0.0, so name the version. Without `uv`, `pipx install grift-cli==1.0.0a1` or `pip install grift-cli==1.0.0a1` inside a virtual environment works the same (both need Python 3.11 or newer available locally).
-- **`pip install grift` installs a different library.** This tool's package name is `grift-cli`.
-- `grift identity --list .` and `grift identity --init --out .tep/identity.toml --email you@example.com` generate the identity file used by `grift actor` (it records email digests only, never the raw addresses). See [usage](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/en/usage.md) and the [identity schema](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/en/identity-schema.md).
-
-At run time grift needs only Python 3.11 or newer and git (when no suitable Python is present, `uv tool install` provisions one). The report is printed to your terminal; grift writes no files and sends nothing anywhere. Add `--out DIR` to save it, or `--format json` for machine-readable output. If your shell cannot find `grift`, run `uv tool update-shell` (or `pipx ensurepath` with pipx) and open a new terminal.
-
-The report text is currently in Japanese; the JSON output uses English keys.
 
 ## Reading the output
 
@@ -80,12 +211,13 @@ How the numbers may be used is set out in seven [usage norms](https://github.com
 
 ## Main commands
 
-- `grift me`: find your own commits, record your consent when you type `yes`, and write your person-facing summary. Pass several repositories, or `--all DIR` to read your local checkouts; choose the recent share (default), `--window all` or `--since` ([usage](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/en/usage.md)).
+- `grift me`: find your own commits, record your consent when you type `yes`, and write your person-facing summary. Choose the scope (this repository, the repositories you name, or `--all DIR` for everything on your machine) and the period (recent share, `--window all`, or `--since`).
 - `grift repo`: the record for the whole repository, with its position among public repositories.
 - `grift actor ID`: the record for one person (actor). The ID is a canonical_id from the identity file, or an actor id derived from history when there is no identity file.
 - `grift project`: observe how the repository is run, or read a project's declared requirements (`--requirements`). `--init --out FILE` writes an empty requirements template.
 - `grift align`: place declarations and records side by side, item by item. No overall score.
 - `grift verify`: recompute a saved report under the same conditions and check that it matches. The result is `VERIFIED`, `MISMATCH`, or `CANNOT_VERIFY` (could not be checked).
+- `grift identity`: write an identity file, which records email digests only, never the raw addresses. `grift identity --list .` lists the emails in a repository with their counts; `grift identity --init --out .tep/identity.toml --email you@example.com` writes the file ([identity schema](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/en/identity-schema.md)).
 
 To compare one person's record with a project's requirements:
 
@@ -154,6 +286,7 @@ docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/repo" grift-cli repo . --fo
 - [Usage norms](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/en/norms.md)
 - [Metric validation and limits](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/en/validation.md): the design choices behind the numbers and their limits, and results from 117 public repositories, including the comparisons that did not separate
 - [What verify guarantees, and what it does not](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/en/verify-guarantees.md): the scope of `grift verify`, laid out as an attack tree
+- [Decision tables for tendencies and trait hypotheses](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/en/trait-profile.md): which numbers produce which sentence
 - Output formats: [report-v1](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/en/report-schema.md), [export](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/en/export-schema.md), [identity](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/en/identity-schema.md); in Japanese: [report-v2](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/report-v2.md), [alignment](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/alignment-schema.md), [project](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/project-schema.md)
 - [Changelog](https://github.com/Cor-Incorporated/grift-cli/blob/main/CHANGELOG.md) (in Japanese) and [1.0.0a1 migration notes](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/en/migration-v100a1.md)
 
@@ -172,7 +305,7 @@ MIT. See [LICENSE](https://github.com/Cor-Incorporated/grift-cli/blob/main/LICEN
 
 ## 日本語の概要
 
-このページは PyPI でも表示されるため、日本語の要点をここに置いています。全文は[日本語の README](https://github.com/Cor-Incorporated/grift-cli/blob/main/README.md) をご覧ください。
+このページは PyPI でも表示されるため、日本語の要点をここに置いています。手順つきの全文は[日本語の README](https://github.com/Cor-Incorporated/grift-cli/blob/main/README.md) をご覧ください。
 
 grift は、エンジニアが自分の仕事を、git に残った記録から根拠つきで説明するための CLI です。どんなコードを、どれくらい、テストで確かめながら変えてきたかを件数つきで取り出し、経歴書に添える要約と面談で話す材料を手元の PC だけで作ります。複数のプロジェクトをまとめて渡すと、プロジェクトをまたいだ記録と、プロジェクトごとの関わり方も出します。受け取った人は、同じ記録から計算し直して確かめられます。
 
@@ -182,10 +315,13 @@ cd your-repo
 grift me
 ```
 
+`grift me` は、数えるメールと件数を見せて、`yes` の入力を待ちます。自分の変更で間違いなければ `yes` と入力してください。保存して人に渡すときは `grift me --save-identity me-identity.toml --format both --out me`、受け取った人は `grift verify me/me.json --repo REPO --identity me-identity.toml` で計算し直せます。
+
 MBTI のような性格診断は、本人の回答からタイプを出します。grift は質問をせず、git に残った記録を数えて、傾向とその根拠の件数を出します。人をタイプに分けたり、名前を付けたりはしません（grift は MBTI と関係も提携もありません）。
 
 手法の名前は TEP（Technical Evidence Pipeline）です。git の履歴から確かめられる事実を取り出し、数え方を添えて出し、受け取った側が同じ手順で計算し直せるようにする決まりを指します。数値の使い方は[利用規範（norms）](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/norms.md)で決めています。
 
+- [はじめての方へ（日本語の README の手順）](https://github.com/Cor-Incorporated/grift-cli/blob/main/README.md#はじめての方へ-自分の記録を見るまで)
 - [コマンドの詳しい使い方](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/usage.md)
 - [レポートの読み方](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/metrics-guide.md)
 - [製品サイト griftai.org](https://griftai.org)
