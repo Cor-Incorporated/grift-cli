@@ -1,6 +1,11 @@
 {
-  "schema_version": "tep-scenario-summary-v1",
-  "suite_id": "v060-public-live-gates",
+  "counts": {
+    "fail": 0,
+    "not_proven": 0,
+    "pass": 3,
+    "source_drift": 0,
+    "total": 3
+  },
   "manifest_digest": {
     "algorithm": "sha256",
     "value": "f704ecdb6c35b2ac856fea114c9ee83f543aad61e754cb4d7dbef38d59bf20b9"
@@ -8,23 +13,18 @@
   "result_digests": [
     {
       "algorithm": "sha256",
-      "value": "65686b360ac6cc81e154d2c03d6b5ec2b2bb45c9f9bc23722446f5819daa9878"
+      "value": "6f9387ab7ed3f08f3633babb7686edc67e3ce0d13a6d1171d85cd2581c4f99c2"
     },
     {
       "algorithm": "sha256",
-      "value": "ca8335210d082a41e9917591e777421d0e9ba6a654c220d8205dc4996d28e46d"
+      "value": "425c7450bbddecc391808a6b8fb76683bdd4371d2c649f06c48dea27de63a7b3"
     },
     {
       "algorithm": "sha256",
-      "value": "f8e45e734e0a32b68dbbda13f538751d965504beec6733ea2db857a4f00a9889"
+      "value": "b85e3a52293907b37b12e76f38c5c6d998f0e755550d1ac3d850ef0aed64ffb1"
     }
   ],
-  "counts": {
-    "total": 3,
-    "pass": 3,
-    "fail": 0,
-    "not_proven": 0,
-    "source_drift": 0
-  },
+  "schema_version": "tep-scenario-summary-v1",
+  "suite_id": "v060-public-live-gates",
   "verdict": "PASS"
 }
