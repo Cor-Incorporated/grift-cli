@@ -1830,7 +1830,7 @@
           "properties": {
             "tool_name": {"const": "grift"},
             "method_name": {"const": "TEP"},
-            "tool_version": {"type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$"},
+            "tool_version": {"type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+(?:(?:a|b|rc)\\d+)?$"},
             "definition_version": {"type": "string", "minLength": 1},
             "origin_definition_version": {"type": "string", "minLength": 1},
             "activity_definition_version": {"type": "string", "minLength": 1},
@@ -2905,7 +2905,7 @@
           "required": ["tool_name", "tool_version", "definition_version", "analysis_scope"],
           "properties": {
             "tool_name": {"const": "grift"},
-            "tool_version": {"type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$"},
+            "tool_version": {"type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+(?:(?:a|b|rc)\\d+)?$"},
             "definition_version": {"type": "string", "minLength": 1},
             "analysis_scope": {"enum": ["repo", "tenant", "actor_cluster"]}
           }
@@ -3238,7 +3238,7 @@
       "additionalProperties": false,
       "required": ["tool_version", "source_binding"],
       "properties": {
-        "tool_version": {"type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$"},
+        "tool_version": {"type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+(?:(?:a|b|rc)\\d+)?$"},
         "source_binding": {"$ref": "#/$defs/scenario_source_binding"}
       }
     },

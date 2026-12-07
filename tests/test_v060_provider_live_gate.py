@@ -125,10 +125,10 @@ def test_fixed_pr_and_release_scenario_contracts_are_exact() -> None:
     expected = {
         "P01-cloudflare-full": (667, 18, 7, 180, "complete"),
         "P02-vite-forced-partial": (9642, 1368, 1, 600, "complete"),
-        "P03-gitlab-release-cli-full": (453, 47, 5, 180, "unsupported"),
+        "P03-gitlab-release-cli-full": (453, 46, 5, 180, "unsupported"),
         "L01-vite-full": (9642, 1368, 97, 600, "complete"),
         "L02-voicevox-full": (1899, 118, 19, 180, "complete"),
-        "L03-gitlab-cli-full": (6127, 369, 62, 600, "unsupported"),
+        "L03-gitlab-cli-full": (6127, 366, 62, 600, "unsupported"),
     }
     assert {
         spec.scenario_id: (
@@ -814,3 +814,27 @@ def test_atomic_partial_replacement_restores_previous_bundle_on_failure(
     assert target.stat().st_ino == original_inode
     assert verify_public_evidence(target)["status"] == "VERIFIED"
     assert not list(private_root.glob(f".{spec.scenario_id}.*-*"))
+
+
+def test_gate_expectations_and_public_pr_contract_are_one_fact() -> None:
+    """The gate's SCENARIOS and v060_scenario_matrix.PUBLIC_PR_SCENARIO_CONTRACT both
+    hold the PR-tier counts. After origin-v1.2 only one of them was updated at first
+    (review, 2026-12-07); a change to either side must fail here with both values."""
+
+    import v060_scenario_matrix as matrix
+
+    specs = {spec.scenario_id: spec for spec in gate._selected("pr")}
+    for contract in matrix.PUBLIC_PR_SCENARIO_CONTRACT:
+        counts, spec = contract["counts"], specs[contract["id"]].counts
+        pairs = {
+            "git.total": spec.total,
+            "git.nonmerge": spec.raw_nonmerge,
+            "git.merge": spec.raw_merge,
+            "git.human": spec.human_nonmerge + spec.human_merge,
+            "git.bot": spec.bots,
+            "actor.full": spec.actors,
+            "metric.human-nonmerge.numerator": spec.human_nonmerge,
+        }
+        differ = {key: (counts[key], gate_value) for key, gate_value in pairs.items() if counts[key] != gate_value}
+        assert not differ, f"{contract['id']} (contract, gate): {differ}"
+    assert set(specs) == {contract["id"] for contract in matrix.PUBLIC_PR_SCENARIO_CONTRACT}

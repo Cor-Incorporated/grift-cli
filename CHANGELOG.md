@@ -4,6 +4,56 @@
 
 タグ・PyPI・リポ public 化は本ファイルの記載対象外（人間ゲート）。
 
+## [1.0.0a1] — 未公開候補
+
+1.0.0 の alpha。エンジニア本人が自分の記録を、プロジェクトの中（縦軸）と repo をまたいで（横軸）読めるようにした（[ADR-0006](docs/adr/ADR-0006-person-across-repositories.md)）。2〜3 個の観測を組み合わせた「見られる傾向」を、言い切らない形で出す（[ADR-0007](docs/adr/ADR-0007-work-patterns.md)）。本人が対象（この repo / 指定した repo / 手元の全部）と期間（直近の割合 / 全期間 / 期間）を選び、傾向ごとにいつの記録かを添える（[ADR-0008](docs/adr/ADR-0008-person-scope-and-window.md)）。入口は `grift me`。本人向けの 1 枚に、数値から読める特性の仮説（[ADR-0005](docs/adr/ADR-0005-trait-hypotheses.md)）を出し、`grift repo` には公開リポジトリの中での位置を出す（[ADR-0004](docs/adr/ADR-0004-no-score-as-means.md)）。点数と順位にまとめないのは、水増しを防ぎ検算できるようにするための手段として位置づけ直した。0.9.6 の `grift verify` と `grift repo --rev` にあった、解析する repo の設定に書かれたコマンドを実行してしまう問題を直した。`DEFINITION_VERSION` を `tep-v0.9.6-2026-11-24` → `tep-v1.0.0a1-2026-12-06` に上げたため、0.9.6 で保存した report は 1.0.0a1 の `grift verify` で CANNOT_VERIFY（終了コード 2）になる。pre-release なので、入れるときは `uv tool install grift-cli==1.0.0a1` のように版を指定する。移行は [docs/migration-v100a1.md](docs/migration-v100a1.md)、英語は docs/en/migration-v100a1.md。0.9.6 から変わらないもの: provider-neutral Forge証跡はGitHub/GitLab/self-managedに対応し、PARTIAL/resumeで続きを取得できる。attest / portfolio、contribution-v2の適用範囲は移行案内を参照。暗黙 PyPI update checkは実行しない。タグ・PyPI への公開は人間ゲート。
+
+### Added
+
+- `grift me` で、対象と期間を選べるようにした（[ADR-0008](docs/adr/ADR-0008-person-scope-and-window.md)）。対象は、この repo（`grift me`）、指定した repo（`grift me A B`）、手元の全部（`grift me --all DIR...`。`--exclude PATH` で外す。`node_modules` などは見ない）。期間は、直近の割合（既定。`--recent DAYS`、既定 365）、全期間（`--window all`）、期間（`--since DAY`）。既定では、傾向ごとに根拠になった変更の期間と直近の件数・割合を添え、直近に根拠が 1 件も無い傾向は「〜していた時期があったように見えます」と書く。期間が短くて判断できない傾向は、消さずにそう書く。公開 OSS 29 本で、傾向が出た 162 件のうち 113 件は、根拠が直近 1 年に 1 件も無かったため。減衰をかけた小数の件数は使わず、整数の件数だけにして `grift verify` で数え直せるようにした。期間・対象の宣言・基準日は person-v1 に記録する（tests/test_v100_recency.py、tests/test_v100_all_scope.py）
+- `--hide-names` で、プロジェクトの名前を `project-1` のように伏せる。report-v2 は repo の名前と remote を持つので、このときは person-v1 だけを書く（tests/test_v100_all_scope.py）
+- 表に各プロジェクトの取り込み方（merge commit / forge で squash / 一直線）を出し、取り込みの傾向は merge commit で取り込むプロジェクトだけで判定する。ほかのプロジェクトでは判断できないと書く。公開 OSS 33 本で、取り込みの傾向は merge commit の repo で 159 件中 36 件、squash の repo で 121 件中 8 件、一直線の repo で 77 件中 0 件に出て、本人ではなく repo の進め方で決まっていたため（tests/test_v100_hosting.py）
+- 他人の変更を自分の実績として数えないための手がかり。本人の変更のうち、ほかの人の変更と同じ差分（`git patch-id --stable`）のものを表と傾向から外し、件数を「確かめてほしい点」に書く。突き合わせる相手は、同じ実行のほかのプロジェクトと `--parent-repo DIR`。repo の最初の変更より前の日付の変更と、50 個以上のファイルをまとめて足した最初の変更も、確かめてほしい点として出す。差分を読むときは repo に設定されたコマンドを動かさない（`--no-ext-diff --no-textconv`）。`--parent-repo` と突き合わせた記録は、`grift verify` にも同じ `--parent-repo` が要る。受け取った人は、自分で選んだ upstream を `grift verify --parent-repo` に渡して件数を確かめられる。公開 OSS の複製で、他人の変更を自分の名前で持ち込むと、0.9.6 までの数え方では全部を本人の変更として数えた（tests/test_v100_copycheck.py）
+
+- 本人向けの 1 枚に「見られる傾向」を足した（[ADR-0007](docs/adr/ADR-0007-work-patterns.md)）。2〜3 個の観測を組み合わせて、「〜のように見えます」「〜の傾向が見られます」と書く。使った数値・確からしさ・目安・確かめる問いを付ける。傾向は 5 つで、領域をテストと一緒に変えてきた、文書をこまめに整えてきた、期間を区切って一気に実装まで持っていく、定期的に手入れを続けてきた、変更を統合してリリースに向けて進める役割を担っていた。プロジェクトごとと、プロジェクトをまたいで出す。観測は新しい `tep_core.timeline`（本人の変更を時間の流れで数える。分類は grift の既存の規則だけ）から作り、person-v1 に入るので `grift verify` で検算できる。目安は公開 OSS 29 本（4 言語）の 238 件で、どれも半分以下にしか出ないことと、定義に使っていない手がかり（件名の言葉・リリースの tag）と合うことを確かめた。作者の時刻は Unix 時刻から UTC の日を出す。pallets/werkzeug の履歴にある壊れたタイムゾーン（`+518:00`）で、ISO 形式の読み取りが止まったため（tests/test_v100_patterns.py）。1 つのファイルは 1 つの場所に数える（`grift actor` の作業領域と同じ決め方。テストのファイルは、「テストも変えた」の判定と同じ決まりでテストにだけ数え、`.tests/helpers.py` のようなパスもサーバー側の処理にしない）。候補の段階では `tests/test_x.py` をテストとサーバー側の処理の両方に数えていて、機能とテストを別の commit に分けて書く人にも「サーバー側の処理を、テストと一緒に変えてきた」と書き、同じ 1 枚の表（本番の変更にテストも添えた割合 0%）と食い違っていた。直したあと、公開 OSS 29 本でこの傾向が出る割合は 41% から 24% になった（tests/test_v100_area_places.py）
+
+- `grift me REPO [REPO ...]`: 本人が選んだ複数の repo をまとめて読む（[ADR-0006](docs/adr/ADR-0006-person-across-repositories.md)）。1 枚の先頭に横軸（本番のコードを変えたプロジェクトの数、変更の合計と期間、束ねた本番の変更のうちテストも変えた割合、プロジェクトをまたいだ仮説）を、続けて縦軸（プロジェクトごとに、担った領域を「あなたの変更 / プロジェクト全体の変更」で）を出す。束ねた記録は新しい `person-v1` で、`--format both` で書き、`grift verify DIR --identity F --repos A B …` で全部計算し直せる。プロジェクト全体の report は書き出さず、ほかの人の名前やメールは束ねた記録に入らない。repo が 1 つのときも縦軸の表を出す（JSON はこれまでどおり report-v2）。横軸の仮説の目安は、公開 OSS 9 本で 3 つ以上の repo に書いた 93 人に当てて、どれも半分以下にしか出ないように決めた（本番のコードを変えたプロジェクト 4 つ以上: 32%、1 つのプロジェクトに 365 日以上かつ変更した月 6 か月以上: 24%）。公開 OSS 9 本で、3 つ以上の repo に少しずつ書いた 74 人の全員について、0.9.6 の CLI は仮説を 1 つも出せなかった（tests/test_v097_person.py）
+
+- 本人向けの 1 枚に「この記録から推定される特性（仮説）」を足した。決定表（`src/tep_core/trait_hypotheses.py`）が 1 つの観測だけを読み、根拠の数値と母数・確からしさ（母数 100 未満は「弱い」、100 以上は「中くらい」）・目安・確かめる問いを付けて出す。対象は、テストの付け方、直しへのテストの添え方、領域の幅と深さ、変更のペース、作る・直すの割合、取り込みの回数。母数が 20 に満たない観測からは出さない。取り込みの仮説は回数ではなく本人の commit に占める割合（3 分の 1 以上）で決める。回数（20 回以上）だと、公開 OSS の貢献者の actor 15 件中 11 件に出て人を見分けられなかったため（15 件には同じ人の別メールが 2 組あり、実際は 13 人。割合にすると 13 人中 2 人）。仮説を合わせたり並べたりせず、型の名前も付けない。出すのは同意の記録がある本人向けの 1 枚だけ。目安は文書（docs/trait-profile.md 日英）と code を結ぶテストで照合する。判断は [ADR-0005](docs/adr/ADR-0005-trait-hypotheses.md)（tests/test_v097_trait_hypotheses.py）
+
+- `grift me`: 自分の記録から本人向けの 1 枚を 1 コマンドで作る。`git config user.email`（または `--email`）で自分の変更を探し、数えるメールと件数を画面に出して `yes` の入力を求める（非対話の環境では `--yes`）。同じ著者名で別のメールの変更があれば、そのメールと件数を出して `--email` で足すよう案内する（grift はメールで人をまとめるので、足さないと数えない。公開 OSS の実測では、名前で数えるかメールで数えるかで 1 人あたり最大 1,492 件の差が出た）。そのあと、メールの digest と同意の記録だけを書いた identity で `grift actor` を実行する。`--out DIR` は `DIR/me.md`（と `me.json`）に書く。計算は手元だけで行う。`--save-identity FILE` で identity を残すと、受け取った人が `grift verify` で検算できる。0.9.6 では、同じ 1 枚を出すのに `grift identity --init`・ファイルの 2 行を手で書き換える・`grift actor` の 3 手が要った（tests/test_v097_me.py）
+
+### Changed
+
+- bot の見分け方に、GitLab の project・group access token の bot（`project_{id}_bot_{random}@noreply.{host}` など。GitLab の文書で確認）と、名前の最後が区切り文字つきの bot のアドレス（`gitlab-bot@`、`fdroid-bot@`、`name+renovate-bot@`）を足した。GitLab の公開 repo の 1 本で、bot の変更 773 件のうち 620 件を人として数えていた。forge の非公開アドレス（`users.noreply.*`）と `talbot@` のような名前は人のまま。`ORIGIN_DEFINITION_VERSION` を `origin-v1.2-2026-12-06` に上げた（tests/test_v100_hosting.py）
+- 件名の参照に、GitLab の merge request（`!123`、`group/project!123`）を足した。`COORDINATION_DEFINITION_VERSION` を `coordination-v1.1-2026-12-06` に上げた（tests/test_v100_hosting.py）
+- `grift me` の別のメールの案内に、repo の `.mailmap` が本人のメールと結ぶアドレスも出す。数えるのは、これまでどおり本人が `--email` で足したものだけ（tests/test_v100_hosting.py）
+- `grift me` の表（あなたの変更 / 全体、担った領域、本番の変更にテストも添えた割合）を、傾向と同じ数え方（期間で切った本人とプロジェクトの変更）から作るようにした。これまでは表が `grift actor` と `grift repo` の値、傾向が別の数え方で、同じ commit を数えていなかった
+
+- README（日英）の冒頭と `grift --help` の説明を、「誰が・何を得るか」から書き直した。最初の段落は、エンジニアが自分の仕事を git の記録から根拠つきで説明するための CLI であること、手元で作れて受け取った人が計算し直せることを書く。点数と順位にまとめない理由（伸ばす先が 1 つに決まると水増しの的になる）は 2 段落目に書く。「試す」の最初のコマンドを `grift me` にし、コマンドの一覧にも足した。移行の注意のリンクを 0.9.2 から 0.9.6 に直した。0.9.6 の `--help` の 1 文目は「TEP is not a scoring, ranking, or hiring tool.」だった
+- README（日英）に「grift でできること」（やりたいこと・コマンド・出てくるものの表）と「使うと何がうれしいか」、1 枚の節ごとの書いてあることと使い方の表を足した。「はじめての方へ」も足した。git とメールの確かめ方、入れ方、`grift me` の実行と `yes` の意味、出力の読み方（架空のリポジトリで実際に出した例と、表の列の意味）、保存と `grift verify` での検算、対象と期間の選び方、うまくいかないときの表示と直し方を、初めて使うエンジニア向けに順に書いた。docs/usage.md（日英）から取り消した 0.9.7 の版の表記を外し、0.9.6 からの更新の節を足した。docs/metrics-guide.md（日英）に `grift me` の 1 枚の読み方を足した
+- `grift repo`（report-v2・repo スコープ）の Markdown の「基準値・比較材料」に、テスト併修率と手戻り率の、公開リポジトリの中での位置（十分位）を出すようにした。位置は report-v1 と同じ `interpret_metric` で、JSON の値と同梱の分布（v2026.11）から計算する。JSON は変わらない。母数が 20 に満たないときは、位置の代わりに理由を書く。actor の report には出さない。点数・順位を出さないのは水増しを防ぎ検算できるようにするための手段で、公開して固定した基準の中での指標ごとの位置はその目的に合う、という判断を [ADR-0004](docs/adr/ADR-0004-no-score-as-means.md) に記録し、ADR-0001 R3 を置き換えた（tests/test_v097_public_position.py）
+- 同意の記録がある `grift actor` の Markdown を、本人向けの 1 枚だけにした。内容は、進め方の文、この記録の使い方、面談で確かめたいこと、根拠の表、共有するときの条件、分析 SHA と定義版。技術的な記録（「TEP 証拠レポート」）は `--detail` を付けると後ろに続く。JSON は変わらないので、`grift verify` の結果も変わらない。同意の記録が無いときは、これまでどおり技術的な記録を出す。0.9.6 で本人向けの節は 71 行、そのあとに技術的な記録が 110 行続いていた（tests/test_v097_actor_summary.py）
+- 本人向けの節の冒頭の文を、「点数・順位・合否は出しません。」から「数字は、面談で何を話すかを決めるための材料です。」に改めた。出さないものではなく、渡すものを書く
+
+- `grift identity --init` の `canonical_id` の既定を、履歴でそのメールに記録された著者名から作るようにした。作り方は `grift repo` の actor 一覧と同じ `slug_author` なので、一覧で見た id と一致する。これまでは最初のメールのローカル部で、会社のアドレスだと `company` のような id になっていた。履歴にそのメールが無いときは、これまでどおりローカル部を使う。`--id` を渡せばそれが優先される（tests/test_v097_identity_default_id.py）
+
+### Fixed
+
+- `grift me` の傾向の計算が `--as-of` と `--rev` を見ず、HEAD までの全履歴を数えていた。`--rev` の revision から届く変更を、`--as-of` までで数える（tests/test_v100_timeline_cut.py）
+- 同じ履歴の clone を 2 つ `grift me` に渡すと二重に数えていた（6 件が 12 件になった）。根元の commit を共有する作業木は 1 つのプロジェクトにまとめ、本人の変更をいちばん多く持つものを数える。開発者 1 人の作業フォルダでは、git の作業木 1,728 個に対して別々の履歴は 248 個だった（tests/test_v100_histories.py）
+- HEAD より後の作者日付の変更があると、`grift me` の表が「あなたの変更 14 / 全体 13」のように全体より多くなっていた（0.9.6 から。本人の件数は届く変更すべて、全体の件数は HEAD の日付で切っていた）。表を同じ数え方にそろえて直した
+- リポジトリの中で `grift verify REPORT --repo .` を実行すると、`repository.name` が食い違って MISMATCH になっていた（report は `my-app`、計算し直した値は空。0.9.6 と 0.7.2 で再現、2026-12-07）。report-v2 の計算し直しが、渡されたパスの書き方のまま名前を作っていたため。名前はパスを解決してから作る。README の手順を書いているときに見つけた（tests/test_v100_verify_dot.py）
+- `me.md` だけのフォルダを `grift verify` に渡すと「collection manifest is missing」としか出なかった。`me.json` が無いことと、`grift me` を `--format both` で書き直すことを案内して終了コード 2 を返す（tests/test_v097_person.py）
+- 1 つのレポートの中で、`context_profile.active_days_180d` と `change_rhythm.active_days_180d` が違う値になることがある（0.9.6 の実例: 16 日と 15 日）理由を文書に書いた。前者は merge の commit も数え、後者は merge を除いた観測の母集団で数える。merge だけの日があると差が出る。計算は変えていない（docs/metrics-guide.md 日英、docs/report-schema.md）
+- docs/metrics-guide.md（日英）の十分位の書き方が、CLI の数え方と 1 段ずれていた。(0.1089, 0.1613] と (0.0683, 0.0972] の帯は第5ではなく第6、GitHub CLI 0.37 は第8ではなく第9十分位。規約の文も「下から 10(N−1)〜10N%」に直した。文書の表と例をコードの `_decile_from_bounds` に照らすテストを足した（tests/test_v097_decile_docs.py）
+- 本人向けの文と根拠の表で、1 日に満たない間隔が「0.0 日」と表示されていた（0.9.6 の実例: 真ん中の値 0.0007 日、9 割のところ 0.0457 日）。小数第 1 位で 0.0 日に丸まる値は、時間（1.0〜1.2 時間）か分で出す。それ以外はこれまでどおり日で出す。JSON の値は変わらない（tests/test_v090_trait_units.py）
+
+### Security
+
+- 解析する repo を読む git の呼び出しが、その repo の `.git/config` の `core.fsmonitor` に書かれたコマンドを動かすことがあった（査読で `grift me --all` について再現、2026-12-06。共通の git の呼び出しは `safe.directory` と `log.showSignature` しか設定しておらず、ほかの 7 か所は `safe.directory` だけだった）。repo を読む git の呼び出しをすべて `tep_core.gitutil.READ_ONLY_GIT_CONFIG` にそろえ、fsmonitor・hooks・署名の確認を止めた。人から受け取った repo に `grift repo` や `grift verify` を使うときも同じ（tests/test_v100_untrusted_repo.py）
+- `grift repo --rev` と `grift verify` が、解析するリポジトリの設定に書かれたコマンドを実行していた。指定した版を `git worktree add` で取り出すときに、そのリポジトリの `.git/config` の smudge filter と `core.fsmonitor` が動いていた（0.9.6 で再現、2026-12-06）。取り出しと片付けのときは、hooks・fsmonitor・filter を止めて、保存されているとおりの中身を取り出す。既定の `grift repo` は、この取り出しを使わないので影響を受けない（tests/test_v097_checkout_safety.py）
+
 ## [0.9.6] — 2026-11-25
 
 公開リポジトリの issue #7・#8・#23・#24・#25・#27 を閉じる feature release。`grift` が出すものを「評価」ではなく「確かめられる仕事の記録」として整える。コマンドは増えず、追加は report-v2 の項目とオプション 1 つ（`--disclosure-level`）。

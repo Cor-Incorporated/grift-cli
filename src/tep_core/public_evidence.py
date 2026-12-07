@@ -23,6 +23,7 @@ from tep_core.forge_public import (
     adapter_for,
     assert_valid_commit_request,
 )
+from tep_core.gitutil import READ_ONLY_GIT_CONFIG
 from tep_core.schema import validate_schema
 
 EvidenceTransport = Callable[[RequestSpec], HttpResponse]
@@ -1019,8 +1020,7 @@ def _git_read(repo: Path, args: list[str], *, timeout: int = 120) -> bytes:
         [
             "git",
             "--no-replace-objects",
-            "-c",
-            "safe.directory=*",
+            *READ_ONLY_GIT_CONFIG,
             "-C",
             str(repo),
             *args,
@@ -1042,8 +1042,7 @@ def _git_optional(repo: Path, args: list[str], *, timeout: int = 30) -> bytes:
         [
             "git",
             "--no-replace-objects",
-            "-c",
-            "safe.directory=*",
+            *READ_ONLY_GIT_CONFIG,
             "-C",
             str(repo),
             *args,

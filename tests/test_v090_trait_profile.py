@@ -256,7 +256,7 @@ def test_claimed_actor_with_consent_gets_sentences_rebuilt_from_its_json(runs) -
     assert _render("place_following", items=f"文書（{counts['docs']} 件）") in section
     gaps = report["change_rhythm"]["interval_sample_size"]["value"]
     assert tables.SENTENCES["rhythm_steady"] in section
-    assert _render("rhythm_detail", median="2.0", p90="2.0", n=gaps, burst=gaps, long=0) in section
+    assert _render("rhythm_detail", median="2.0 日", p90="2.0 日", n=gaps, burst=gaps, long=0) in section
     verification = report["verification_profile"]
     touch = verification["test_touch_share"]
     assert _render("verify_lead", n=touch["sample_size"], c=touch["test_touch"]) in section

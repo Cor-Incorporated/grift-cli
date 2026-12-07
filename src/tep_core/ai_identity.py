@@ -15,6 +15,7 @@ import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 
+from tep_core.gitutil import READ_ONLY_GIT_CONFIG
 from tep_core.identity import (
     EMAIL_SHA256_RE,
     IdentityValidationError,
@@ -43,8 +44,7 @@ def _git(repo: Path, args: list[str]) -> bytes:
             [
                 "git",
                 "--no-replace-objects",
-                "-c",
-                "safe.directory=*",
+                *READ_ONLY_GIT_CONFIG,
                 "-C",
                 str(repo),
                 *args,

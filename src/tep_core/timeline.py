@@ -1,0 +1,320 @@
+"""A person's changes over time, for the work patterns (ADR-0007).
+
+Reads the non-merge commits whose author email digest is in the person's identity
+and classifies each one with grift's existing rules only: production / test paths
+(`tep_core.paths`), docs by surface (`tep_core.path_surface`), and fix subjects
+(`tep_core.rework.is_corrective_subject`). Days are UTC days of the author time.
+The summary holds counts, so the same history always gives the same summary.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterable
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
+from typing import Any
+
+from tep_core.gitutil import _run_git
+from tep_core.identity import email_identity_sha256, normalize_email
+from tep_core.path_surface import classify_surface
+from tep_core.paths import is_prod_path, is_test_path
+from tep_core.rework import is_corrective_subject
+
+WINDOW_DAYS = 30
+RECENT_DAYS = 365
+
+
+def _utc_day(value: str) -> str:
+    """UTC day of a Unix author timestamp.
+
+    The timestamp, not the ISO form, because real histories carry malformed
+    offsets (pallets/werkzeug has one written as +518:00) that ISO parsing rejects.
+    """
+    return datetime.fromtimestamp(int(value), tz=timezone.utc).date().isoformat()
+
+
+def resolve_revision(repo: Path, rev: str | None = None) -> str:
+    """The commit id of `rev` (default HEAD), refusing anything that is not a commit."""
+
+    return _run_git(
+        repo, ["rev-parse", "--verify", "--end-of-options", f"{rev or 'HEAD'}^{{commit}}"]
+    ).strip()
+
+
+def head_day(repo: Path, rev: str | None = None) -> str:
+    """UTC day of the author time of `rev` (default HEAD).
+
+    The same day `grift actor` and `grift repo` end their window on when `--as-of` is
+    not given (window_basis=legacy_head_date), so the timeline is cut where the
+    reports are cut.
+    """
+
+    return _utc_day(_run_git(repo, ["log", "-1", "--format=%at", resolve_revision(repo, rev)]).strip())
+
+
+def _in_range(day: str, until: str | None, since: str | None) -> bool:
+    return (until is None or day <= until) and (since is None or day >= since)
+
+
+def records_by_email(
+    repo: Path, rev: str | None = None, until: str | None = None, since: str | None = None
+) -> dict[str, list[dict[str, Any]]]:
+    """Every non-merge commit with files, grouped by normalized author email, oldest first.
+
+    Only commits reachable from `rev` (default HEAD) whose author UTC day falls within
+    `since`..`until` (inclusive) are read, as `grift actor` and `grift repo` cut them.
+    """
+
+    output = _run_git(
+        repo,
+        [
+            "log",
+            "--no-merges",
+            "--reverse",
+            "--format=%x1e%H%x00%ae%x00%at%x00%s",
+            "--name-only",
+            resolve_revision(repo, rev),
+            "--",
+        ],
+    )
+    grouped: dict[str, list[dict[str, Any]]] = {}
+    for chunk in output.split("\x1e")[1:]:
+        head, _, body = chunk.partition("\n")
+        parts = head.split("\x00", 3)
+        if len(parts) != 4:
+            continue
+        sha, email, when, subject = parts
+        files = [line for line in body.splitlines() if line.strip()]
+        day = _utc_day(when)
+        if not files or not _in_range(day, until, since):
+            continue
+        grouped.setdefault(normalize_email(email), []).append(
+            {
+                "sha": sha,
+                "day": day,
+                "production": any(is_prod_path(path) for path in files),
+                "test": any(is_test_path(path) for path in files),
+                "docs_only": all(classify_surface(path) == "docs" for path in files),
+                "fix": is_corrective_subject(subject),
+                "areas": _areas(files),
+            }
+        )
+    return grouped
+
+
+def _areas(files: list[str]) -> list[str]:
+    """One place per file, chosen the way the actor report's work areas are (test
+    first). A file the "test" flag counts as a test is only a test, so a commit that
+    only changes tests never counts as "<area> with tests"; `.tests/helpers.py` is a
+    test to `is_test_path` but server-side code to `classify_surface` (review, 2026-12-07)."""
+
+    tests = [path for path in files if is_test_path(path)]
+    places = {classify_surface(path) for path in files if not is_test_path(path)} - {"other"}
+    return sorted(places | ({"test"} if tests else set()))
+
+
+def merge_days_by_email(
+    repo: Path, rev: str | None = None, until: str | None = None, since: str | None = None
+) -> dict[str, list[str]]:
+    """UTC days of the merge commits per normalized author email (git records who merged)."""
+
+    days: dict[str, list[str]] = {}
+    output = _run_git(
+        repo, ["log", "--merges", "--format=%ae%x00%at", resolve_revision(repo, rev), "--"]
+    )
+    for line in output.splitlines():
+        email, _, when = line.partition("\x00")
+        if not when.strip():
+            continue
+        day = _utc_day(when)
+        if _in_range(day, until, since):
+            days.setdefault(normalize_email(email), []).append(day)
+    return {email: sorted(values) for email, values in days.items()}
+
+
+def commit_records(
+    repo: Path,
+    digests: set[str],
+    rev: str | None = None,
+    until: str | None = None,
+    since: str | None = None,
+) -> list[dict[str, Any]]:
+    """One record per non-merge commit by the person, oldest first."""
+
+    records: list[dict[str, Any]] = []
+    for email, rows in records_by_email(repo, rev, until, since).items():
+        if email_identity_sha256(email) in digests:
+            records.extend(rows)
+    return sorted(records, key=lambda record: record["day"])
+
+
+def merge_days(
+    repo: Path,
+    digests: set[str],
+    rev: str | None = None,
+    until: str | None = None,
+    since: str | None = None,
+) -> list[str]:
+    return sorted(
+        day
+        for email, values in merge_days_by_email(repo, rev, until, since).items()
+        if email_identity_sha256(email) in digests
+        for day in values
+    )
+
+
+def merge_count(
+    repo: Path,
+    digests: set[str],
+    rev: str | None = None,
+    until: str | None = None,
+    since: str | None = None,
+) -> int:
+    return len(merge_days(repo, digests, rev, until, since))
+
+
+def _months_between(first: str, last: str) -> int:
+    a, b = date.fromisoformat(first), date.fromisoformat(last)
+    return (b.year - a.year) * 12 + (b.month - a.month) + 1
+
+
+def densest_window_span(
+    days: Iterable[str], window: int = WINDOW_DAYS
+) -> tuple[int, str | None, str | None]:
+    """The most records inside any `window`-day span, with the first and last day of
+    those records. Among equally dense spans the latest is taken, so the period a
+    reader is shown is the most recent one."""
+
+    ordered = sorted(date.fromisoformat(day) for day in days)
+    best, first, last, start = 0, None, None, 0
+    for end, current in enumerate(ordered):
+        while (current - ordered[start]).days >= window:
+            start += 1
+        if end - start + 1 >= best:
+            best, first, last = end - start + 1, ordered[start], current
+    return best, (first.isoformat() if first else None), (last.isoformat() if last else None)
+
+
+def densest_window(days: Iterable[str], window: int = WINDOW_DAYS) -> int:
+    """The most records that fall inside any `window`-day span."""
+
+    return densest_window_span(days, window)[0]
+
+
+def recent_window(anchor: str, days: int = RECENT_DAYS) -> tuple[str, str]:
+    """The `days` days that end on `anchor` (inclusive), as (first day, anchor)."""
+
+    return (date.fromisoformat(anchor) - timedelta(days=days - 1)).isoformat(), anchor
+
+
+def _support(days: list[str], recent: tuple[str, str] | None) -> dict[str, Any]:
+    """When the changes behind a tendency happened: how many, the first and last
+    day, and (with a recent window) how many fall inside it. Counts only."""
+
+    entry: dict[str, Any] = {
+        "n": len(days),
+        "first": min(days) if days else None,
+        "last": max(days) if days else None,
+    }
+    if recent is not None:
+        entry["recent"] = sum(1 for day in days if day >= recent[0])
+    return entry
+
+
+def _supports(
+    records: list[dict[str, Any]],
+    production_days: list[str],
+    docs_days: list[str],
+    recent: tuple[str, str] | None,
+) -> tuple[int, dict[str, Any]]:
+    """The densest 30-day count and when each tendency's supporting changes happened."""
+
+    densest, window_first, window_last = densest_window_span(production_days)
+    window_days = [
+        day for day in production_days if window_first and window_first <= day <= window_last
+    ]
+    tested_areas: dict[str, list[str]] = {}
+    for record in records:
+        if record["test"]:
+            for area in record.get("areas") or ():
+                tested_areas.setdefault(area, []).append(record["day"])
+    return densest, {
+        "all": _support([record["day"] for record in records], recent),
+        "docs_only": _support(docs_days, recent),
+        "sprint_window": _support(window_days, recent),
+        "area_with_tests": {
+            area: _support(values, recent) for area, values in sorted(tested_areas.items())
+        },
+    }
+
+
+def summarize(
+    records: list[dict[str, Any]],
+    *,
+    merge_days: list[str] | None = None,
+    recent: tuple[str, str] | None = None,
+) -> dict[str, Any]:
+    """Counts of the person's changes, and when the support of each tendency happened.
+
+    `recent` is the window from `recent_window`; changes dated after its last day
+    (an author clock ahead of HEAD) count as recent, never as old.
+    """
+
+    if not records:
+        summary: dict[str, Any] = {"commits": 0}
+        if merge_days is not None:
+            summary["merge_commits"] = len(merge_days)
+        return summary
+    days = [record["day"] for record in records]
+    production_days = [record["day"] for record in records if record["production"]]
+    docs_days = [record["day"] for record in records if record["docs_only"]]
+    densest, support = _supports(records, production_days, docs_days, recent)
+    summary = {
+        "commits": len(records),
+        "first_day": min(days),
+        "last_day": max(days),
+        "active_months": len({day[:7] for day in days}),
+        "span_months": _months_between(min(days), max(days)),
+        "production_commits": len(production_days),
+        "production_with_tests": sum(1 for r in records if r["production"] and r["test"]),
+        "densest_30d_production": densest,
+        "docs_only_commits": len(docs_days),
+        "docs_months": len({day[:7] for day in docs_days}),
+        "fix_commits": sum(1 for record in records if record["fix"]),
+        "area_commits": _area_counts(records, with_tests=False),
+        "area_with_tests": _area_counts(records, with_tests=True),
+        "support": support,
+    }
+    if merge_days is not None:
+        summary["merge_commits"] = len(merge_days)
+        support["merges"] = _support(sorted(merge_days), recent)
+    if recent is not None:
+        summary["recent_window"] = {"since": recent[0], "until": recent[1]}
+    return summary
+
+
+def _area_counts(records: list[dict[str, Any]], *, with_tests: bool) -> dict[str, int]:
+    counts: dict[str, int] = {}
+    for record in records:
+        if with_tests and not record["test"]:
+            continue
+        for area in record.get("areas") or ():
+            counts[area] = counts.get(area, 0) + 1
+    return dict(sorted(counts.items()))
+
+
+__all__ = [
+    "WINDOW_DAYS",
+    "commit_records",
+    "RECENT_DAYS",
+    "densest_window",
+    "densest_window_span",
+    "head_day",
+    "merge_count",
+    "merge_days",
+    "merge_days_by_email",
+    "recent_window",
+    "records_by_email",
+    "resolve_revision",
+    "summarize",
+]

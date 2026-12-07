@@ -25,8 +25,10 @@ from tep_core.identity import (
 )
 from tep_core.identity_init import (
     author_email_counts,
-    derive_canonical_id,
+    author_name_for_emails,
     dedupe_emails,
+    derive_canonical_id,
+    derive_canonical_id_from_name,
     render_empty_template,
     render_identity_template,
 )
@@ -61,7 +63,7 @@ def _run_init(args: Namespace, *, out: Path | None) -> int:
     emails = dedupe_emails(getattr(args, "emails", None) or [])
     if not emails:
         return _write(out, render_empty_template(), "wrote empty identity template")
-    canonical_id = getattr(args, "canonical_id", None) or derive_canonical_id(emails[0])
+    canonical_id = getattr(args, "canonical_id", None) or _suggest_canonical_id(args, emails)
     if not canonical_id:
         return _fail(
             f"could not derive canonical_id from {emails[0]!r}; pass --id ID "
@@ -81,6 +83,25 @@ def _run_init(args: Namespace, *, out: Path | None) -> int:
     except ValueError as exc:
         return _fail(str(exc))
     return _write(out, text, f"wrote identity-v2 template ({len(emails)} email digest(s))")
+
+
+def _suggest_canonical_id(args: Namespace, emails: list[str]) -> str | None:
+    """Prefer the id the actor table already shows; fall back to the email local part."""
+
+    repo: Path = args.repo if getattr(args, "repo", None) is not None else Path(".")
+    if (repo / ".git").exists() or repo.joinpath("HEAD").exists():
+        try:
+            name = author_name_for_emails(repo, emails)
+        except GitError:
+            name = None
+        from_name = derive_canonical_id_from_name(name) if name else None
+        if from_name:
+            sys.stderr.write(
+                f"identity: canonical_id {from_name!r} comes from the author name in {repo}; "
+                "pass --id to choose another\n"
+            )
+            return from_name
+    return derive_canonical_id(emails[0])
 
 
 def _write(out: Path, text: str, message: str) -> int:

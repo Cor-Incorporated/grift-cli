@@ -17,7 +17,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Iterable, Mapping, Sequence
 
-from tep_core.gitutil import GitCommit
+from tep_core.gitutil import READ_ONLY_GIT_CONFIG, GitCommit
 from tep_core.identity import RESERVED_ACTOR_HASH_RE, Actor, IdentityConfig, empty_identity
 from tep_core.observation import Observed
 from tep_core.origin import OriginResult, is_bot_email
@@ -161,8 +161,7 @@ def _run_git(
         [
             "git",
             "--no-replace-objects",
-            "-c",
-            "safe.directory=*",
+            *READ_ONLY_GIT_CONFIG,
             "-C",
             str(repo),
             *args,

@@ -1,42 +1,34 @@
 {
-  "schema_version": "tep-scenario-summary-v1",
-  "suite_id": "v060-real-repositories",
+  "counts": {
+    "fail": 0,
+    "not_proven": 0,
+    "pass": 4,
+    "source_drift": 0,
+    "total": 4
+  },
   "manifest_digest": {
     "algorithm": "sha256",
-    "value": "0803875d4090979a7be23262ab2a306a9632189829dccac9164246889e1f29ae"
+    "value": "e7a3f2c50f52bca03dd63c500fbc8ffbf5a6d130017c233ae661c9a759f8d9a8"
   },
   "result_digests": [
     {
       "algorithm": "sha256",
-      "value": "5816e2ed320f6e9d17cbd33799d61e001127b6c5b68c3a79afe6d6841fea8d08"
+      "value": "06b7567ed0b664c58048f153d02b74a315025f9dc7b96884f070343d2be78118"
     },
     {
       "algorithm": "sha256",
-      "value": "6668f45d4a84745d1ff667b1bf5712d4770f579e024cdb31ca50e9cc82988bae"
+      "value": "4519017981df183cd1736919fabdc2b53c831bd02ae38141446ef75d268ea6a7"
     },
     {
       "algorithm": "sha256",
-      "value": "8e038411d1c220ac3b5cee8ece2002d48a8a584e903491b47179bd06a0187ad7"
+      "value": "8ab3f40d7ca48375aaaa23db796908c3a550fb896f0a2b0028ec14544a0258e4"
     },
     {
       "algorithm": "sha256",
-      "value": "7bace148b0265fed931560aeeaccbe4314b9693b15a9a2cc5dac35d6b7bdd5ee"
-    },
-    {
-      "algorithm": "sha256",
-      "value": "9c0d69cf8eb197017dbd179751e7be0c4af37fd54211d1b1f57df1728a4168b6"
-    },
-    {
-      "algorithm": "sha256",
-      "value": "5cfebf3b04c492c3f16664fd1fad3a89816db2dfee2a7acdc00eaf940ba21e9f"
+      "value": "b3e286fc2fe9683bc1a6f0da6ece4255e633e746e4a407c54207222e7d8ab8c7"
     }
   ],
-  "counts": {
-    "total": 6,
-    "pass": 6,
-    "fail": 0,
-    "not_proven": 0,
-    "source_drift": 0
-  },
+  "schema_version": "tep-scenario-summary-v1",
+  "suite_id": "v060-real-repositories",
   "verdict": "PASS"
 }

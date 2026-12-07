@@ -12,6 +12,7 @@ from tep_core.v2_constants import ROLE_LENSES
 from tep_core.version import __version__
 
 _EPILOG = """examples:
+  grift me                  # your own summary: find your commits, consent, summarize
   grift repo                # repo evidence (report-v2, repo scope)
   grift actor ID            # one canonical_id (report-v2, tenant scope)
   grift project             # observed operating signature (project-v1)
@@ -115,6 +116,18 @@ def add_disclosure_level(parser: argparse.ArgumentParser) -> None:
         help=(
             "What the Markdown view shows (default: full). The level and the usage terms "
             "are recorded in the JSON; the JSON keeps every observation for grift verify"
+        ),
+    )
+
+
+def add_detail(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--detail",
+        action="store_true",
+        help=(
+            "Markdown: append the technical report (counts, denominators, windows, "
+            "not-observed reasons, reproduction) after the person-facing summary. "
+            "The JSON always keeps everything"
         ),
     )
 
@@ -344,6 +357,7 @@ def _add_actor_parser(sub: argparse._SubParsersAction) -> None:
         action="store_true",
         help="Include the absolute local path in JSON (off by default)",
     )
+    add_detail(parser)
     parser.add_argument("--export", type=Path, default=None, help=argparse.SUPPRESS)
     parser.add_argument("--reference-version", default=None, help=argparse.SUPPRESS)
     selection = parser.add_mutually_exclusive_group()
@@ -587,6 +601,15 @@ def _add_verify_parser(sub: argparse._SubParsersAction) -> None:
         help="Path to the target repository (default: current directory)",
     )
     parser.add_argument(
+        "--repos",
+        type=Path,
+        nargs="+",
+        default=None,
+        dest="person_repos",
+        metavar="REPO",
+        help="person-v1 (grift me with several projects): the repositories in the recorded order",
+    )
+    parser.add_argument(
         "--identity",
         type=Path,
         default=None,
@@ -595,6 +618,13 @@ def _add_verify_parser(sub: argparse._SubParsersAction) -> None:
             "repository blob (never the caller CWD). Experience/role requires the recorded "
             "explicit-consent marker"
         ),
+    )
+    parser.add_argument(
+        "--parent-repo",
+        type=Path,
+        default=None,
+        metavar="DIR",
+        help="person-v1: the upstream the record was compared with, or one to check it against",
     )
     parser.add_argument("--project", type=Path, default=None, help="project TOML for alignment-v1")
     parser.add_argument("--forge-export", type=Path, default=None)
@@ -887,6 +917,139 @@ def _add_portfolio_parser(sub: argparse._SubParsersAction) -> None:
     )
 
 
+def _add_me_window_options(parser: argparse.ArgumentParser) -> None:
+    """--window, --since and --recent of grift me (ADR-0008 R3)."""
+
+    parser.add_argument(
+        "--window",
+        choices=("recent", "all"),
+        default=None,
+        help=(
+            "How the table and tendencies count (ADR-0008): recent (default) judges on the "
+            "whole history and adds how much support falls in the last --recent days; all "
+            "counts the whole history. --since counts a period instead"
+        ),
+    )
+    parser.add_argument(
+        "--since",
+        default=None,
+        metavar="YYYY-MM-DD",
+        help="Count only changes from this UTC day (to --as-of, or the latest HEAD day)",
+    )
+    parser.add_argument(
+        "--recent",
+        type=int,
+        default=None,
+        dest="recent_days",
+        metavar="DAYS",
+        help="Length of the recent window in days for --window recent (default 365)",
+    )
+
+
+def _add_me_scope_options(parser: argparse.ArgumentParser) -> None:
+    """--all, --exclude, --hide-names and --parent-repo of grift me (ADR-0008 R1/R5/R7)."""
+
+    parser.add_argument(
+        "--all",
+        nargs="+",
+        type=Path,
+        default=None,
+        dest="all_dirs",
+        metavar="DIR",
+        help=(
+            "Read every git checkout under these folders that has your commits; checkouts "
+            "of one history count once (ADR-0008). Only local clones can be read"
+        ),
+    )
+    parser.add_argument(
+        "--exclude",
+        action="append",
+        type=Path,
+        default=None,
+        metavar="PATH",
+        help="With --all, skip checkouts under this path; repeatable",
+    )
+    parser.add_argument(
+        "--hide-names",
+        action="store_true",
+        help="Show the projects as project-1, project-2, ... instead of folder names",
+    )
+    parser.add_argument(
+        "--parent-repo",
+        type=Path,
+        default=None,
+        metavar="DIR",
+        help=(
+            "An upstream to compare against: your commits with the same patch as another "
+            "author's commit there are left out of the counts and reported (ADR-0008)"
+        ),
+    )
+
+
+def _add_me_identity_options(parser: argparse.ArgumentParser) -> None:
+    """--email, --id, --yes and --save-identity of grift me."""
+
+    parser.add_argument(
+        "--email",
+        action="append",
+        default=None,
+        metavar="EMAIL",
+        dest="emails",
+        help="Your author email; repeatable (default: git config user.email)",
+    )
+    parser.add_argument(
+        "--id",
+        default=None,
+        dest="canonical_id",
+        help="Your id (default: the actor-table id of your author name)",
+    )
+    parser.add_argument(
+        "--yes",
+        action="store_true",
+        help="Record your consent without the prompt (required when not interactive)",
+    )
+    parser.add_argument(
+        "--save-identity",
+        type=Path,
+        default=None,
+        metavar="FILE",
+        help="Also keep the identity file (digests only) so others can run grift verify",
+    )
+
+
+def _add_me_parser(sub: argparse._SubParsersAction) -> None:
+    parser = sub.add_parser(
+        "me",
+        help="Your own summary in one command: find your commits, ask your consent, summarize",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog=(
+            "Finds your commits by `git config user.email` (or --email), shows which emails\n"
+            "and how many commits it will count, and asks you to type yes. Then it runs\n"
+            "`grift actor` with an identity file that records only email digests and your\n"
+            "consent. Nothing leaves this machine. Non-interactive runs need --yes.\n"
+            "Examples:\n"
+            "  grift me\n"
+            "  grift me --save-identity .tep/identity.toml --format both --out me\n"
+        ),
+    )
+    parser.add_argument(
+        "repos",
+        type=Path,
+        nargs="*",
+        default=None,
+        metavar="REPO",
+        help="Your git working trees; several give the cross-project view (default: .)",
+    )
+    _add_me_identity_options(parser)
+    add_format_out(parser, default_format="md")
+    add_as_of(parser)
+    _add_me_window_options(parser)
+    _add_me_scope_options(parser)
+    add_disclosure_level(parser)
+    add_detail(parser)
+    parser.add_argument("--rev", default=None, help="Observe this revision instead of HEAD")
+
+
 def _add_identity_parser(sub: argparse._SubParsersAction) -> None:
     parser = sub.add_parser(
         "identity",
@@ -909,7 +1072,10 @@ def _add_identity_parser(sub: argparse._SubParsersAction) -> None:
         type=Path,
         nargs="?",
         default=None,
-        help="Git working tree for --list (default: .)",
+        help=(
+            "Git working tree for --list, and the history --init reads to suggest the id "
+            "(default: .)"
+        ),
     )
     parser.add_argument(
         "--init",
@@ -936,7 +1102,8 @@ def _add_identity_parser(sub: argparse._SubParsersAction) -> None:
         default=None,
         dest="canonical_id",
         help=(
-            "canonical_id (default: local part of the first --email when it "
+            "canonical_id (default: the actor-table id of the author name recorded for "
+            "the emails in REPO; otherwise the local part of the first --email when it "
             "fits CANONICAL_ID_PATTERN)"
         ),
     )
@@ -952,15 +1119,18 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="grift",
         description=(
-            "grift — deterministic TEP evidence from a git repository. No LLM. "
-            "Subject commands: repo / actor / project / align. "
-            "TEP is not a scoring, ranking, or hiring tool."
+            "grift turns your git history into a checkable summary of how you work, "
+            "for your resume and interviews. Runs locally; no LLM. Start with `grift me`. "
+            "Subject commands: me / repo / actor / project / align. Numbers stay per metric "
+            "with their counts, so anyone can recompute them; no composite score and no "
+            "ranking of people, because a single target is what gets gamed (ADR-0004)."
         ),
         epilog=_EPILOG,
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     parser.add_argument("--version", action="version", version=f"grift {__version__}")
     sub = parser.add_subparsers(dest="command", required=True)
+    _add_me_parser(sub)
     _add_repo_parser(sub)
     _add_actor_parser(sub)
     _add_project_parser(sub)

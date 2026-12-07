@@ -174,7 +174,9 @@ SCENARIOS: tuple[Scenario, ...] = (
         "release-cli",
         "gitlab",
         "07d5e21c6610f781b65d7196c5d0e86e73bcc6be",
-        ExpectedCounts(453, 290, 163, 290, 163, 0, 47),
+        # origin-v1.2 (1.0.0a1): 4 commits by GitLab Renovate Bot <gitlab-bot@gitlab.com>
+        # are bots; 0.9.6 counted them as one person (290 / 0 / 47).
+        ExpectedCounts(453, 290, 163, 286, 163, 4, 46),
         100,
         5,
         453,
@@ -219,7 +221,9 @@ SCENARIOS: tuple[Scenario, ...] = (
         "cli",
         "gitlab",
         "05e9a796977441dcede9d1cc691f55c5ff4cc07b",
-        ExpectedCounts(6127, 3642, 2485, 3422, 2482, 223, 369),
+        # origin-v1.2 (1.0.0a1): 500 more commits are bots (GitLab Renovate Bot 491,
+        # GitLab Dependency Bot on two +plus addresses 9); 0.9.6: 3422 / 223 / 369.
+        ExpectedCounts(6127, 3642, 2485, 2922, 2482, 723, 366),
         100,
         62,
         6127,

@@ -85,7 +85,7 @@ def outputs(tmp_path_factory: pytest.TempPathFactory) -> dict[str, str]:
         str(project_dir / "project.json"),
     ]
     return {
-        "actor_md": _cli([*actor, "--format", "md"]),
+        "actor_md": _cli([*actor, "--format", "md", "--detail"]),
         "repo_md": _cli(["repo", str(person), "--as-of", AS_OF, "--format", "md"]),
         "project_md": (project_dir / "project.md").read_text(encoding="utf-8"),
         "alignment_md": _cli([*align, "--format", "md"]),

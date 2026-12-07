@@ -76,7 +76,7 @@ SENTENCES: dict[str, str] = {
     "rhythm_steady": "間をあまり空けずに出す進め方です。",
     "rhythm_bursty": "続けて出す時期と、長く空く時期がある進め方です。",
     "rhythm_detail": (
-        "変更と変更の間隔は、真ん中の値が {median} 日、短い順に並べて 9 割のところが {p90} 日でした。"
+        "変更と変更の間隔は、真ん中の値が {median}、短い順に並べて 9 割のところが {p90}でした。"
         "間隔 {n} 回のうち、2 日以内が {burst} 回、30 日以上が {long} 回です。"
     ),
     "rhythm_few": "変更と変更の間隔が 20 回に届かないため、この観点の文は出していません（{n} 回）。",
@@ -362,7 +362,8 @@ HEADINGS: dict[str, str] = {
 SECTION_TEXTS: dict[str, str] = {
     "actor_intro": (
         "`{cid}` が共有した 1 つのリポジトリの git の記録を、仕事の言葉に直しました。"
-        "本人が名乗った ID と同意の記録があるので、この節を出しています。点数・順位・合否は出しません。"
+        "本人が名乗った ID と同意の記録があるので、この節を出しています。"
+        "数字は、面談で何を話すかを決めるための材料です。"
     ),
     "record_scope": "- 数えた範囲: {end} までの全履歴（自分の変更 {total} 件）",
     "record_scope_paths": (
@@ -404,7 +405,7 @@ SECTION_TEXTS: dict[str, str] = {
     "window": "{start}〜{end}",
     "count_of": "{n} 件中 {c} 件",
     "gaps_of": "間隔 {n} 回中 {c} 回",
-    "days_with_gaps": "{days} 日（間隔 {n} 回）",
+    "days_with_gaps": "{days}（間隔 {n} 回）",
     "count_list": "{n} 件中 {values}",
     "count_unit": "{c} 件",
     "count_times": "{c} 回",

@@ -404,8 +404,6 @@ def test_default_selects_every_registered_offline_scenario_in_stable_order(
         defaults
         == registered
         == [
-            "R01-benevolent-director",
-            "R02-grift-landing-blueprint",
             "R03-shallow-history",
             "R04-grift-cli-baseline",
             "R07-voicevox",
@@ -444,7 +442,7 @@ def test_default_selects_every_registered_offline_scenario_in_stable_order(
     }
     with pytest.raises(matrix.ScenarioContractError, match="not selected"):
         matrix._parse_source_overrides(
-            [f"R01-benevolent-director={tmp_path}"],
+            [f"R03-shallow-history={tmp_path}"],
             selected_ids={"R07-voicevox"},
         )
 
@@ -496,7 +494,7 @@ def test_shallow_clone_detection_names_the_missing_runner_commit(tmp_path: Path)
     assert _shallow_clone_missing(source, ["0" * 40]) is None
 
 
-def test_checked_in_registry_closes_all_six_offline_results() -> None:
+def test_checked_in_registry_closes_all_four_offline_results() -> None:
     root = Path(__file__).resolve().parents[1] / "evidence" / "v060" / "scenarios"
     reason = _shallow_clone_missing(root.parents[2], _recorded_runner_commits(root))
     if reason is not None:
@@ -505,16 +503,14 @@ def test_checked_in_registry_closes_all_six_offline_results() -> None:
     assert matrix.main(["--verify-registry", "--output-root", str(root)]) == 0
     manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
     assert [row["id"] for row in manifest["scenarios"]] == [
-        "R01-benevolent-director",
-        "R02-grift-landing-blueprint",
         "R03-shallow-history",
         "R04-grift-cli-baseline",
         "R07-voicevox",
         "R08-kilo",
     ]
     assert summary["counts"] == {
-        "total": 6,
-        "pass": 6,
+        "total": 4,
+        "pass": 4,
         "fail": 0,
         "not_proven": 0,
         "source_drift": 0,
@@ -714,7 +710,7 @@ def test_committed_public_live_gate_values_and_partial_contract_are_exact() -> N
         "P03-gitlab-release-cli-full": {
             "exit": 0,
             "git": 453,
-            "actors": 47,
+            "actors": 46,
             "pages": 5,
             "observed": 453,
             "missing": 0,
@@ -804,3 +800,19 @@ def test_sanitized_argv_never_records_owner_local_paths(tmp_path: Path) -> None:
     )
     assert str(source) not in json.dumps(argv)
     assert "${DEVELOPER_ROOT}/private-repo" in argv
+
+
+def test_public_pr_contract_is_the_committed_public_evidence() -> None:
+    """PUBLIC_PR_SCENARIO_CONTRACT and the committed digest-only registry are one fact in
+    two places. Nothing read the contract, so it kept 0.9.6's P03 counts (git.bot 0,
+    actor.full 47) after origin-v1.2 made GitLab Renovate Bot a bot (2026-12-07)."""
+
+    for contract in matrix.PUBLIC_PR_SCENARIO_CONTRACT:
+        path = _PUBLIC_EVIDENCE / contract["id"] / "scenario-result.json"
+        counts = json.loads(path.read_text(encoding="utf-8"))["counts"]
+        differ = {
+            key: (wanted, counts.get(key))
+            for key, wanted in contract["counts"].items()
+            if counts.get(key) != wanted
+        }
+        assert not differ, f"{contract['id']} (contract, evidence): {differ}"

@@ -4,12 +4,14 @@ from __future__ import annotations
 
 import argparse
 import json
+from typing import Any
 import sys
 from datetime import datetime
 from pathlib import Path
 
 from tep_cli.benchmark_cmd import run_benchmark
 from tep_cli.identity_cmd import run_identity
+from tep_cli.me_cmd import run_me
 from tep_cli.options import build_parser
 from tep_cli.subject import run_actor, run_align, run_project, run_repo
 from tep_core.analyze import analyze_repository
@@ -78,6 +80,114 @@ def _run_analyze(args: argparse.Namespace) -> int:
     return 0
 
 
+def _is_person_document(path: Path) -> bool:
+    try:
+        return json.loads(path.read_text(encoding="utf-8")).get("schema_version") == "person-v1"
+    except (OSError, ValueError, AttributeError):
+        return False
+
+
+def _run_person_verify(path: Path, args: argparse.Namespace) -> int:
+    """Recompute a person-v1 document (grift me with several projects, ADR-0006)."""
+
+    from tep_cli.me_cmd import recompute_person
+    from tep_core.gitutil import GitError
+    from tep_core.version import DEFINITION_VERSION
+
+    document = json.loads(path.read_text(encoding="utf-8"))
+    recorded = (document.get("provenance") or {}).get("definition_version")
+    if recorded != DEFINITION_VERSION:
+        sys.stdout.write(
+            f"{CANNOT_VERIFY}: definition version {recorded!r} is not the current "
+            f"{DEFINITION_VERSION!r}\n"
+        )
+        return 2
+    repos = list(getattr(args, "person_repos", None) or [])
+    projects = document.get("projects") or []
+    if len(repos) != len(projects) or args.identity is None:
+        sys.stderr.write(
+            f"verify: person-v1 needs --identity FILE and --repos with {len(projects)} "
+            f"repositories in the recorded order ({', '.join(str(p.get('project')) for p in projects)})\n"
+        )
+        return 2
+    parent = getattr(args, "parent_repo", None)
+    try:
+        rebuilt = recompute_person(document, repos, args.identity, parent)
+    except (ValueError, GitError) as exc:
+        sys.stdout.write(f"{CANNOT_VERIFY}: {exc}\n")
+        return 2
+    differences = _person_differences(document, rebuilt)
+    if not differences:
+        sys.stdout.write(
+            f"{VERIFIED}: person-v1 with {len(projects)} project(s) matches recomputation\n"
+        )
+        recorded_parent = ((document.get("provenance") or {}).get("inputs") or {}).get(
+            "parent_repo_head"
+        )
+        if parent is not None and not recorded_parent:
+            _report_receiver_copy_check(repos, args.identity, parent)
+        return 0
+    sys.stdout.write(f"{MISMATCH}: {len(differences)} field(s) differ\n")
+    for line in differences[:20]:
+        sys.stdout.write(f"  - {line}\n")
+    return 1
+
+
+def _report_receiver_copy_check(repos: list[Path], identity: Path, parent: Path) -> None:
+    """The receiver's own check against an upstream they chose (ADR-0008 R5).
+
+    The record was made without --parent-repo, so its counts stay as recorded; this
+    only tells the receiver how many of the person's commits have the same patch as a
+    commit by someone else in that upstream.
+    """
+
+    from tep_cli.me_cmd import _digests
+    from tep_core.copycheck import author_shas, others_table, patch_ids, same_patch
+
+    digests = _digests(identity)
+    upstream = others_table(parent, digests)
+    for repo in repos:
+        found = same_patch(author_shas(repo, digests), patch_ids(repo), [upstream])
+        sys.stdout.write(
+            f"  copy check against {parent}: {repo}: {len(found)} of the person's commits "
+            "have the same patch as another author's commit there\n"
+        )
+
+
+def _person_differences(recorded: Any, rebuilt: Any, path: str = "") -> list[str]:
+    if isinstance(recorded, dict) and isinstance(rebuilt, dict):
+        lines: list[str] = []
+        for key in sorted(set(recorded) | set(rebuilt)):
+            if path == "provenance" and key == "tool_version":
+                continue
+            lines += _person_differences(recorded.get(key), rebuilt.get(key), f"{path}.{key}" if path else key)
+        return lines
+    if isinstance(recorded, list) and isinstance(rebuilt, list) and len(recorded) == len(rebuilt):
+        lines = []
+        for index, (left, right) in enumerate(zip(recorded, rebuilt)):
+            lines += _person_differences(left, right, f"{path}[{index}]")
+        return lines
+    return [] if recorded == rebuilt else [f"{path}: recorded {recorded!r}, recomputed {rebuilt!r}"]
+
+
+def _person_verify_dispatch(report: Path, args: argparse.Namespace) -> int | None:
+    """Verify a `grift me` record (a folder or me.json); None when `report` is not one."""
+
+    if report.is_dir() and (report / "me.json").is_file():
+        report = report / "me.json"
+    elif report.is_dir() and (report / "me.md").is_file() and args.bundle is None:
+        # `grift me --out DIR` writes me.json only with --format both; without it the
+        # folder is not an actor collection either, so say what to run instead.
+        sys.stderr.write(
+            f"verify: {report} has me.md but no me.json. "
+            "Run grift me again with --format both to write the record that verify recomputes.\n"
+        )
+        return 2
+    if args.bundle is None and report.is_file() and _is_person_document(report):
+        return _run_person_verify(report, args)
+    return None
+
+
 def _run_verify(args: argparse.Namespace) -> int:
     repo = args.repo if args.repo is not None else Path(".")
     if (
@@ -91,6 +201,9 @@ def _run_verify(args: argparse.Namespace) -> int:
         sys.stderr.write("verify: pass the report either positionally or with --report, not both\n")
         return 2
     report = args.report or args.report_positional or GRIFT_DIR / "report.json"
+    person = _person_verify_dispatch(report, args)
+    if person is not None:
+        return person
     if args.bundle is None and report.name == "repo-report.json" and report.is_file():
         from tep_core.actor_artifacts import MANIFEST_NAME
 
@@ -1264,6 +1377,8 @@ def main(argv: list[str] | None = None) -> int:
         return run_benchmark(args)
     if args.command == "identity":
         return run_identity(args)
+    if args.command == "me":
+        return run_me(args)
     parser.error("unknown command")
     return 2
 

@@ -4,10 +4,70 @@
 
 出力の数値の読み方は [metrics-guide.md](metrics-guide.md)、report-v2 の構成は [report-v2.md](report-v2.md) にあります。
 
+## 自分の記録を 1 コマンドでまとめる（`grift me`）
+
+自分のリポジトリで次を実行すると、本人向けの 1 枚（進め方の文・面談で確かめたいこと・根拠の表）が出ます。初めて使うときは、[README の「はじめての方へ」](../README.md#はじめての方へ-自分の記録を見るまで)に、入れ方から出力の読み方までの手順があります。
+
+```bash
+grift me                                                        # 今いるリポジトリ
+grift me --save-identity .tep/identity.toml --format both --out me   # 渡すために保存する
+```
+
+1. `git config user.email`（または `--email`）で、あなたの変更を探します
+2. 数えるメールと件数を画面に出し、`yes` の入力を求めます。非対話の環境では `--yes` が要ります
+3. メールの digest と同意の記録（`consent = "recorded-explicit-consent"`、`authority = "subject-authorization"`）だけを書いた identity で、`grift actor` を実行します
+
+- 同じ著者名で、ほかのメールでも変更が書かれていれば、そのメールと件数を画面に出します。あなたのものなら `--email` で足してください。grift はメールで人をまとめるので、足さないとその変更は数えません
+- `--out DIR` は `DIR/me.md`（`--format both` なら `me.json` も）に本人向けの 1 枚を書きます
+- 計算は手元だけで行い、どこにも送りません
+- id の既定は、`grift repo` の actor 一覧と同じ作り方で、あなたの著者名から作ります。`--id` で変えられます
+- 受け取った人に JSON を検算してもらうときは、`--save-identity FILE` で identity を保存して一緒に渡します（生のメールは含みません）。`grift verify me.json --repo REPO --identity FILE` で計算し直せます（リポジトリの中なら `--repo .` でもかまいません）
+- 同意できるのは本人だけです。ほかの人の変更に `grift me` で同意することはできません（[利用規範](norms.md) 4 条）
+
+### 複数のプロジェクトをまとめる（縦軸と横軸・1.0.0 alpha）
+
+```bash
+grift me ~/src/flask ~/src/click ~/work/api --save-identity me.toml --format both --out me
+grift verify me --identity me.toml --repos ~/src/flask ~/src/click ~/work/api
+```
+
+- 1 枚の先頭に「プロジェクトをまたいだ記録（横軸）」を出します。中身は、本番のコードを変えたプロジェクトの数、変更の合計と期間、束ねた本番の変更のうちテストも変えた割合（束ねて 20 件以上のとき）、プロジェクトをまたいだ仮説です
+- 続けて「プロジェクトごとの関わり方（縦軸）」の表を出します。担った領域は「あなたの変更 / プロジェクト全体の変更」の件数です。ほかの人の名前や値は出しません
+- `--out DIR --format both` は、`me.md`、束ねた記録 `me.json`（`person-v1`）、プロジェクトごとの記録 `repos/<名前>.json`（report-v2）を書きます。`--format both` を付けないと `me.md` だけで、`grift verify` は計算し直せません。プロジェクト全体の report は書きません（ほかの人の名前を含むため）
+- `grift verify` は、`--repos` に記録した順で repo を渡すと、プロジェクトごとの記録と束ねた値を全部計算し直します
+- 手元にある repo だけを読みます。URL から取りに行くことや、メールから他人の repo を探すことはしません（[ADR-0006](adr/ADR-0006-person-across-repositories.md)）
+
+### 対象と期間を選ぶ（1.0.0 alpha）
+
+対象と期間の選び方は [ADR-0008](adr/ADR-0008-person-scope-and-window.md) にあります。
+
+| 対象 | コマンド | 何に使うか |
+|---|---|---|
+| この repo だけ | `grift me` | 細かいことを話す |
+| 指定して足す | `grift me A B C` | 向いている分野や実績を主張する |
+| 全部 | `grift me --all ~/Developer ~/work` | 経歴を語る |
+
+- `--all DIR...` は、フォルダの下の git の作業木から、あなたの変更があるものだけを読みます。`node_modules`・`.venv`・`vendor`・`dist`・`build` などは見ません。`--exclude PATH` で外せます
+- 根元の commit が同じ作業木（clone・worktree・バックアップ・履歴を残した fork）は、1 つのプロジェクトとして 1 回だけ数えます。数えるのは、あなたの変更をいちばん多く持つ作業木です
+- `--hide-names` は、プロジェクトを `project-1` のように伏せます。このときは person-v1（`me.json`）だけを書き、`repos/` は書きません
+- 同じ仕事を別の履歴に作り直した repo（スナップショットや squash で公開し直したもの）は、grift には別のプロジェクトに見えます。片方を `--exclude` で外してください
+
+| 期間 | 指定 | 数え方 |
+|---|---|---|
+| 直近の割合（既定） | `--recent DAYS`（既定 365） | 全履歴で判定し、傾向ごとに根拠の期間と直近の件数を添えます。直近に根拠が無い傾向は「〜していた時期があったように見えます」と書きます |
+| 全期間 | `--window all` | 全履歴で判定し、根拠の期間を添えます |
+| 期間 | `--since YYYY-MM-DD`（と `--as-of`） | 期間の中の変更だけで数えます。期間が短くて判断できない傾向は、そう書きます |
+
+- 直近の基準日は、`--as-of`、なければ渡した repo の HEAD の日付のうちいちばん新しい日です
+- 各プロジェクトの取り込み方（merge commit / forge で squash / 一直線）を、直近 1 年の commit から表に出します。取り込みの傾向は、merge commit で取り込むプロジェクトだけで判定します。squash の判定は、いまは GitHub の画面で取り込んだ commit（committer が `noreply@github.com` で、件名の末尾が `(#123)`）だけを見ます
+- 担った領域は、1 つのファイルを 1 つの場所に数えます（`grift actor` の作業領域と同じ決め方）。`tests/` の下のファイルはテストで、サーバー側の処理には数えません
+- `--parent-repo DIR` を渡すと、あなたの変更のうち、その repo のほかの人の変更と同じ差分のものを表と傾向から外し、件数を「確かめてほしい点」に書きます。同じ実行のほかのプロジェクトとも突き合わせます。その repo の最初の変更より前の日付の変更や、最初の変更でまとめて足した多くのファイルも、確かめてほしい点として出します
+- 受け取った人は、`grift verify me --identity FILE --repos ... --parent-repo UPSTREAM` で、自分で選んだ upstream と突き合わせた件数も確かめられます。`--parent-repo` と突き合わせて作った記録は、`grift verify` にも同じ `--parent-repo` が要ります
+
 ## 1 人の記録と案件の要求を並べる
 
 ```bash
-pipx install grift-cli
+uv tool install grift-cli==1.0.0a1
 cd your-repo
 grift repo                  # このリポジトリの記録（report-v2）
 grift actor candidate_001 --identity .tep/identity.toml --format both --out actor-report.json
@@ -36,7 +96,7 @@ grift verify alignment.json --repo . \
   --identity .tep/identity.toml --project .tep/project.toml
 ```
 
-どちらの経路も `subject`（同意の記録 `actor_consent` と `project_id` を含む）を保存した JSON から写さず、入力から作り直して比べます。repo の経路は provenance と limitations も作り直し、保存した JSON からは作り直しの入力（`--as-of`・`--role-lens`・`--disclosure-level`・`--vendor-scan`・`--survival`・`--reference` の指定）だけを読みます。`--event-window` を付けて作った alignment は、まだ repo の経路で VERIFIED になりません（0.9.2 で直します）。保存した 2 つの report の経路は、渡した actor の report を信じて作り直します。actor の report が書き換えられていないかは、`grift verify actor-report.json --repo REPO --identity IDENTITY` で別に確かめてください。
+どちらの経路も `subject`（同意の記録 `actor_consent` と `project_id` を含む）を保存した JSON から写さず、入力から作り直して比べます。repo の経路は provenance と limitations も作り直し、保存した JSON からは作り直しの入力（`--as-of`・`--role-lens`・`--disclosure-level`・`--vendor-scan`・`--survival`・`--reference` の指定）だけを読みます。`--event-window` を付けて作った alignment は、まだ repo の経路で VERIFIED になりません。保存した 2 つの report の経路は、渡した actor の report を信じて作り直します。actor の report が書き換えられていないかは、`grift verify actor-report.json --repo REPO --identity IDENTITY` で別に確かめてください。
 
 `grift report alignment-out/alignment.json` は保存した JSON から Markdown を描き直すだけで、検算はしません。面談の問いを出すかどうかは、JSON に書かれた actor の選び方・ID の種類・同意の記録（`subject.actor_selection`・`subject.actor_attribution_state`・`subject.actor_consent`）をそのまま使います（actor の report を描き直すときの本人向けの文も同じです）。JSON が書き換えられていないかを確かめるのは `grift verify` です（保存した report から作った照らし合わせでは、上のとおり actor の report も確かめます）。Markdown の「数字の読み方と限界」にも同じことを書いています。
 
@@ -69,6 +129,7 @@ v0.6 からの基本の入口は **対象** を名前にしたコマンドです
 
 | コマンド | 動作 |
 |---|---|
+| `grift me` | 自分の変更を探し、`yes` の入力で同意を記録して、本人向けの 1 枚を出す（JSON は、repo が 1 つなら report-v2 の actor 観測、2 つ以上か `--hide-names` のときは person-v1） |
 | `grift repo` | Git working tree を観測（report-v2, repo scope） |
 | `grift actor ID` | stdout / `--out FILE.json|FILE.md` は1つの canonical_id のbasis-aware actor観測（report-v2）。`--out DIR` はexplicit strict collection。pattern 推測と `--export` はしない |
 | `grift project` | 観測した運用の形、または `--requirements` の宣言（project-v1）。混ぜない。Git-only では review/issue 運用は未観測 |
@@ -91,6 +152,8 @@ v0.6 からの基本の入口は **対象** を名前にしたコマンドです
 
 repo スコープの `grift analyze` / `grift report` が書く report-v1 には、公開リポジトリの参照分布の中での参照用の位置（「第N十分位」）が 1 行付きます。tenant スコープでは出しません（`not_observed(scope_is_tenant)`）。リポジトリ同士の位置であり、人の順位ではありません。参照分布 v2026.09 は **repo スコープ同士**でのみ照合します。tenant の値を repo の分布に載せません（混ぜると分布が嘘になります）。位置の定義は [metrics-guide.md](metrics-guide.md) の十分位の表記規約、分布の母数は [validation.md](validation.md) にあります。
 
+1.0.0a1 からは、`grift repo`（report-v2・repo スコープ）の Markdown の「基準値・比較材料」にも、テスト併修率と手戻り率の位置を出します。位置は JSON の値と同梱の分布から計算するので、JSON は変わりません。母数が 20 に満たないときは、位置の代わりに理由を書きます。点数や順位を出さないことと、公開した基準の中での位置を出すことの関係は [ADR-0004](adr/ADR-0004-no-score-as-means.md) にあります。
+
 ## Actor の表示根拠
 
 Actorの表示根拠は `subject.selection` と `subject.attribution_state` で区別します。
@@ -101,6 +164,21 @@ fail closedします。CLIはclaimedを含め、申告者・本人同意・本�
 actor reportのmachine scopeは、explicit `verified|claimed`だけが`tenant`、公開inferred
 またはexplicit非同意basisは`actor_cluster`です。`actor_cluster`はrepo-local Git
 primary-author clusterであり、表示根拠・本人同意・本人性の証明ではありません。
+
+## 本人向けの 1 枚と技術的な記録（`--detail`）
+
+同意の記録がある `grift actor` の Markdown は、本人向けの 1 枚だけを出します。進め方の文、
+この記録の使い方、面談で確かめたいこと、根拠の表、共有するときの条件、分析 SHA と定義版です。
+母数・分母・数えた期間・未観測の理由を含む技術的な記録（「TEP 証拠レポート」）は、`--detail` を
+付けるとその後ろに続きます。
+
+```bash
+grift actor alice --identity .tep/identity.toml --format md            # 本人向けの 1 枚
+grift actor alice --identity .tep/identity.toml --format md --detail   # 技術的な記録も続ける
+```
+
+- JSON は `--detail` の有無で変わりません。`grift verify` が計算し直すのは JSON です
+- 同意の記録が無いときは本人向けの 1 枚を出せないので、これまでどおり技術的な記録を出します
 
 ## 共有の範囲と使い方の条件（`--disclosure-level`・0.9.6）
 
@@ -228,7 +306,9 @@ grift identity --init --out .tep/identity.toml --email a@example.com --email b@e
 ```
 
 - `--email` を渡さないと空のテンプレートを書きます
-- `canonical_id` の既定は最初の `--email` のローカル部（`@` の前）です。正規表現に合わない、
+- `canonical_id` の既定は、REPO（省略時は `.`）の履歴でその `--email` に記録された著者名から作ります。
+  作り方は `grift repo` の actor 一覧と同じなので、一覧で見た id と一致します（1.0.0a1）。
+  履歴にそのメールが無いときは、最初の `--email` のローカル部（`@` の前）です。正規表現に合わない、
   または予約形（`actor_` + 16進）に当たるときは `--id` で明示します
 - `attribution_state` は `claimed` で書かれます。`consent` / `authority` は書かれないため、
   experience / role の観測には追記が必要です（無ければ従来どおり
@@ -372,6 +452,15 @@ grift update          # 実行中の環境を更新し、更新後の版を表�
 ```
 
 `update` は実行中の環境がpipx管理ならその環境をpipxで、それ以外は実行中のPythonの `-P -m pip` で更新します。PATHにある別環境のpipは使いません。`PYTHONPATH`、`PIP_TARGET`、`PIP_PREFIX`、`PIP_ROOT` は引き継がず、解析中のリポジトリ（作業ディレクトリ）では起動しません。自動更新・通常の測定コマンドからの版確認通信はありません。通信できない場合や更新に失敗した場合はメッセージを確認してください。
+
+## 0.9.6 からの更新
+
+詳しくは [migration-v100a1.md](migration-v100a1.md) と [CHANGELOG](../CHANGELOG.md) にあります。
+
+- 1.0.0a1 は pre-release なので、`uv tool install grift-cli==1.0.0a1` のように版を指定して入れます
+- 0.9.6 で保存した report は、1.0.0a1 の `grift verify` で CANNOT_VERIFY（終了コード 2）になります（`DEFINITION_VERSION` を上げたため）。1.0.0a1 で作り直すか、記録した版の CLI で検算してください
+- 0.9.6 の `grift verify` と `grift repo --rev` は、解析する repo の設定に書かれたコマンドを実行することがありました。人から受け取った repo には 1.0.0a1 を使ってください
+- リポジトリの中で `grift verify REPORT --repo .` を実行すると、0.9.6 までは `repository.name` だけが食い違って MISMATCH になっていました。1.0.0a1 では VERIFIED になります
 
 ## 0.9.5 からの更新
 

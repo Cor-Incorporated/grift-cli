@@ -38,6 +38,15 @@ ALWAYS_OBSERVED = frozenset(
 )
 
 BOT_EMAIL_RE = re.compile(r"\[bot\]@", re.I)
+# GitLab project and group access token bots (docs.gitlab.com, "Project access tokens"):
+# project_{id}_bot_{random}@noreply.{host}; GitLab.com earlier wrote
+# project{id}_bot[{n}]@noreply.gitlab.com. Group tokens use group_ the same way.
+FORGE_TOKEN_BOT_RE = re.compile(r"^(?:project|group)_?\d+_bot(?:_?[0-9a-f]+|\d+)?@noreply\.", re.I)
+# Service accounts whose local part ends in a separated "bot": gitlab-bot@gitlab.com,
+# fdroid-bot@f-droid.org, name+gitlab-renovate-bot@gitlab.com (public GitLab repositories,
+# 2026-12-06: grift had counted 620 of one repository's 773 bot commits as human).
+# The separator keeps names such as talbot@ or abbot@ human.
+NAMED_BOT_RE = re.compile(r"[-_.+]bot@", re.I)
 _REGISTERED_LEGACY_BOT_EMAILS = frozenset(
     {
         "action@github.com",
@@ -63,7 +72,10 @@ _VENDOR_SUFFIXES = (
 def is_bot_email(email: str) -> bool:
     normalized = email.strip().casefold()
     return (
-        normalized in _REGISTERED_LEGACY_BOT_EMAILS or BOT_EMAIL_RE.search(normalized) is not None
+        normalized in _REGISTERED_LEGACY_BOT_EMAILS
+        or BOT_EMAIL_RE.search(normalized) is not None
+        or FORGE_TOKEN_BOT_RE.search(normalized) is not None
+        or NAMED_BOT_RE.search(normalized) is not None
     )
 
 

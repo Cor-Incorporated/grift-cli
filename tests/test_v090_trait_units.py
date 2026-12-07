@@ -61,7 +61,9 @@ def test_rhythm_needs_twenty_gaps() -> None:
     lines = rhythm_sentences(_rhythm(n=20, median=2.05, p90=4.01, burst=0.25, long=0.0))
     assert lines == [
         tables.SENTENCES["rhythm_steady"],
-        tables.SENTENCES["rhythm_detail"].format(median="2.1", p90="4.0", n=20, burst=5, long=0),
+        tables.SENTENCES["rhythm_detail"].format(
+            median="2.1 日", p90="4.0 日", n=20, burst=5, long=0
+        ),
     ]
 
 
@@ -970,8 +972,8 @@ def test_evidence_gap_days_round_like_the_sentences() -> None:
     report["change_rhythm"] = {**_rhythm(n=30, median=2.05, p90=7.04), "window_population": 31}
     text = _section_text(report)
     days = tables.SECTION_TEXTS["days_with_gaps"]
-    assert f"| {tables.EVIDENCE_ROWS['rhythm_p90']} | {days.format(days='7.0', n=30)} |" in text
-    assert f"| {tables.EVIDENCE_ROWS['rhythm_median']} | {days.format(days='2.1', n=30)} |" in text
+    assert f"| {tables.EVIDENCE_ROWS['rhythm_p90']} | {days.format(days='7.0 日', n=30)} |" in text
+    assert f"| {tables.EVIDENCE_ROWS['rhythm_median']} | {days.format(days='2.1 日', n=30)} |" in text
     assert "9 割のところが 7.0 日" in text
 
 
@@ -1018,3 +1020,19 @@ def test_alignment_from_a_shallow_actor_record_gets_the_reason_only() -> None:
         assert fragment not in text, fragment
     report["actor_provenance"] = {"revision_completeness": {"shallow": False, "complete": True}}
     assert "| 画面 |" in "\n".join(alignment_section(report))
+
+
+def test_sub_day_gaps_are_shown_in_hours_or_minutes() -> None:
+    """0.9.7 B3: a gap that rounds to 0.0 days is shown in hours or minutes, not "0.0 日"."""
+    from decimal import Decimal
+
+    from tep_core.trait_profile import duration_text
+
+    assert duration_text(Decimal("2.05")) == "2.1 日"
+    assert duration_text(Decimal("0.05")) == "0.1 日"
+    assert duration_text(Decimal("0.0457")) == "1.1 時間"
+    assert duration_text(Decimal("0.0007")) == "1 分"
+    assert duration_text(Decimal("0")) == "0 分"
+    lines = rhythm_sentences(_rhythm(n=20, median=0.0007, p90=0.0457, burst=1.0, long=0.0))
+    assert "真ん中の値が 1 分、短い順に並べて 9 割のところが 1.1 時間でした。" in lines[-1]
+    assert "0.0 日" not in "".join(lines)

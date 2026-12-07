@@ -21,11 +21,11 @@ import json
 import os
 import re
 import subprocess
+import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
 
-import tomllib
-
+from tep_core.gitutil import READ_ONLY_GIT_CONFIG
 from tep_core.version import IDENTITY_SCHEMA_VERSION
 
 ATTRIBUTION_STATES = frozenset({"verified", "claimed", "inferred", "unresolved", "external", "bot"})
@@ -373,8 +373,7 @@ def _fixed_identity_blob(repo: Path, revision: str) -> tuple[dict[str, object], 
                 [
                     "git",
                     "--no-replace-objects",
-                    "-c",
-                    "safe.directory=*",
+                    *READ_ONLY_GIT_CONFIG,
                     "-C",
                     str(repo),
                     *args,

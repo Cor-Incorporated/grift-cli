@@ -123,7 +123,7 @@
   ],
   "metrics": {
     "human_nonmerge_commit_share": {
-      "definition_version": "tep-v0.9.5-2026-11-23",
+      "definition_version": "tep-v1.0.0a1-2026-12-06",
       "denominator": 164,
       "kind": "observed",
       "limitations": [
@@ -161,9 +161,9 @@
   },
   "provenance": {
     "analysis_scope": "repo",
-    "analyzed_at": "2026-11-23T15:14:06Z",
+    "analyzed_at": "2026-12-07T05:02:59Z",
     "analyzed_commit_sha": "fa9bc317cc0ac1953ed09cbab11d3de2232c2fb0",
-    "definition_version": "tep-v0.9.5-2026-11-23",
+    "definition_version": "tep-v1.0.0a1-2026-12-06",
     "input_digests": {
       "benchmark_manifest": null,
       "forge": null,
@@ -173,7 +173,7 @@
         "value": "ffd98a8bc41acdfbce5af3981d469536a468609af9d69809341a67cf4051f944"
       },
       "public_evidence": null,
-      "tagset": "8a0579c832c6ba46f2fc4b63c820a4465418671e5d1c6cf2f2c0f41de0a39d32",
+      "tagset": "5835d2a773870ba915aa26c35769caf92c4705a27a1a830a6a4ed9d44842cd91",
       "tracker": null,
       "tracker_binding": null
     },
@@ -183,13 +183,13 @@
       "promisor": false,
       "shallow": false
     },
-    "tagset_digest": "8a0579c832c6ba46f2fc4b63c820a4465418671e5d1c6cf2f2c0f41de0a39d32",
+    "tagset_digest": "5835d2a773870ba915aa26c35769caf92c4705a27a1a830a6a4ed9d44842cd91",
     "target_oid": {
       "algorithm": "sha1",
       "value": "fa9bc317cc0ac1953ed09cbab11d3de2232c2fb0"
     },
     "tool_name": "grift",
-    "tool_version": "0.9.5",
+    "tool_version": "1.0.0a1",
     "window_basis": "legacy_head_date"
   },
   "report_kind": "evidence",
