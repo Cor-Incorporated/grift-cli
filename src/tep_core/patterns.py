@@ -23,8 +23,10 @@ PRODUCTION_AREAS = ("frontend", "backend", "data", "platform", "observability")
 class Thresholds:
     area_min: int = 20
     area_share: Decimal = Decimal("0.4")
-    # 0.3 fired for 122 of 238 person-repo pairs (51%) in 29 public repositories of four
-    # languages (2026-12-06); 0.4 fires for 98 (41%).
+    # Chosen when a test file also counted as server-side code: 0.3 fired for 122 of 238
+    # person-repo pairs (51%) in 29 public repositories of four languages (2026-12-06),
+    # 0.4 for 98 (41%). With one place per file (2026-12-07) 0.3 fires for 79 (33%) and
+    # 0.4 for 58 (24%); the threshold stays 0.4.
     area_test_share: Decimal = Decimal("0.4")
     docs_min: int = 5
     docs_share: Decimal = Decimal("0.3")

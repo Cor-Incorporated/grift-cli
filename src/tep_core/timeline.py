@@ -16,7 +16,7 @@ from typing import Any
 
 from tep_core.gitutil import _run_git
 from tep_core.identity import email_identity_sha256, normalize_email
-from tep_core.path_surface import classify_surface, matching_surfaces
+from tep_core.path_surface import classify_surface
 from tep_core.paths import is_prod_path, is_test_path
 from tep_core.rework import is_corrective_subject
 
@@ -96,7 +96,10 @@ def records_by_email(
                 "test": any(is_test_path(path) for path in files),
                 "docs_only": all(classify_surface(path) == "docs" for path in files),
                 "fix": is_corrective_subject(subject),
-                "areas": sorted({area for path in files for area in matching_surfaces(path)}),
+                # One place per file, chosen the way the actor report's work areas are
+                # (test first): a file under tests/ is a test, not also server-side code,
+                # so a commit that only changes tests never counts as "<area> with tests".
+                "areas": sorted({classify_surface(path) for path in files} - {"other"}),
             }
         )
     return grouped
