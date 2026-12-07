@@ -175,8 +175,10 @@ def remote_url(repo: Path, name: str = "origin") -> str | None:
 
 
 def repository_identity(repo: Path, *, include_local_path: bool) -> dict[str, object]:
+    # The resolved name: `grift verify --repo .` run inside the checkout must name it
+    # the way the report did (Path(".").name is empty).
     payload: dict[str, object] = {
-        "name": repo.name,
+        "name": repo.resolve().name,
         "remote": remote_url(repo),
     }
     if include_local_path:

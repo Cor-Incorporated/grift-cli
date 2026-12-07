@@ -42,6 +42,7 @@
 - `grift me` の傾向の計算が `--as-of` と `--rev` を見ず、HEAD までの全履歴を数えていた。`--rev` の revision から届く変更を、`--as-of` までで数える（tests/test_v100_timeline_cut.py）
 - 同じ履歴の clone を 2 つ `grift me` に渡すと二重に数えていた（6 件が 12 件になった）。根元の commit を共有する作業木は 1 つのプロジェクトにまとめ、本人の変更をいちばん多く持つものを数える。開発者 1 人の作業フォルダでは、git の作業木 1,728 個に対して別々の履歴は 248 個だった（tests/test_v100_histories.py）
 - HEAD より後の作者日付の変更があると、`grift me` の表が「あなたの変更 14 / 全体 13」のように全体より多くなっていた（0.9.6 から。本人の件数は届く変更すべて、全体の件数は HEAD の日付で切っていた）。表を同じ数え方にそろえて直した
+- リポジトリの中で `grift verify REPORT --repo .` を実行すると、`repository.name` が食い違って MISMATCH になっていた（report は `my-app`、計算し直した値は空。0.9.6 と 0.7.2 で再現、2026-12-07）。report-v2 の計算し直しが、渡されたパスの書き方のまま名前を作っていたため。名前はパスを解決してから作る。README の手順を書いているときに見つけた（tests/test_v100_verify_dot.py）
 - `me.md` だけのフォルダを `grift verify` に渡すと「collection manifest is missing」としか出なかった。`me.json` が無いことと、`grift me` を `--format both` で書き直すことを案内して終了コード 2 を返す（tests/test_v097_person.py）
 - 1 つのレポートの中で、`context_profile.active_days_180d` と `change_rhythm.active_days_180d` が違う値になることがある（0.9.6 の実例: 16 日と 15 日）理由を文書に書いた。前者は merge の commit も数え、後者は merge を除いた観測の母集団で数える。merge だけの日があると差が出る。計算は変えていない（docs/metrics-guide.md 日英、docs/report-schema.md）
 - docs/metrics-guide.md（日英）の十分位の書き方が、CLI の数え方と 1 段ずれていた。(0.1089, 0.1613] と (0.0683, 0.0972] の帯は第5ではなく第6、GitHub CLI 0.37 は第8ではなく第9十分位。規約の文も「下から 10(N−1)〜10N%」に直した。文書の表と例をコードの `_decile_from_bounds` に照らすテストを足した（tests/test_v097_decile_docs.py）
