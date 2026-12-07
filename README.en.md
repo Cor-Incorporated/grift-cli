@@ -12,6 +12,26 @@ The numbers are never folded into one score or a ranking of people: a single tar
 
 The report text is currently in Japanese; the JSON output uses English keys.
 
+## What you can do with grift
+
+| You want to | Command | What you get |
+|---|---|---|
+| Look back on the work you have done, from the record | `grift me` | Your person-facing summary: the areas you worked in, how your changes came with tests, tendencies, and questions to confirm in an interview |
+| Hand over a record with evidence for a résumé or an interview | `grift me --save-identity me-identity.toml --format both --out me` | `me.md` to read and `me.json` to recompute |
+| Check that a record you received matches the history | `grift verify` | `VERIFIED` (it matches) or `MISMATCH` (it does not) |
+| See tendencies across your career over several repositories | `grift me ~/src/app ~/src/lib`, `grift me --all ~/src` | The record across projects (horizontal axis) and how you worked in each project (vertical axis) |
+| See how a whole repository is run | `grift repo` | Work areas, pace of change, how tests are added, and the position among public repositories |
+| Place a project's requirements next to a candidate's record | `grift project` and `grift align` | An item-by-item comparison (no total score, no pass/fail) |
+
+## Why it helps
+
+- **Back up "I can do this" on your résumé**: next to "two years of Python server-side work" you can put what was counted, how many and when, such as "28 of my 58 changes were server-side code, 2024-01 to 2025-11".
+- **Prepare for interviews**: every tendency and trait hypothesis comes with a question to confirm. You can think about the likely questions in advance.
+- **See how you work, which is hard to notice yourself**: tendencies such as "kept maintaining without long gaps" or "kept the docs in shape" come with the counts behind them, and with whether they are from the last year or from long ago.
+- **Let the recipient check it**: they recompute from the same repository and see whether the numbers match the record, so you spend less time explaining where the numbers came from.
+- **Stay on your machine**: the counting runs locally. You decide which repositories to show and whether to share at all.
+- **No single score to compare**: numbers come as "how many out of how many", never folded into a score or a ranking, so the recipient sees exactly what was counted.
+
 ## Getting started: from install to your own record
 
 This walk-through assumes you have used git and have a repository on your machine (the place where code and its change history live) that contains your own commits. Follow the steps in order and your own summary appears in the terminal.
@@ -92,7 +112,30 @@ The columns of the table:
 
 The "見られる傾向" (tendencies) combine two or three numbers into a way of working. They are never a verdict: each comes with the numbers used, a confidence (弱い, weak, when fewer than 100 items were counted), the threshold, and a question to confirm in an interview. A tendency with no supporting change in the last year is written in the past ("there seems to have been a period when…").
 
-The sections that follow hold sentences on how you work, trait hypotheses from single numbers, what the record cannot show, questions for an interview, the evidence table, and the conditions for sharing. The numbers are material for deciding what to talk about. A missing record does not mean missing experience, and work that never reaches git, such as design and meetings, is invisible.
+The summary runs from top to bottom in this order (section names are in Japanese in the output):
+
+| Section | What it holds | How to use it |
+|---|---|---|
+| プロジェクトをまたいだ記録（横軸）, across projects | Only with several repositories: the number of projects, total changes and their period, the share of pooled production changes that also changed tests, and the hypotheses and tendencies across projects | Material for summing up your career |
+| プロジェクトごとの関わり方（縦軸）, in each project | The table shown above | Material for "what I did in which project" |
+| 確かめてほしい点, points to check | Cues of work brought in from elsewhere, such as commits with the same patch as another author's. Shown only when there is one | Check that nothing that is not yours slipped in |
+| 〇〇 で見られる傾向, tendencies in a project | The tendencies of each project, with questions to confirm | Talk about how you work, with evidence |
+| A section named after each project | The items in the next table, for that project | Talk about one piece of work in detail |
+
+Each project's section holds:
+
+| Section | What it holds | How to use it |
+|---|---|---|
+| この記録の使い方（本人向け）, how to use this record | Uses for looking back, résumés and interviews, and a draft summary sentence | Where to start |
+| 進め方, how you work | Work areas, pace of change, how tests are added and how you took part, as sentences with counts | A draft for your résumé |
+| この記録から推定される特性（仮説）, trait hypotheses | Hypotheses read from single numbers, with questions to confirm | Prepare for likely interview questions |
+| この記録では見えないこと, what the record cannot show | Reviews, design, work outside git | Add the work outside the record in your own words |
+| 面談で確かめたいこと, questions for an interview | A list of questions | Practise for the interview |
+| 数字の読み方と限界, reading the numbers | How things were counted and what moves the numbers | Avoid misreading the numbers |
+| 根拠, evidence | What was counted, how many and over which period | Where the numbers on your résumé come from |
+| 共有するときの条件, conditions for sharing | What was shown, and the permitted and prohibited uses | Tell the recipient the conditions of use |
+
+The numbers are material for deciding what to talk about. A missing record does not mean missing experience, and work that never reaches git, such as design and meetings, is invisible.
 
 ### 5. Save it and share it
 
