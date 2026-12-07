@@ -125,3 +125,18 @@ def test_the_table_counts_the_same_server_side_changes_as_the_work_areas(
     )
     report = json.loads((out / "me.json").read_text(encoding="utf-8"))
     assert report["schema_version"].startswith("report-v2"), report["schema_version"]
+
+
+def test_a_test_file_the_test_flag_counts_is_never_another_place(tmp_path: Path) -> None:
+    """Review LOW (2026-12-07): `.tests/helpers.py` is a test to the "test" flag but
+    server-side code to the place rules, so a commit changing only that file still
+    counted as "server-side code with tests"."""
+
+    repo = init_repo(tmp_path / "dot-tests")
+    for index in range(COUNT):
+        commit(repo, email=EMAIL, date=_day(index, 5), message=f"test: helper {index}",
+               filename=f".tests/helper_{index}.py", name=NAME)
+    summary = _summary(repo)
+    assert not summary["area_commits"].get("backend"), summary["area_commits"]
+    assert summary["area_commits"].get("test") == COUNT, summary["area_commits"]
+    assert not summary["area_with_tests"].get("backend"), summary["area_with_tests"]

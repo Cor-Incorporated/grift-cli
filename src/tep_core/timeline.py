@@ -96,13 +96,21 @@ def records_by_email(
                 "test": any(is_test_path(path) for path in files),
                 "docs_only": all(classify_surface(path) == "docs" for path in files),
                 "fix": is_corrective_subject(subject),
-                # One place per file, chosen the way the actor report's work areas are
-                # (test first): a file under tests/ is a test, not also server-side code,
-                # so a commit that only changes tests never counts as "<area> with tests".
-                "areas": sorted({classify_surface(path) for path in files} - {"other"}),
+                "areas": _areas(files),
             }
         )
     return grouped
+
+
+def _areas(files: list[str]) -> list[str]:
+    """One place per file, chosen the way the actor report's work areas are (test
+    first). A file the "test" flag counts as a test is only a test, so a commit that
+    only changes tests never counts as "<area> with tests"; `.tests/helpers.py` is a
+    test to `is_test_path` but server-side code to `classify_surface` (review, 2026-12-07)."""
+
+    tests = [path for path in files if is_test_path(path)]
+    places = {classify_surface(path) for path in files if not is_test_path(path)} - {"other"}
+    return sorted(places | ({"test"} if tests else set()))
 
 
 def merge_days_by_email(
