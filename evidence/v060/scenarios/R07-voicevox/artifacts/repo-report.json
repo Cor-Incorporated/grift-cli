@@ -161,7 +161,7 @@
   },
   "provenance": {
     "analysis_scope": "repo",
-    "analyzed_at": "2026-12-07T05:03:03Z",
+    "analyzed_at": "2026-12-10T04:20:48Z",
     "analyzed_commit_sha": "c72a94cbcf501be054a239446c7eb8cf53be34b4",
     "definition_version": "tep-v1.0.0a1-2026-12-06",
     "input_digests": {
