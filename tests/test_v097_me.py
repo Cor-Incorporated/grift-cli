@@ -46,7 +46,7 @@ def repo(tmp_path: Path) -> Path:
             date=f"2025-02-{index + 1:02d}",
             message=f"feat: {index}",
             filename=name,
-            name="Kousuke Terada",
+            name="Hanako Example",
         )
     commit(path, email="other@example.com", date="2025-02-26", message="docs: x", name="Other")
     return path
@@ -85,7 +85,7 @@ def test_typing_yes_produces_the_summary(repo: Path, monkeypatch: pytest.MonkeyP
     monkeypatch.setattr("sys.stdin", _Terminal("yes\n"))
     code, out, _err = _run(["me", str(repo), "--as-of", AS_OF])
     assert code == 0
-    assert out.startswith("# `kousuke-terada` の記録（1 つのプロジェクト）")
+    assert out.startswith("# `hanako-example` の記録（1 つのプロジェクト）")
     assert "## プロジェクトごとの関わり方（縦軸）" in out
     assert "### 面談で確かめたいこと" in out
     assert "@" not in out
@@ -102,9 +102,9 @@ def test_saved_identity_lets_others_verify(repo: Path, tmp_path: Path) -> None:
     text = saved.read_text(encoding="utf-8")
     assert EMAIL not in text
     actor = load_identity(saved).actors[0]
-    assert actor.canonical_id == "kousuke-terada"
+    assert actor.canonical_id == "hanako-example"
     assert json.loads(report.read_text(encoding="utf-8"))["subject"]["canonical_id"] == (
-        "kousuke-terada"
+        "hanako-example"
     )
     code, out, _err = _run(["verify", str(report), "--repo", str(repo), "--identity", str(saved)])
     assert code == 0, out
@@ -142,7 +142,7 @@ def test_other_emails_with_the_same_name_are_offered_not_counted(repo: Path) -> 
             email="kt.personal@example.com",
             date=f"2025-03-0{index + 1}",
             message=f"chore: personal {index}",
-            name="Kousuke Terada",
+            name="Hanako Example",
         )
     code, _out, err = _run(["me", str(repo), "--yes", "--as-of", AS_OF])
     assert code == 0
@@ -158,7 +158,7 @@ def test_adding_the_other_email_counts_both(repo: Path, tmp_path: Path) -> None:
             email="kt.personal@example.com",
             date=f"2025-03-0{index + 1}",
             message=f"chore: personal {index}",
-            name="Kousuke Terada",
+            name="Hanako Example",
         )
     report = tmp_path / "me.json"
     code, _out, err = _run(
@@ -179,5 +179,5 @@ def test_out_directory_writes_the_summary_not_a_collection(repo: Path, tmp_path:
     assert code == 0
     assert sorted(path.name for path in target.iterdir()) == ["me.json", "me.md"]
     assert (target / "me.md").read_text(encoding="utf-8").startswith(
-        "# `kousuke-terada` の記録（1 つのプロジェクト）"
+        "# `hanako-example` の記録（1 つのプロジェクト）"
     )

@@ -73,7 +73,7 @@ def _copied(path: Path) -> Path:
         message="Initial import",
         filename="README.md",
         content="lib\n",
-        name="Kousuke Terada",
+        name="Hanako Example",
     )
     for index in range(1, 5):
         commit(
@@ -83,7 +83,7 @@ def _copied(path: Path) -> Path:
             message=f"feat: part {index}",
             filename=f"src/part_{index}.py",
             content=f"value = {index}\n",
-            name="Kousuke Terada",
+            name="Hanako Example",
         )
     return repo
 
@@ -97,7 +97,7 @@ def _own(path: Path) -> Path:
             date=f"2025-0{index + 1}-10",
             message=f"feat: own {index}",
             filename=f"src/own_{index}.py",
-            name="Kousuke Terada",
+            name="Hanako Example",
         )
     return repo
 
@@ -149,7 +149,7 @@ def test_a_fork_that_kept_its_upstream_shows_no_cue(tmp_path: Path) -> None:
         date="2025-06-01",
         message="feat: mine",
         filename="src/mine.py",
-        name="Kousuke Terada",
+        name="Hanako Example",
     )
     own = _own(tmp_path / "own")
     person = _me(

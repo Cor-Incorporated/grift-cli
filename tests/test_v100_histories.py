@@ -44,7 +44,7 @@ def _add(repo: Path, count: int, *, prefix: str, start: int = 1) -> None:
             date=f"2025-{start + index:02d}-10",
             message=f"feat: {prefix} {index}",
             filename=f"src/{prefix}_{index}.py",
-            name="Kousuke Terada",
+            name="Hanako Example",
         )
 
 

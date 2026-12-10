@@ -85,7 +85,7 @@ def _commit_as(repo: Path, *, committer: str, day: str, subject: str, filename: 
     subprocess.run(["git", "-C", str(repo), "add", filename], check=True)
     env = {
         **os.environ,
-        "GIT_AUTHOR_NAME": "Kousuke Terada",
+        "GIT_AUTHOR_NAME": "Hanako Example",
         "GIT_AUTHOR_EMAIL": EMAIL,
         "GIT_AUTHOR_DATE": f"{day}T12:00:00",
         "GIT_COMMITTER_NAME": "Forge",
@@ -117,13 +117,13 @@ def _merge_project(path: Path, merges: int) -> Path:
             date=f"2025-{index % 12 + 1:02d}-{index // 12 + 1:02d}",
             message=f"feat: {index}",
             filename=f"src/{path.name}_{index}.py",
-            name="Kousuke Terada",
+            name="Hanako Example",
         )
         merge_commit(
             repo,
             email=EMAIL,
             date=f"2025-{index % 12 + 1:02d}-{index // 12 + 2:02d}",
-            name="Kousuke Terada",
+            name="Hanako Example",
         )
         subprocess.run(
             ["git", "-C", str(repo), "branch", "-D", "feature"], check=True, capture_output=True
@@ -180,10 +180,10 @@ def test_mailmap_aliases_are_offered(tmp_path: Path) -> None:
         date="2024-02-01",
         message="feat: new",
         filename="b.py",
-        name="Kousuke Terada",
+        name="Hanako Example",
     )
     (repo / ".mailmap").write_text(
-        f"Kousuke Terada <{EMAIL}> <old@example.com>\n", encoding="utf-8"
+        f"Hanako Example <{EMAIL}> <old@example.com>\n", encoding="utf-8"
     )
     commit(
         repo,
@@ -192,7 +192,7 @@ def test_mailmap_aliases_are_offered(tmp_path: Path) -> None:
         message="chore: mailmap",
         filename=".mailmap",
         content="",
-        name="Kousuke Terada",
+        name="Hanako Example",
     )
     assert other_emails(repo, [EMAIL]) == [("old@example.com", 1)]
 
@@ -204,7 +204,7 @@ def test_a_person_with_a_bot_like_address_is_counted_in_the_project(tmp_path: Pa
     first, second = init_repo(tmp_path / "alpha"), init_repo(tmp_path / "beta")
     for repo in (first, second):
         for index in range(3):
-            commit(repo, email="kt.bot@example.com", date=f"2025-0{index + 1}-10", message=f"feat: {repo.name} {index}", filename=f"src/{repo.name}_{index}.py", name="Kousuke Terada")
+            commit(repo, email="kt.bot@example.com", date=f"2025-0{index + 1}-10", message=f"feat: {repo.name} {index}", filename=f"src/{repo.name}_{index}.py", name="Hanako Example")
     out = tmp_path / "me"
     code, _out, err = _run(
         ["me", str(first), str(second), "--yes", "--email", "kt.bot@example.com"]
