@@ -93,7 +93,7 @@ repo-local の Git primary-author 分類であり、実在人物との同一性�
 
 ### 特性の文と面談の問い（v0.9）
 
-`grift actor` と `grift project` の Markdown の先頭に、記録から見える進め方を平易な文で書き、`grift actor` と `grift align` には面談で確かめたいことを問いとして並べる。文と問いは[決定表](trait-profile.md)で JSON の数字から機械的に選び、次を守る（[ADR-0002](adr/ADR-0002-trait-profile.md) T1〜T7）。
+`grift actor` と `grift project` の Markdown の先頭に、記録から見える進め方を平易な文で書き、`grift actor` と `grift align` には面談で確認したいことを問いとして並べる。文と問いは[決定表](trait-profile.md)で JSON の数字から機械的に選び、次を守る（[ADR-0002](adr/ADR-0002-trait-profile.md) T1〜T7）。
 
 1. 文は量ではなく、本人の仕事の割合と形で選ぶ（T1）
 2. 比べる相手は本人のほかの仕事だけ。ほかの人や参照分布と比べた語を使わない（T2）

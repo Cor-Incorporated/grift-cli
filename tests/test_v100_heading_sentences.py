@@ -213,3 +213,16 @@ def test_the_usage_terms_are_sentences(level: str) -> None:
     assert "- 使ってはいけない使い方は、" in text
     assert "（利用規範 2 条）、" in text and "です（docs/norms.md）。" in text
     assert not any(label in text for label in ("使ってよい使い方:", "使ってはいけない使い方（"))
+
+
+def test_the_section_title_matches_the_question_label() -> None:
+    assert trait_tables.HEADINGS["questions"] == "## 面談で確認したいこと"
+    for doc in (
+        "README.md",
+        "README.en.md",
+        "docs/usage.md",
+        "docs/trait-profile.md",
+        "docs/en/trait-profile.md",
+    ):
+        text = (ROOT / doc).read_text(encoding="utf-8")
+        assert "面談で確かめたいこと" not in text, doc

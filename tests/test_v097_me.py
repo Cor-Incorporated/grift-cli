@@ -87,7 +87,7 @@ def test_typing_yes_produces_the_summary(repo: Path, monkeypatch: pytest.MonkeyP
     assert code == 0
     assert out.startswith("# `kousuke-terada` の記録（1 つのプロジェクト）")
     assert "## プロジェクトごとの関わり方（縦軸）" in out
-    assert "### 面談で確かめたいこと" in out
+    assert "### 面談で確認したいこと" in out
     assert "@" not in out
 
 

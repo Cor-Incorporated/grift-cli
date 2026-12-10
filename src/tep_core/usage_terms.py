@@ -106,7 +106,7 @@ SECTION_NAMES_JA = {
 PERMITTED_USE_NAMES_JA = {
     "self_review": "本人の振り返り",
     "career_summary": "経歴の要約の材料",
-    "interview_questions": "面談で確かめたいことの材料",
+    "interview_questions": "面談で確認したいことの材料",
     "recipient_verification": "受け取った人による再計算（`grift verify`）",
 }
 PROHIBITED_USE_NAMES_JA = {

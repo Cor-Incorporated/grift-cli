@@ -2,7 +2,7 @@
 
 **English** | [日本語](../trait-profile.md)
 
-The sentences under "この記録から見える進め方" (what this record shows about how the work was done) and the questions under "面談で確かめたいこと" (what to confirm in the interview), printed at the top of the `grift actor`, `grift project` and `grift align` Markdown, are picked mechanically from the JSON numbers by these tables. No LLM is used. The text exists only in Markdown, never in JSON ([ADR-0002](../adr/ADR-0002-trait-profile.md) T4 and T6). The CLI prints Japanese, so the last column of every table is the exact Japanese text; the other columns explain it in English.
+The sentences under "この記録から見える進め方" (what this record shows about how the work was done) and the questions under "面談で確認したいこと" (what to confirm in the interview), printed at the top of the `grift actor`, `grift project` and `grift align` Markdown, are picked mechanically from the JSON numbers by these tables. No LLM is used. The text exists only in Markdown, never in JSON ([ADR-0002](../adr/ADR-0002-trait-profile.md) T4 and T6). The CLI prints Japanese, so the last column of every table is the exact Japanese text; the other columns explain it in English.
 
 These tables and the constants in `src/tep_core/trait_tables.py` are tied by `tests/test_v090_trait_tables.py`: if one side changes alone, the test fails and names both values. A change to a table raises `DEFINITION_VERSION` in the release commit.
 
@@ -289,7 +289,7 @@ A reason that could not be measured is written with a `PLAIN_REASONS` row. A rea
 | `verify` | ### テストの付け方（検証の形） |
 | `make` | ### 関わり方 |
 | `unseen` | ## この記録では見えないこと |
-| `questions` | ## 面談で確かめたいこと |
+| `questions` | ## 面談で確認したいこと |
 | `limits` | ## 数字の読み方と限界 |
 | `evidence` | ## 根拠 |
 | `declared` | ## 案件側が書いた要望 |

@@ -127,7 +127,7 @@ def disclosure(
         f"grift me は、次のメールで書かれた変更を、あなた（{canonical_id}）の変更として数えます。\n"
         f"{rows}\n"
         f"{extra}"
-        "数えた結果から、本人向けの 1 枚（進め方の文・面談で確かめたいこと・根拠の表）を作ります。\n"
+        "数えた結果から、本人向けの 1 枚（進め方の文・面談で確認したいこと・根拠の表）を作ります。\n"
         "計算はこの PC の中だけで行い、どこにも送りません。\n"
         "続けると、この実行に本人の同意の記録"
         f"（consent = {RECORDED_EXPLICIT_CONSENT}、authority = {SUBJECT_AUTHORITY}）を付けます。\n"

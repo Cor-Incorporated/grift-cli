@@ -275,7 +275,7 @@ def test_claimed_actor_questions_follow_the_table_order(runs) -> None:
     section = _section(runs["claimed_md"])
     report = json.loads(runs["claimed_json"])
     unit = report["verification_profile"]["test_type_distribution"]["values"]["unit"]
-    questions = re.findall(r"^\d+\. (.+)$", section.split("## 面談で確かめたいこと", 1)[1], re.M)
+    questions = re.findall(r"^\d+\. (.+)$", section.split("## 面談で確認したいこと", 1)[1], re.M)
     assert questions[:3] == [
         _render("ask_outside", place="サーバー側の処理"),
         tables.QUESTIONS["ask_rhythm_steady"],
@@ -357,7 +357,7 @@ def test_sentences_need_a_claimed_identity_and_a_consent_record(
     assert tables.NOT_SHOWN_TEMPLATE.format(reason=tables.NOT_SHOWN[reason]) in section, section[
         :400
     ]
-    for text in (tables.SENTENCES["rhythm_steady"], "いちばん多いのは", "## 面談で確かめたいこと"):
+    for text in (tables.SENTENCES["rhythm_steady"], "いちばん多いのは", "## 面談で確認したいこと"):
         assert text not in section, (key, text)
 
 
@@ -366,7 +366,7 @@ def test_collection_output_carries_no_sentences(runs) -> None:
     for phrase in (
         "この記録から見える進め方",
         "いちばん多いのは",
-        "面談で確かめたいこと",
+        "面談で確認したいこと",
         "進め方です",
     ):
         assert phrase not in runs["collection"], phrase

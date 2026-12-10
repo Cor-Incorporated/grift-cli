@@ -130,7 +130,7 @@ Each project's section holds:
 | 進め方, how you work | Work areas, pace of change, how tests are added and how you took part, as sentences with counts | A draft for your résumé |
 | この記録から推定される特性（仮説）, trait hypotheses | Hypotheses read from single numbers, with questions to confirm | Prepare for likely interview questions |
 | この記録では見えないこと, what the record cannot show | Reviews, design, work outside git | Add the work outside the record in your own words |
-| 面談で確かめたいこと, questions for an interview | A list of questions | Practise for the interview |
+| 面談で確認したいこと, questions for an interview | A list of questions | Practise for the interview |
 | 数字の読み方と限界, reading the numbers | How things were counted and what moves the numbers | Avoid misreading the numbers |
 | 根拠, evidence | What was counted, how many and over which period | Where the numbers on your résumé come from |
 | 共有するときの条件, conditions for sharing | What was shown, and the permitted and prohibited uses | Tell the recipient the conditions of use |

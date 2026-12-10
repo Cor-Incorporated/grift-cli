@@ -350,7 +350,7 @@ HEADINGS: dict[str, str] = {
     "verify": "### テストの付け方（検証の形）",
     "make": "### 関わり方",
     "unseen": "## この記録では見えないこと",
-    "questions": "## 面談で確かめたいこと",
+    "questions": "## 面談で確認したいこと",
     "limits": "## 数字の読み方と限界",
     "evidence": "## 根拠",
     "declared": "## 案件側が書いた要望",

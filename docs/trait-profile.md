@@ -2,7 +2,7 @@
 
 [English](en/trait-profile.md) | **日本語**
 
-`grift actor`・`grift project`・`grift align` の Markdown の先頭に出す「この記録から見える進め方」の文と、「面談で確かめたいこと」の問いは、この表で JSON の数字から機械的に選びます。LLM は使いません。文と問いは Markdown にだけ出し、JSON には入れません（[ADR-0002](adr/ADR-0002-trait-profile.md) T4・T6）。
+`grift actor`・`grift project`・`grift align` の Markdown の先頭に出す「この記録から見える進め方」の文と、「面談で確認したいこと」の問いは、この表で JSON の数字から機械的に選びます。LLM は使いません。文と問いは Markdown にだけ出し、JSON には入れません（[ADR-0002](adr/ADR-0002-trait-profile.md) T4・T6）。
 
 この表と `src/tep_core/trait_tables.py` の定数は `tests/test_v090_trait_tables.py` で結んであり、片方だけ変えると、テストが両方の値を挙げて落ちます。表を変えるときは、release の commit で `DEFINITION_VERSION` を上げます。
 
@@ -289,7 +289,7 @@
 | `verify` | ### テストの付け方（検証の形） |
 | `make` | ### 関わり方 |
 | `unseen` | ## この記録では見えないこと |
-| `questions` | ## 面談で確かめたいこと |
+| `questions` | ## 面談で確認したいこと |
 | `limits` | ## 数字の読み方と限界 |
 | `evidence` | ## 根拠 |
 | `declared` | ## 案件側が書いた要望 |
