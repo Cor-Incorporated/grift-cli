@@ -7,8 +7,12 @@ tests/test_v090_trait_tables.py reads both documents and compares them with the
 constants here, both ways. Changing a table means changing both documents and
 raising DEFINITION_VERSION in the release commit.
 
-Nothing here reaches JSON (T4): the text exists only in Markdown and can be
-rebuilt from the JSON numbers with these tables.
+The sentences and questions here reach JSON nowhere (T4): the text exists only in
+Markdown and can be rebuilt from the JSON numbers with these tables. The one
+exception is PLACE_NAMES: patterns.py puts the name of an area into the evidence of a
+tendency, the evidence is stored in person-v1, and `grift verify` compares person-v1 as
+text. Changing one of those names changes what a saved me.json says, so it is a change
+of the definition version (see the note at PLACE_NAMES).
 """
 
 from __future__ import annotations
@@ -26,6 +30,10 @@ THRESHOLDS: dict[str, float] = {
 }
 
 # Plain names, in SURFACES and VERIFICATION_TYPES order (design §5).
+# The names of the five production areas (patterns.PRODUCTION_AREAS) also reach JSON:
+# they sit in the evidence of the area_with_tests tendency, which person-v1 stores and
+# `grift verify` compares as text. tests/test_v100_heading_sentences.py pins those five
+# to what 1.0.0a1 wrote; change them only together with DEFINITION_VERSION.
 PLACE_NAMES: dict[str, str] = {
     "test": "テスト",
     "docs": "文書",

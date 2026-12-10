@@ -248,6 +248,16 @@ RECORDED_EVIDENCE = {
 }
 
 
+# What the Markdown says for each of them (the recorded string, closed as a sentence).
+CLOSED_EVIDENCE = {
+    "area_with_tests": "本人の変更 100 件のうちサーバー側の処理が 60 件（60%）、そのうちテストも変えたものが 40 件（67%）です。",
+    "docs_steward": "本人の変更 100 件のうち文書だけの変更が 35 件（35%）、文書を直した月が 6 か月です。",
+    "sprint": "本番の変更 60 件のうち 40 件（67%）が、いちばん密な 30 日に集まっています。",
+    "steady_maintenance": "2024-01〜2025-11 の 23 か月のうち 20 か月（87%）で変更があり、変更は 100 件です。",
+    "integrator": "本人の commit 150 件のうち取り込み（merge）が 50 件（33%）です。",
+}
+
+
 def test_the_recorded_evidence_is_what_1_0_0a1_wrote() -> None:
     assert {item["key"]: item["evidence"] for item in evaluate(_summary())} == RECORDED_EVIDENCE
 
@@ -258,10 +268,30 @@ def test_the_markdown_closes_the_recorded_evidence_without_changing_it() -> None
     text = "\n".join(patterns.pattern_lines(found, "### x"))
     assert found == before
     for key, recorded in RECORDED_EVIDENCE.items():
-        closed = patterns.evidence_sentence(key, recorded)
-        assert closed.endswith(("です。", "ます。")), closed
-        assert f"根拠は、{closed}" in text, closed
-    assert "変更は 100 件です。" in text and "集まっています。" in text
+        assert patterns.evidence_sentence(key, recorded) == CLOSED_EVIDENCE[key]
+        assert f"根拠は、{CLOSED_EVIDENCE[key]}" in text, key
+    assert "です。です。" not in text and "ます。です。" not in text
+
+
+# The names of the five production areas are part of the recorded evidence of area_with_tests.
+RECORDED_AREA_NAMES = {
+    "frontend": "画面",
+    "backend": "サーバー側の処理",
+    "data": "データベースの定義",
+    "platform": "実行環境の設定",
+    "observability": "監視とログ",
+}
+
+
+def test_the_area_names_in_the_recorded_evidence_are_what_1_0_0a1_wrote() -> None:
+    assert set(RECORDED_AREA_NAMES) == set(patterns.PRODUCTION_AREAS)
+    for area, name in RECORDED_AREA_NAMES.items():
+        assert trait_tables.PLACE_NAMES[area] == name, area
+        summary = {**_summary(), "area_commits": {area: 60}, "area_with_tests": {area: 40}}
+        item = next(i for i in evaluate(summary) if i["key"] == "area_with_tests")
+        assert item["evidence"] == (
+            f"本人の変更 100 件のうち{name}が 60 件（60%）、そのうちテストも変えたものが 40 件（67%）"
+        ), area
 
 
 def _run(argv: list[str]) -> tuple[int, str, str]:
@@ -371,14 +401,16 @@ def test_no_string_of_the_tables_keeps_a_label_and_a_colon() -> None:
 
 
 def _current_docs() -> list[Path]:
-    """README and docs, except the notes that describe an older version's output."""
+    """README and docs, except the files that describe an older version's output.
+
+    Left out on purpose: the migration notes (they describe what a released version printed),
+    and docs/design (the design records and the samples made at the time).
+    """
 
     found = [ROOT / "README.md", ROOT / "README.en.md"]
     for folder in (ROOT / "docs", ROOT / "docs" / "en", ROOT / "docs" / "adr"):
         found += [
-            path
-            for path in sorted(folder.glob("*.md"))
-            if not path.name.startswith("migration-v09")
+            path for path in sorted(folder.glob("*.md")) if not path.name.startswith("migration-v")
         ]
     return found
 
