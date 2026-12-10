@@ -449,7 +449,7 @@ def test_alignment_lists_overlaps_and_questions_without_counting_them(runs) -> N
     ]
     overlap = section.split("## 要望と記録が重なっている点", 1)[1].split("## ", 1)[0]
     assert "| サーバー側の処理 | 記録の変更 30 件のうち 15 件 |" in overlap
-    asks = section.split("## 面談で確かめたい点", 1)[1].split("## ", 1)[0]
+    asks = section.split(tables.HEADINGS["align_questions"], 1)[1].split("## ", 1)[0]
     assert tables.ALIGNMENT_TEXTS["zero_note"] in asks
     assert _render("ask_zero_places", places="データベースの定義") in asks
     assert _render("ask_zero_tests", types="E2E テスト") in asks

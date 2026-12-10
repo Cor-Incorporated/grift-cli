@@ -225,6 +225,7 @@ def test_the_usage_terms_are_sentences(level: str) -> None:
 
 def test_the_section_title_matches_the_question_label() -> None:
     assert trait_tables.HEADINGS["questions"] == "## 面談で確認したいこと"
+    assert trait_tables.HEADINGS["align_questions"] == "## 面談で確認したい点"
     for doc in (
         "README.md",
         "README.en.md",
@@ -420,5 +421,5 @@ def _current_docs() -> list[Path]:
 )
 def test_the_previous_wording_is_gone_from_every_current_doc(path: Path) -> None:
     text = path.read_text(encoding="utf-8")
-    for old in ("確かめる問い", "面談で確かめたいこと"):
+    for old in ("確かめる問い", "面談で確かめたいこと", "面談で確かめたい点"):
         assert old not in text, (path.name, old)

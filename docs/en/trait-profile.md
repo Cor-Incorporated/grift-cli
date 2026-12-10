@@ -295,7 +295,7 @@ A reason that could not be measured is written with a `PLAIN_REASONS` row. A rea
 | `declared` | ## 案件側が書いた要望 |
 | `repository` | ## 案件のリポジトリから見える進め方 |
 | `overlap` | ## 要望と記録が重なっている点 |
-| `align_questions` | ## 面談で確かめたい点 |
+| `align_questions` | ## 面談で確認したい点 |
 | `not_declared` | ## 案件側が書いていないこと（参考） |
 
 ## Fixed sentences of the sections (`SECTION_TEXTS`)
