@@ -4,6 +4,12 @@
 
 タグ・PyPI・リポ public 化は本ファイルの記載対象外（人間ゲート）。
 
+## [Unreleased]
+
+### Changed
+
+- 本人向けの 1 枚の見出しを、「語: 値」の並びから、ふつうの文に改めた。「根拠: …」「確からしさ: …」「目安: …」は「根拠は、…です。」「確からしさは、…です。」「目安は、…ときです。」に、「確かめる問い:」は「確認したいこと:」にした。「この記録の使い方」の 5 行、「数えた範囲」「間隔を数えた期間」、プロジェクトをまたいだ記録の 4 行、共有するときの条件の 3 行、「（理由: …）」「（記録の期間: …）」「（比べた相手: …）」も、同じ考え方で文にした。根拠と目安の中の言い回しも、文の続きとして読めるように、「です」「ます」「とき」で閉じるようにした。値だけを並べる欄（分析 SHA・定義版）と、`--detail` や案件のレポートの欄は、検算する人が探しやすいように、そのままにしている。変わるのは Markdown の文だけで、JSON と `grift verify` の結果は変わらない。README（日英）の出力の例と、docs/trait-profile.md（日英）の表も、同じ変更で直した（tests/test_v100_heading_sentences.py）
+
 ## [1.0.0a1] — 2026-12-07
 
 1.0.0 の alpha。エンジニア本人が自分の記録を、プロジェクトの中（縦軸）と repo をまたいで（横軸）読めるようにした（[ADR-0006](docs/adr/ADR-0006-person-across-repositories.md)）。2〜3 個の観測を組み合わせた「見られる傾向」を、言い切らない形で出す（[ADR-0007](docs/adr/ADR-0007-work-patterns.md)）。本人が対象（この repo / 指定した repo / 手元の全部）と期間（直近の割合 / 全期間 / 期間）を選び、傾向ごとにいつの記録かを添える（[ADR-0008](docs/adr/ADR-0008-person-scope-and-window.md)）。入口は `grift me`。本人向けの 1 枚に、数値から読める特性の仮説（[ADR-0005](docs/adr/ADR-0005-trait-hypotheses.md)）を出し、`grift repo` には公開リポジトリの中での位置を出す（[ADR-0004](docs/adr/ADR-0004-no-score-as-means.md)）。点数と順位にまとめないのは、水増しを防ぎ検算できるようにするための手段として位置づけ直した。0.9.6 の `grift verify` と `grift repo --rev` にあった、解析する repo の設定に書かれたコマンドを実行してしまう問題を直した。`DEFINITION_VERSION` を `tep-v0.9.6-2026-11-24` → `tep-v1.0.0a1-2026-12-06` に上げたため、0.9.6 で保存した report は 1.0.0a1 の `grift verify` で CANNOT_VERIFY（終了コード 2）になる。pre-release なので、入れるときは `uv tool install grift-cli==1.0.0a1` のように版を指定する。移行は [docs/migration-v100a1.md](docs/migration-v100a1.md)、英語は docs/en/migration-v100a1.md。0.9.6 から変わらないもの: provider-neutral Forge証跡はGitHub/GitLab/self-managedに対応し、PARTIAL/resumeで続きを取得できる。attest / portfolio、contribution-v2の適用範囲は移行案内を参照。暗黙 PyPI update checkは実行しない。

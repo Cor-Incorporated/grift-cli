@@ -32,12 +32,14 @@ AREAS = (
 )
 
 CROSS_THRESHOLDS: dict[str, str] = {
-    "many_projects": "本番のコードを変えたプロジェクトが 4 つ以上",
+    "many_projects": "本番のコードを変えたプロジェクトが 4 つ以上のとき",
     "tests_across_projects": (
         "束ねて本番の変更が 20 件以上、そのうちテストも変えた割合が 30% 以上、"
-        "本番のコードを変えたプロジェクトが 2 つ以上"
+        "本番のコードを変えたプロジェクトが 2 つ以上のとき"
     ),
-    "long_tenure": "1 つのプロジェクトで、最初と最後の変更が 365 日以上離れ、変更した月が 6 か月以上",
+    "long_tenure": (
+        "1 つのプロジェクトで、最初と最後の変更が 365 日以上離れ、変更した月が 6 か月以上のとき"
+    ),
 }
 CROSS_HYPOTHESES: dict[str, str] = {
     "many_projects": "複数のプロジェクトに入って、本番のコードを変えてきた傾向が推定されます。",
@@ -323,7 +325,7 @@ def cue_lines(person: dict[str, Any]) -> list[str]:
             )
             lines.append(
                 f"- {name}: あなたの変更のうち {cue['same_patch_as_others']} 件が、ほかの人の変更と"
-                f"同じ差分でした（比べた相手: {against}）。この件数は表と傾向から外しています"
+                f"同じ差分でした（比べた相手は、{against}です）。この件数は表と傾向から外しています"
                 "（下の各プロジェクトの節には含まれます）。"
             )
         if cue.get("authored_before_root"):
@@ -369,23 +371,24 @@ def cross_lines(person: dict[str, Any]) -> list[str]:
     lines = [
         "## プロジェクトをまたいだ記録（横軸）",
         "",
-        f"- 本番のコードを変えたプロジェクト: {summary['projects']} 件のうち "
-        f"{summary['projects_with_production_changes']} 件",
-        f"- 変更の合計: {summary['person_commits']} 件"
+        f"- 本番のコードを変えたプロジェクトは、{summary['projects']} 件のうち "
+        f"{summary['projects_with_production_changes']} 件です。",
+        f"- 変更は、合わせて {summary['person_commits']} 件です"
         + (
             f"（{summary['first_date'][:7]}〜{summary['last_date'][:7]}）"
             if summary["first_date"]
             else ""
-        ),
+        )
+        + "。",
     ]
     if summary["main_languages"]:
-        lines.append(f"- プロジェクトの主な言語: {'・'.join(summary['main_languages'])}")
+        lines.append(f"- プロジェクトの主な言語は、{'・'.join(summary['main_languages'])} です。")
     tested = summary["pooled_production_with_tests"]
     if tested is not None:
         pooled = summary["pooled_production_commits"]
         lines.append(
-            f"- 束ねた本番の変更のうち、テストも変えたもの: {pooled} 件のうち {tested} 件"
-            f"（{_percent(tested, pooled)}%）"
+            f"- 束ねた本番の変更のうち、テストも変えたものは、{pooled} 件のうち {tested} 件"
+            f"（{_percent(tested, pooled)}%）です。"
         )
     else:
         lines.append(
@@ -416,9 +419,9 @@ def _cross_hypothesis_lines(person: dict[str, Any]) -> list[str]:
         basis, n = _cross_basis(key, person)
         strength = "中くらい" if n >= 100 else "弱い"
         lines += [
-            f"- {CROSS_HYPOTHESES[key]}（根拠: {basis}。確からしさ: {strength}。"
-            f"目安: {CROSS_THRESHOLDS[key]}）",
-            f"  - 確かめる問い: {CROSS_QUESTIONS[key]}",
+            f"- {CROSS_HYPOTHESES[key]}（根拠は、{basis}確からしさは、{strength}です。"
+            f"目安は、{CROSS_THRESHOLDS[key]}です。）",
+            f"  - 確認したいこと: {CROSS_QUESTIONS[key]}",
         ]
     return lines
 
@@ -433,21 +436,24 @@ def _cross_basis(key: str, person: dict[str, Any]) -> tuple[str, int]:
         names = "・".join(row["project"] for row in rows if row["production_commits"] > 0)
         return (
             f"本番のコードを変えたプロジェクトが {summary['projects_with_production_changes']} 件"
-            f"（{names}）、本番の変更は合わせて {pooled} 件",
+            f"（{names}）、本番の変更は合わせて {pooled} 件です。",
             pooled,
         )
     if key == "tests_across_projects":
         tested = summary["pooled_production_with_tests"] or 0
-        return (f"束ねた本番の変更 {pooled} 件のうち {tested} 件（{_percent(tested, pooled)}%）", pooled)
+        return (
+            f"束ねた本番の変更 {pooled} 件のうち {tested} 件（{_percent(tested, pooled)}%）です。",
+            pooled,
+        )
     sustained = [row for row in rows if row["project"] in summary["sustained_projects"]]
     longest = max(
         sustained, key=lambda row: _days_between(row["first_date"], row["last_date"]) or 0
     )
     days = _days_between(longest["first_date"], longest["last_date"])
     return (
-        f"{longest['project']} で {longest['first_date']}〜{longest['last_date']}"
+        f"{longest['project']} の {longest['first_date']}〜{longest['last_date']}"
         f"（{days} 日、変更した月 {longest['active_months']} か月、"
-        f"変更 {longest['person_commits']} 件）",
+        f"変更 {longest['person_commits']} 件）です。",
         longest["person_commits"],
     )
 

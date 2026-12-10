@@ -94,22 +94,22 @@ def thresholds_text(t: Thresholds = DEFAULT) -> dict[str, str]:
     return {
         "area_with_tests": (
             f"その領域の変更が {t.area_min} 件以上で本人の変更の {_pct(t.area_share)}% 以上、"
-            f"そのうちテストも変えた割合が {_pct(t.area_test_share)}% 以上"
+            f"そのうちテストも変えた割合が {_pct(t.area_test_share)}% 以上のとき"
         ),
         "docs_steward": (
             f"文書だけの変更が {t.docs_min} 件以上で本人の変更の {_pct(t.docs_share)}% 以上、"
-            f"文書を直した月が {t.docs_months} か月以上"
+            f"文書を直した月が {t.docs_months} か月以上のとき"
         ),
         "sprint": (
             f"本番の変更が {t.sprint_min} 件以上で、その {_pct(t.sprint_share)}% 以上が"
-            "いちばん密な 30 日に集まっている"
+            "いちばん密な 30 日に集まっているとき"
         ),
         "steady_maintenance": (
             f"変更が {t.steady_min} 件以上、最初と最後が {t.steady_span_months} か月以上離れ、"
-            f"その間の月の {_pct(t.steady_active_share)}% 以上で変更している"
+            f"その間の月の {_pct(t.steady_active_share)}% 以上で変更しているとき"
         ),
         "integrator": (
-            f"取り込み（merge）が {t.merge_min} 回以上で、本人の commit の 3 分の 1 以上"
+            f"取り込み（merge）が {t.merge_min} 回以上で、本人の commit の 3 分の 1 以上のとき"
         ),
     }
 
@@ -168,7 +168,7 @@ def _area_items(summary: dict[str, Any], commits: int, t: Thresholds) -> list[di
                     "area": area,
                     "evidence": (
                         f"本人の変更 {commits} 件のうち{name}が {count} 件（{_share(count, commits)}%）、"
-                        f"そのうちテストも変えたものが {with_tests} 件（{_share(with_tests, count)}%）"
+                        f"そのうちテストも変えたものが {with_tests} 件（{_share(with_tests, count)}%）です。"
                     ),
                     "n": count,
                 }
@@ -182,7 +182,7 @@ def _docs_items(summary: dict[str, Any], commits: int, t: Thresholds) -> list[di
         return []
     evidence = (
         f"本人の変更 {commits} 件のうち文書だけの変更が {docs} 件（{_share(docs, commits)}%）、"
-        f"文書を直した月が {months} か月"
+        f"文書を直した月が {months} か月です。"
     )
     return [{"key": "docs_steward", "evidence": evidence, "n": docs}]
 
@@ -194,7 +194,7 @@ def _sprint_items(summary: dict[str, Any], t: Thresholds) -> list[dict[str, Any]
         return []
     evidence = (
         f"本番の変更 {production} 件のうち {densest} 件（{_share(densest, production)}%）が、"
-        "いちばん密な 30 日に集まっている"
+        "いちばん密な 30 日に集まっています。"
     )
     return [{"key": "sprint", "evidence": evidence, "n": production}]
 
@@ -209,7 +209,7 @@ def _steady_items(summary: dict[str, Any], commits: int, t: Thresholds) -> list[
         return []
     evidence = (
         f"{summary.get('first_day', '')[:7]}〜{summary.get('last_day', '')[:7]} の "
-        f"{span} か月のうち {active} か月（{_share(active, span)}%）で変更、変更 {commits} 件"
+        f"{span} か月のうち {active} か月（{_share(active, span)}%）で変更があり、変更は {commits} 件です。"
     )
     return [{"key": "steady_maintenance", "evidence": evidence, "n": commits}]
 
@@ -220,7 +220,7 @@ def _integrator_items(summary: dict[str, Any], commits: int, t: Thresholds) -> l
         return []
     evidence = (
         f"本人の commit {commits + merges} 件のうち取り込み（merge）が {merges} 件"
-        f"（{_share(merges, commits + merges)}%）"
+        f"（{_share(merges, commits + merges)}%）です。"
     )
     return [{"key": "integrator", "evidence": evidence, "n": commits + merges}]
 
@@ -300,9 +300,9 @@ def pattern_lines(
         strength = "中くらい" if item["n"] >= 100 else "弱い"
         sentence, when = _sentence(item, area)
         lines += [
-            f"- {sentence}（根拠: {item['evidence']}。{when}"
-            f"確からしさ: {strength}。目安: {texts[item['key']]}）",
-            f"  - 確かめる問い: {QUESTIONS[item['key']].format(area=area)}",
+            f"- {sentence}（根拠は、{item['evidence']}{when}"
+            f"確からしさは、{strength}です。目安は、{texts[item['key']]}です。）",
+            f"  - 確認したいこと: {QUESTIONS[item['key']].format(area=area)}",
         ]
     for key, reason in cannot_judge or []:
         lines.append(f"- {PATTERN_NAMES[key]}は、{reason}。")

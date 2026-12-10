@@ -118,10 +118,10 @@ def test_every_line_names_its_evidence_strength_and_question() -> None:
     bullets = [line for line in lines if line.startswith("- ")]
     assert len(bullets) == 2
     for bullet in bullets:
-        assert "根拠:" in bullet and "確からしさ:" in bullet and "目安:" in bullet
-    assert "確からしさ: 中くらい" in bullets[0]  # n=150
-    assert "確からしさ: 弱い" in bullets[1]  # n=30
-    assert sum(1 for line in lines if line.startswith("  - 確かめる問い:")) == 2
+        assert "根拠は、" in bullet and "確からしさは、" in bullet and "目安は、" in bullet
+    assert "確からしさは、中くらいです" in bullets[0]  # n=150
+    assert "確からしさは、弱いです" in bullets[1]  # n=30
+    assert sum(1 for line in lines if line.startswith("  - 確認したいこと:")) == 2
     assert "強い" not in "\n".join(lines)
 
 

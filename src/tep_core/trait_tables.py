@@ -71,7 +71,7 @@ SENTENCES: dict[str, str] = {
     "place_lead_tie": "いちばん多いのは次の場所で、{scope} {n} 件のうち、それぞれ {c} 件です（{places}）。",
     "place_following": "次いで、{items}にも触れています。",
     "place_few": "{scope}が 20 件に届かないため、この観点の文は出していません（{n} 件）。",
-    "place_not_observed": "触った場所は、この記録からは測れませんでした（理由: {reason}）。",
+    "place_not_observed": "触った場所は、この記録からは測れませんでした。理由は、{reason}です。",
     "place_tests_only": "{scope} {n} 件はどれもテストのファイルの変更でした。テストは「テストの付け方」で数えています。",
     "rhythm_steady": "間をあまり空けずに出す進め方です。",
     "rhythm_bursty": "続けて出す時期と、長く空く時期がある進め方です。",
@@ -80,7 +80,7 @@ SENTENCES: dict[str, str] = {
         "間隔 {n} 回のうち、2 日以内が {burst} 回、30 日以上が {long} 回です。"
     ),
     "rhythm_few": "変更と変更の間隔が 20 回に届かないため、この観点の文は出していません（{n} 回）。",
-    "rhythm_not_observed": "変更の間隔は、この記録からは測れませんでした（理由: {reason}）。",
+    "rhythm_not_observed": "変更の間隔は、この記録からは測れませんでした。理由は、{reason}です。",
     "verify_lead": "テストのファイルも一緒に変えた変更が、{n} 件のうち {c} 件あります。",
     "verify_types": "テストの種類は{types}です。",
     "verify_fix_paired": "直し（fix）の変更 {s} 件のうち {w} 件で、テストも一緒に変えています。",
@@ -88,7 +88,7 @@ SENTENCES: dict[str, str] = {
         "直し（fix）の変更は {s} 件で、20 件に届かないため、テストとの組み合わせは数えていません。"
     ),
     "verify_not_observed": (
-        "テストの記録は、この記録からは測れませんでした（理由: {reason}）。"
+        "テストの記録は、この記録からは測れませんでした。理由は、{reason}です。"
         "テストを書いていないという意味ではありません。"
     ),
     "work_modify_more": (
@@ -106,7 +106,7 @@ SENTENCES: dict[str, str] = {
     "work_merge_only": "ほかの作業の取り込み（merge）を {i} 回しています。",
     "work_release_only": "リリースの印（タグ）付けを {r} 回しています。",
     "work_few": "自分の変更が 20 件に届かないため、この観点の文は出していません（{n} 件）。",
-    "work_not_observed": "関わり方は、この記録からは数えていません（理由: {reason}）。",
+    "work_not_observed": "関わり方は、この記録からは数えていません。理由は、{reason}です。",
     "work_scope_differs": (
         "関わり方の数は、この節のほかの観点と数えた変更が違うため、この観点の文は出していません"
         "（この数え方では {n} 件、ほかの観点では {total} 件）。"
@@ -171,7 +171,7 @@ ALIGNMENT_TEXTS: dict[str, str] = {
         "レビューをどんな流れで受けてきたか（誰に、どのくらいの単位で）を聞いてください。"
     ),
     "ask_not_observed": (
-        "{item}は、この記録からは測れませんでした（理由: {reason}）。直接聞いてください。"
+        "{item}は、この記録からは測れませんでした。理由は、{reason}です。直接聞いてください。"
     ),
     "ask_other": "{item}はこの記録では「{state}」でした。直接聞いてください。",
     "questions_not_shown": (
@@ -221,7 +221,7 @@ PLAIN_REASONS: dict[str, str] = {
     "no_fix_or_revert_commits": "直し（fix・revert）の変更が無いため",
     "no_production_commits": "本番のコードを変えた変更が無いため",
     "consenting_actor_required": "同意の記録が無いため",
-    "history_incomplete": "履歴か Git のデータの一部が手元に無いため（浅い clone、部分 clone など）",
+    "history_incomplete": "浅い clone や部分 clone などで、履歴か Git のデータの一部が手元に無いため",
     "experience_collection_timeout": "履歴を読む時間の上限を超えたため",
     "pending_attribution": "誰の変更かがまだ決まっていないため",
     "head_date_unavailable": "最後の変更の日付が取れなかったため",
@@ -365,12 +365,12 @@ SECTION_TEXTS: dict[str, str] = {
         "本人が名乗った ID と同意の記録があるので、この節を出しています。"
         "数字は、面談で何を話すかを決めるための材料です。"
     ),
-    "record_scope": "- 数えた範囲: {end} までの全履歴（自分の変更 {total} 件）",
+    "record_scope": "- 数えたのは、{end} までの全履歴（自分の変更 {total} 件）です。",
     "record_scope_paths": (
-        "- 数えた範囲: {end} までの全履歴（自分の変更 {total} 件。"
-        "ファイルを変えた変更は {paths} 件で、変えた部分の区分はこの {paths} 件で数えています）"
+        "- 数えたのは、{end} までの全履歴（自分の変更 {total} 件。"
+        "ファイルを変えた変更は {paths} 件で、変えた部分の区分はこの {paths} 件で数えています）です。"
     ),
-    "rhythm_period": "- 間隔を数えた期間: {start}〜{end} の {days} 日（この間の変更 {n} 件）",
+    "rhythm_period": "- 間隔を数えたのは、{start}〜{end} の {days} 日（この間の変更 {n} 件）です。",
     "project_intro": (
         "案件側が書いた要望（宣言）と、案件側のリポジトリの git の記録を、別の節に分けて並べます。"
         "会社や案件の良し悪しは出しません。"

@@ -111,18 +111,18 @@ A reason that could not be measured is written with a `PLAIN_REASONS` row. A rea
 | `place_lead_tie` | Parts changed (work surface) | Two or more places share the most changes, joined with 「、」 in SURFACES order | いちばん多いのは次の場所で、{scope} {n} 件のうち、それぞれ {c} 件です（{places}）。 |
 | `place_following` | Parts changed (work surface) | Other places above zero, by count (ties in SURFACES order), up to 4 | 次いで、{items}にも触れています。 |
 | `place_few` | Parts changed (work surface) | Denominator below 20 | {scope}が 20 件に届かないため、この観点の文は出していません（{n} 件）。 |
-| `place_not_observed` | Parts changed (work surface) | The surface profile is not_observed | 触った場所は、この記録からは測れませんでした（理由: {reason}）。 |
+| `place_not_observed` | Parts changed (work surface) | The surface profile is not_observed | 触った場所は、この記録からは測れませんでした。理由は、{reason}です。 |
 | `place_tests_only` | Parts changed (work surface) | Denominator of 20 or more and every change touched tests only | {scope} {n} 件はどれもテストのファイルの変更でした。テストは「テストの付け方」で数えています。 |
 | `rhythm_steady` | Pace of change (change rhythm) | 20 to 9,999 gaps; no gap of 30 days or more and the 90th percentile within 7 days | 間をあまり空けずに出す進め方です。 |
 | `rhythm_bursty` | Pace of change (change rhythm) | 20 to 9,999 gaps; at least one gap of 30 days or more and half or more of the gaps within 2 days | 続けて出す時期と、長く空く時期がある進め方です。 |
 | `rhythm_detail` | Pace of change (change rhythm) | 20 gaps or more, with or without a lead sentence | 変更と変更の間隔は、真ん中の値が {median}、短い順に並べて 9 割のところが {p90}でした。間隔 {n} 回のうち、2 日以内が {burst} 回、30 日以上が {long} 回です。 |
 | `rhythm_few` | Pace of change (change rhythm) | Fewer than 20 gaps | 変更と変更の間隔が 20 回に届かないため、この観点の文は出していません（{n} 回）。 |
-| `rhythm_not_observed` | Pace of change (change rhythm) | The change rhythm is not_observed | 変更の間隔は、この記録からは測れませんでした（理由: {reason}）。 |
+| `rhythm_not_observed` | Pace of change (change rhythm) | The change rhythm is not_observed | 変更の間隔は、この記録からは測れませんでした。理由は、{reason}です。 |
 | `verify_lead` | How tests are added (verification profile) | The share of changes that touched a test file is observed (20 changes or more) | テストのファイルも一緒に変えた変更が、{n} 件のうち {c} 件あります。 |
 | `verify_types` | How tests are added (verification profile) | Test types above zero, in VERIFICATION_TYPES order | テストの種類は{types}です。 |
 | `verify_fix_paired` | How tests are added (verification profile) | 20 or more fix or revert changes | 直し（fix）の変更 {s} 件のうち {w} 件で、テストも一緒に変えています。 |
 | `verify_fix_few` | How tests are added (verification profile) | 1 to 19 fix or revert changes | 直し（fix）の変更は {s} 件で、20 件に届かないため、テストとの組み合わせは数えていません。 |
-| `verify_not_observed` | How tests are added (verification profile) | The verification profile is not_observed | テストの記録は、この記録からは測れませんでした（理由: {reason}）。テストを書いていないという意味ではありません。 |
+| `verify_not_observed` | How tests are added (verification profile) | The verification profile is not_observed | テストの記録は、この記録からは測れませんでした。理由は、{reason}です。テストを書いていないという意味ではありません。 |
 | `work_modify_more` | How they take part | More modifying changes (role_profile, actor report only) | すでにあるファイルに手を入れる変更（{m} 件）のほうが、新しいファイルを作る変更（{c} 件）より多い進め方です。 |
 | `work_create_more` | How they take part | More creating changes | 新しいファイルを作る変更（{c} 件）のほうが、すでにあるファイルに手を入れる変更（{m} 件）より多い進め方です。 |
 | `work_equal` | How they take part | Equal counts | 新しいファイルを作る変更と、すでにあるファイルに手を入れる変更が、どちらも {c} 件です。 |
@@ -130,7 +130,7 @@ A reason that could not be measured is written with a `PLAIN_REASONS` row. A rea
 | `work_merge_only` | How they take part | Only counted merges | ほかの作業の取り込み（merge）を {i} 回しています。 |
 | `work_release_only` | How they take part | Only counted release tags | リリースの印（タグ）付けを {r} 回しています。 |
 | `work_few` | How they take part | role_profile counts the same commits, and fewer than 20 own changes | 自分の変更が 20 件に届かないため、この観点の文は出していません（{n} 件）。 |
-| `work_not_observed` | How they take part | Consent recorded, but role_profile could not be collected (partial clone, time budget) | 関わり方は、この記録からは数えていません（理由: {reason}）。 |
+| `work_not_observed` | How they take part | Consent recorded, but role_profile could not be collected (partial clone, time budget) | 関わり方は、この記録からは数えていません。理由は、{reason}です。 |
 | `work_scope_differs` | How they take part | role_profile counts a different set of commits, none after the observation date | 関わり方の数は、この節のほかの観点と数えた変更が違うため、この観点の文は出していません（この数え方では {n} 件、ほかの観点では {total} 件）。 |
 | `work_scope_later` | How they take part | role_profile counts a different set of commits, including work after the observation date | 関わり方の数は、観測日のあとの変更も含めて数えていて、この節のほかの観点と数えた変更が違うため、この観点の文は出していません（この数え方では {n} 件、観測日までは {total} 件）。 |
 
@@ -158,7 +158,7 @@ A reason that could not be measured is written with a `PLAIN_REASONS` row. A rea
 | `ask_outside_gap` | outside_declared_range | Gaps (median, 90th percentile; rounded up next to the bound) | {item}は、案件が {declared} 日以内を求めていて、この記録では {observed} 日です（要望の範囲の外）。どんな事情でその間隔になったかと、案件の進め方に合わせるときに何が必要かを聞いてください。 |
 | `ask_outside_days` | outside_declared_range / observed_zero | Days with a change (zero days too) | 変更を出した日の数は、案件が 180 日のうち {declared} 日以上を求めていて、この記録では {observed} 日です（要望の範囲の外）。日数はまとめて出すか分けて出すかで変わります。どんな単位で変更を出してきたかを聞いてください。 |
 | `ask_forge` | not_observed | Review records (forge) | レビューの記録（forge）はこの記録に入っていないため測れていません。レビューをどんな流れで受けてきたか（誰に、どのくらいの単位で）を聞いてください。 |
-| `ask_not_observed` | not_observed | Anything else (role_lens is a display preset, so it gets no question) | {item}は、この記録からは測れませんでした（理由: {reason}）。直接聞いてください。 |
+| `ask_not_observed` | not_observed | Anything else (role_lens is a display preset, so it gets no question) | {item}は、この記録からは測れませんでした。理由は、{reason}です。直接聞いてください。 |
 | `ask_other` | any | A verdict and axis with no row here (asked about, never dropped) | {item}はこの記録では「{state}」でした。直接聞いてください。 |
 | `questions_not_shown` | — | The actor basis is not claimed (verified, public inferred, unconsented, unknown), or it is claimed without `subject.actor_consent` | 面談の問いは出していません。{reason}です。本人が名乗った ID（attribution_state = "claimed"）と、同意の記録（consent = "recorded-explicit-consent"）があるときだけ出します。 |
 | `no_questions` | — | No question at all | 要望の範囲の外になった項目と、測れなかった項目はありません。 |
@@ -202,7 +202,7 @@ A reason that could not be measured is written with a `PLAIN_REASONS` row. A rea
 | `no_fix_or_revert_commits` | 直し（fix・revert）の変更が無いため |
 | `no_production_commits` | 本番のコードを変えた変更が無いため |
 | `consenting_actor_required` | 同意の記録が無いため |
-| `history_incomplete` | 履歴か Git のデータの一部が手元に無いため（浅い clone、部分 clone など） |
+| `history_incomplete` | 浅い clone や部分 clone などで、履歴か Git のデータの一部が手元に無いため |
 | `experience_collection_timeout` | 履歴を読む時間の上限を超えたため |
 | `pending_attribution` | 誰の変更かがまだ決まっていないため |
 | `head_date_unavailable` | 最後の変更の日付が取れなかったため |
@@ -303,9 +303,9 @@ A reason that could not be measured is written with a `PLAIN_REASONS` row. A rea
 | id | Printed text |
 |---|---|
 | `actor_intro` | `{cid}` が共有した 1 つのリポジトリの git の記録を、仕事の言葉に直しました。本人が名乗った ID と同意の記録があるので、この節を出しています。数字は、面談で何を話すかを決めるための材料です。 |
-| `record_scope` | - 数えた範囲: {end} までの全履歴（自分の変更 {total} 件） |
-| `record_scope_paths` | - 数えた範囲: {end} までの全履歴（自分の変更 {total} 件。ファイルを変えた変更は {paths} 件で、変えた部分の区分はこの {paths} 件で数えています） |
-| `rhythm_period` | - 間隔を数えた期間: {start}〜{end} の {days} 日（この間の変更 {n} 件） |
+| `record_scope` | - 数えたのは、{end} までの全履歴（自分の変更 {total} 件）です。 |
+| `record_scope_paths` | - 数えたのは、{end} までの全履歴（自分の変更 {total} 件。ファイルを変えた変更は {paths} 件で、変えた部分の区分はこの {paths} 件で数えています）です。 |
+| `rhythm_period` | - 間隔を数えたのは、{start}〜{end} の {days} 日（この間の変更 {n} 件）です。 |
 | `project_intro` | 案件側が書いた要望（宣言）と、案件側のリポジトリの git の記録を、別の節に分けて並べます。会社や案件の良し悪しは出しません。 |
 | `project_people` | 人ごとの数字は出しません。 |
 | `project_no_repository` | 案件のリポジトリの記録を渡していないので、この節の文は出していません。`grift project REPO` で記録を足せます。 |
@@ -382,16 +382,16 @@ With a consent record, the person-facing summary lists "この記録から推定
 
 | id | hypothesis | threshold |
 |---|---|---|
-| `tests_with_changes` | 変更をテストで確かめながら進める傾向が推定されます。 | テストも一緒に変えた変更の割合が 30% 以上 |
-| `tests_apart` | テストを変更とは別にまとめて書くか、テスト以外の方法で確かめている可能性があります。 | テストも一緒に変えた変更の割合が 5% 以下 |
-| `fix_with_tests` | 不具合を直すときに、再発を防ぐテストを添える傾向が推定されます。 | 直しの変更のうちテストも変えたものが 50% 以上（直しが 20 件以上） |
-| `broad_areas` | 複数の領域にまたがって仕事をする傾向が推定されます。 | 20% 以上を占める区分が 3 つ以上 |
-| `deep_area` | {area}を深く担ってきた傾向が推定されます。 | 1 つの区分（画面・サーバー側の処理・データ・基盤・監視）が 70% 以上 |
-| `steady_flow` | 小さく刻んで、続けて変更を出す傾向が推定されます。 | 2 日以内の間隔が 80% 以上、30 日以上の間隔が 2% 以下 |
-| `focus_and_pause` | 集中して進める時期と、離れる時期を繰り返す傾向が推定されます。 | 2 日以内の間隔が 60% 以上、30 日以上の間隔が 5% 以上 |
-| `maintainer` | すでにあるコードを保守・改善する仕事が中心だったと推定されます。 | すでにあるファイルに手を入れる変更が 70% 以上 |
-| `builder` | 新しいものを作る仕事が多かったと推定されます。 | 新しいファイルを作る変更が 40% 以上 |
-| `integrator` | 変更の取り込みやリリースを任されていた可能性があります。 | 取り込み（merge）が本人の commit の 3 分の 1 以上（20 回以上） |
+| `tests_with_changes` | 変更をテストで確かめながら進める傾向が推定されます。 | テストも一緒に変えた変更の割合が 30% 以上のとき |
+| `tests_apart` | テストを変更とは別にまとめて書くか、テスト以外の方法で確かめている可能性があります。 | テストも一緒に変えた変更の割合が 5% 以下のとき |
+| `fix_with_tests` | 不具合を直すときに、再発を防ぐテストを添える傾向が推定されます。 | 直しの変更のうちテストも変えたものが 50% 以上で、直しが 20 件以上のとき |
+| `broad_areas` | 複数の領域にまたがって仕事をする傾向が推定されます。 | 20% 以上を占める区分が 3 つ以上のとき |
+| `deep_area` | {area}を深く担ってきた傾向が推定されます。 | 1 つの区分（画面・サーバー側の処理・データ・基盤・監視）が 70% 以上のとき |
+| `steady_flow` | 小さく刻んで、続けて変更を出す傾向が推定されます。 | 2 日以内の間隔が 80% 以上、30 日以上の間隔が 2% 以下のとき |
+| `focus_and_pause` | 集中して進める時期と、離れる時期を繰り返す傾向が推定されます。 | 2 日以内の間隔が 60% 以上、30 日以上の間隔が 5% 以上のとき |
+| `maintainer` | すでにあるコードを保守・改善する仕事が中心だったと推定されます。 | すでにあるファイルに手を入れる変更が 70% 以上のとき |
+| `builder` | 新しいものを作る仕事が多かったと推定されます。 | 新しいファイルを作る変更が 40% 以上のとき |
+| `integrator` | 変更の取り込みやリリースを任されていた可能性があります。 | 取り込み（merge）が本人の commit の 3 分の 1 以上で、20 回以上のとき |
 
 ## Tendencies (`patterns.PATTERNS`, 1.0.0 alpha)
 
@@ -399,11 +399,11 @@ The person-facing summary lists tendencies that combine two or three observation
 
 | id | tendency | threshold |
 |---|---|---|
-| `area_with_tests` | {area}を、テストと一緒に変えてきた傾向が見られます。 | その領域の変更が 20 件以上で本人の変更の 40% 以上、そのうちテストも変えた割合が 40% 以上 |
-| `docs_steward` | 文書を、こまめに整えてきたように見えます。 | 文書だけの変更が 5 件以上で本人の変更の 30% 以上、文書を直した月が 3 か月以上 |
-| `sprint` | 期間を区切って、一気に実装まで持っていく傾向が見られます。 | 本番の変更が 20 件以上で、その 50% 以上がいちばん密な 30 日に集まっている |
-| `steady_maintenance` | 間を空けずに、定期的に手入れを続けてきたように見えます。 | 変更が 20 件以上、最初と最後が 12 か月以上離れ、その間の月の 50% 以上で変更している |
-| `integrator` | 変更を統合して、リリースに向けて進める役割を担っていたように見えます。 | 取り込み（merge）が 20 回以上で、本人の commit の 3 分の 1 以上 |
+| `area_with_tests` | {area}を、テストと一緒に変えてきた傾向が見られます。 | その領域の変更が 20 件以上で本人の変更の 40% 以上、そのうちテストも変えた割合が 40% 以上のとき |
+| `docs_steward` | 文書を、こまめに整えてきたように見えます。 | 文書だけの変更が 5 件以上で本人の変更の 30% 以上、文書を直した月が 3 か月以上のとき |
+| `sprint` | 期間を区切って、一気に実装まで持っていく傾向が見られます。 | 本番の変更が 20 件以上で、その 50% 以上がいちばん密な 30 日に集まっているとき |
+| `steady_maintenance` | 間を空けずに、定期的に手入れを続けてきたように見えます。 | 変更が 20 件以上、最初と最後が 12 か月以上離れ、その間の月の 50% 以上で変更しているとき |
+| `integrator` | 変更を統合して、リリースに向けて進める役割を担っていたように見えます。 | 取り込み（merge）が 20 回以上で、本人の commit の 3 分の 1 以上のとき |
 
 ## Wording without recent support (`patterns.PAST_PATTERNS`, 1.0.0 alpha)
 
