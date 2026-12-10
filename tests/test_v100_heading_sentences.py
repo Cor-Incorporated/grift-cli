@@ -12,11 +12,17 @@ Falsification pairs:
 
 from __future__ import annotations
 
+import copy
+import io
+import json
 import re
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
 import pytest
+from git_fixture import commit, init_repo
 
+from tep_cli.__main__ import main
 from tep_core import patterns, person, self_view, trait_hypotheses as hyp, trait_tables
 from tep_core.patterns import evaluate
 from tep_core.usage_terms import usage_terms_lines, usage_terms_payload
@@ -166,6 +172,8 @@ def test_the_sample_in_the_readme_is_a_line_of_the_real_format(doc: str) -> None
     asked = lines[lines.index(bullet) + 1]
     assert TENDENCY.match(bullet), bullet
     assert patterns.thresholds_text()["steady_maintenance"] + "です。）" in bullet
+    recorded = "2024-01〜2025-11 の 23 か月のうち 23 か月（100%）で変更、変更 58 件"
+    assert f"（根拠は、{patterns.evidence_sentence('steady_maintenance', recorded)}" in bullet
     assert asked == QUESTION + patterns.QUESTIONS["steady_maintenance"]
 
 
@@ -194,7 +202,7 @@ def test_the_self_use_lines_and_the_scope_lines_are_sentences() -> None:
         trait_tables.SECTION_TEXTS["record_scope_paths"],
         trait_tables.SECTION_TEXTS["rhythm_period"],
     ):
-        assert not re.match(r"^- [^、。（]{1,30}: ", line), line
+        assert not re.match(r"^- [^。]{1,40}[:：] ", line), line
 
 
 def test_a_period_in_parentheses_is_a_sentence_too() -> None:
@@ -226,3 +234,159 @@ def test_the_section_title_matches_the_question_label() -> None:
     ):
         text = (ROOT / doc).read_text(encoding="utf-8")
         assert "面談で確かめたいこと" not in text, doc
+
+
+# What 1.0.0a1 recorded for `_summary()`. person-v1 stores these strings and `grift verify`
+# compares person-v1 as text, so they must not change: the Markdown closes them
+# (`evidence_sentence`) and the record stays as it was.
+RECORDED_EVIDENCE = {
+    "area_with_tests": "本人の変更 100 件のうちサーバー側の処理が 60 件（60%）、そのうちテストも変えたものが 40 件（67%）",
+    "docs_steward": "本人の変更 100 件のうち文書だけの変更が 35 件（35%）、文書を直した月が 6 か月",
+    "sprint": "本番の変更 60 件のうち 40 件（67%）が、いちばん密な 30 日に集まっている",
+    "steady_maintenance": "2024-01〜2025-11 の 23 か月のうち 20 か月（87%）で変更、変更 100 件",
+    "integrator": "本人の commit 150 件のうち取り込み（merge）が 50 件（33%）",
+}
+
+
+def test_the_recorded_evidence_is_what_1_0_0a1_wrote() -> None:
+    assert {item["key"]: item["evidence"] for item in evaluate(_summary())} == RECORDED_EVIDENCE
+
+
+def test_the_markdown_closes_the_recorded_evidence_without_changing_it() -> None:
+    found = evaluate(_summary())
+    before = copy.deepcopy(found)
+    text = "\n".join(patterns.pattern_lines(found, "### x"))
+    assert found == before
+    for key, recorded in RECORDED_EVIDENCE.items():
+        closed = patterns.evidence_sentence(key, recorded)
+        assert closed.endswith(("です。", "ます。")), closed
+        assert f"根拠は、{closed}" in text, closed
+    assert "変更は 100 件です。" in text and "集まっています。" in text
+
+
+def _run(argv: list[str]) -> tuple[int, str, str]:
+    out, err = io.StringIO(), io.StringIO()
+    with redirect_stdout(out), redirect_stderr(err):
+        code = main(argv)
+    return code, out.getvalue(), err.getvalue()
+
+
+def _steady_repo(path: Path) -> Path:
+    repo = init_repo(path)
+    for month in range(14):
+        year, number = 2024 + month // 12, month % 12 + 1
+        for day in (3, 17):
+            commit(
+                repo,
+                email="me@example.com",
+                date=f"{year}-{number:02d}-{day:02d}",
+                message=f"change {path.name} {month}-{day}",
+                filename=f"src/{path.name}_{month}_{day}.py",
+                name="Fixture Person",
+            )
+    return repo
+
+
+def test_person_json_keeps_the_recorded_evidence_and_still_verifies(tmp_path: Path) -> None:
+    repos = [_steady_repo(tmp_path / "alpha"), _steady_repo(tmp_path / "beta")]
+    out, identity = tmp_path / "me", tmp_path / "identity.toml"
+    argv = ["me", *map(str, repos), "--yes", "--email", "me@example.com"]
+    code, _out, err = _run(
+        [*argv, "--save-identity", str(identity), "--format", "both", "--out", str(out)]
+        + ["--as-of", "2025-03-01"]
+    )
+    assert code == 0, err
+    document = json.loads((out / "me.json").read_text(encoding="utf-8"))
+    assert document["schema_version"] == "person-v1"
+    recorded = [
+        item["evidence"]
+        for row in document["projects"]
+        for item in row["patterns"]
+        if item["key"] == "steady_maintenance"
+    ]
+    assert recorded == ["2024-01〜2025-02 の 14 か月のうち 14 か月（100%）で変更、変更 28 件"] * 2
+    assert "変更があり、変更は 28 件です。" in (out / "me.md").read_text(encoding="utf-8")
+    code, stdout, _err = _run(
+        ["verify", str(out), "--identity", str(identity), "--repos", *map(str, repos)]
+    )
+    assert code == 0 and stdout.startswith("VERIFIED"), stdout
+
+
+def _cross_person(pooled_with_tests: int | None, pooled: int) -> dict:
+    return {
+        "cross_hypotheses": [],
+        "cross_repo": {
+            "projects": 4,
+            "projects_with_production_changes": 4,
+            "pooled_production_commits": pooled,
+            "pooled_production_with_tests": pooled_with_tests,
+            "person_commits": 138,
+            "first_date": "2024-01-05",
+            "last_date": "2025-11-19",
+            "main_languages": ["py", "go"],
+        },
+        "projects": [],
+        "patterns_across": [],
+        "window": {},
+    }
+
+
+def test_the_cross_record_lines_are_sentences() -> None:
+    lines = person.cross_lines(_cross_person(50, 120))
+    assert lines[2:6] == [
+        "- 本番のコードを変えたプロジェクトは、4 件のうち 4 件です。",
+        "- 変更は、合わせて 138 件です（2024-01〜2025-11）。",
+        "- プロジェクトの主な言語は、py・go です。",
+        "- 束ねた本番の変更のうち、テストも変えたものは、120 件のうち 50 件（42%）です。",
+    ]
+    short = person.cross_lines(_cross_person(None, 15))
+    assert short[5] == (
+        f"- 束ねた本番の変更は 15 件で、{person.MIN_POOLED} 件に満たないので割合は出していません。"
+    )
+
+
+@pytest.mark.parametrize("form", ["no support", "no window", "none recent", "some recent"])
+def test_every_way_the_period_clause_is_joined_closes_cleanly(form: str) -> None:
+    summary = _summary()
+    support = {"first": "2024-01-05", "last": "2025-11-19", "n": 100}
+    if form != "no support":
+        summary["support"] = {"all": support}
+    if form in ("none recent", "some recent"):
+        summary["recent_window"] = {"since": "2024-11-20", "until": "2025-11-19"}
+        support["recent"] = 0 if form == "none recent" else 36
+    found = [item for item in evaluate(summary) if item["key"] == "steady_maintenance"]
+    lines = patterns.pattern_lines(found, "### x")
+    assert "。。" not in lines[2] and TENDENCY.match(lines[2]), lines[2]
+    assert lines[3].startswith(QUESTION)
+
+
+def test_no_string_of_the_tables_keeps_a_label_and_a_colon() -> None:
+    for name in dir(trait_tables):
+        value = getattr(trait_tables, name)
+        texts = list(value.values()) if isinstance(value, dict) else [value]
+        for text in texts:
+            if isinstance(text, str):
+                for label in OLD_LABELS:
+                    assert label not in text, (name, label, text)
+
+
+def _current_docs() -> list[Path]:
+    """README and docs, except the notes that describe an older version's output."""
+
+    found = [ROOT / "README.md", ROOT / "README.en.md"]
+    for folder in (ROOT / "docs", ROOT / "docs" / "en", ROOT / "docs" / "adr"):
+        found += [
+            path
+            for path in sorted(folder.glob("*.md"))
+            if not path.name.startswith("migration-v09")
+        ]
+    return found
+
+
+@pytest.mark.parametrize(
+    "path", _current_docs(), ids=lambda path: path.relative_to(ROOT).as_posix()
+)
+def test_the_previous_wording_is_gone_from_every_current_doc(path: Path) -> None:
+    text = path.read_text(encoding="utf-8")
+    for old in ("確かめる問い", "面談で確かめたいこと"):
+        assert old not in text, (path.name, old)

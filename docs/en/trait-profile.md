@@ -304,7 +304,7 @@ A reason that could not be measured is written with a `PLAIN_REASONS` row. A rea
 |---|---|
 | `actor_intro` | `{cid}` が共有した 1 つのリポジトリの git の記録を、仕事の言葉に直しました。本人が名乗った ID と同意の記録があるので、この節を出しています。数字は、面談で何を話すかを決めるための材料です。 |
 | `record_scope` | - 数えたのは、{end} までの全履歴（自分の変更 {total} 件）です。 |
-| `record_scope_paths` | - 数えたのは、{end} までの全履歴（自分の変更 {total} 件。ファイルを変えた変更は {paths} 件で、変えた部分の区分はこの {paths} 件で数えています）です。 |
+| `record_scope_paths` | - 数えたのは、{end} までの全履歴（自分の変更 {total} 件）です。ファイルを変えた変更は {paths} 件で、変えた部分の区分はこの {paths} 件で数えています。 |
 | `rhythm_period` | - 間隔を数えたのは、{start}〜{end} の {days} 日（この間の変更 {n} 件）です。 |
 | `project_intro` | 案件側が書いた要望（宣言）と、案件側のリポジトリの git の記録を、別の節に分けて並べます。会社や案件の良し悪しは出しません。 |
 | `project_people` | 人ごとの数字は出しません。 |

@@ -168,7 +168,7 @@ def _area_items(summary: dict[str, Any], commits: int, t: Thresholds) -> list[di
                     "area": area,
                     "evidence": (
                         f"本人の変更 {commits} 件のうち{name}が {count} 件（{_share(count, commits)}%）、"
-                        f"そのうちテストも変えたものが {with_tests} 件（{_share(with_tests, count)}%）です。"
+                        f"そのうちテストも変えたものが {with_tests} 件（{_share(with_tests, count)}%）"
                     ),
                     "n": count,
                 }
@@ -182,7 +182,7 @@ def _docs_items(summary: dict[str, Any], commits: int, t: Thresholds) -> list[di
         return []
     evidence = (
         f"本人の変更 {commits} 件のうち文書だけの変更が {docs} 件（{_share(docs, commits)}%）、"
-        f"文書を直した月が {months} か月です。"
+        f"文書を直した月が {months} か月"
     )
     return [{"key": "docs_steward", "evidence": evidence, "n": docs}]
 
@@ -194,7 +194,7 @@ def _sprint_items(summary: dict[str, Any], t: Thresholds) -> list[dict[str, Any]
         return []
     evidence = (
         f"本番の変更 {production} 件のうち {densest} 件（{_share(densest, production)}%）が、"
-        "いちばん密な 30 日に集まっています。"
+        "いちばん密な 30 日に集まっている"
     )
     return [{"key": "sprint", "evidence": evidence, "n": production}]
 
@@ -209,7 +209,7 @@ def _steady_items(summary: dict[str, Any], commits: int, t: Thresholds) -> list[
         return []
     evidence = (
         f"{summary.get('first_day', '')[:7]}〜{summary.get('last_day', '')[:7]} の "
-        f"{span} か月のうち {active} か月（{_share(active, span)}%）で変更があり、変更は {commits} 件です。"
+        f"{span} か月のうち {active} か月（{_share(active, span)}%）で変更、変更 {commits} 件"
     )
     return [{"key": "steady_maintenance", "evidence": evidence, "n": commits}]
 
@@ -220,7 +220,7 @@ def _integrator_items(summary: dict[str, Any], commits: int, t: Thresholds) -> l
         return []
     evidence = (
         f"本人の commit {commits + merges} 件のうち取り込み（merge）が {merges} 件"
-        f"（{_share(merges, commits + merges)}%）です。"
+        f"（{_share(merges, commits + merges)}%）"
     )
     return [{"key": "integrator", "evidence": evidence, "n": commits + merges}]
 
@@ -284,6 +284,21 @@ def _sentence(item: dict[str, Any], area: str) -> tuple[str, str]:
     )
 
 
+def evidence_sentence(key: str, evidence: str) -> str:
+    """The recorded evidence closed as a sentence, for the Markdown only.
+
+    `evidence` is stored as it is in person-v1, and `grift verify` compares person-v1 as
+    text, so the stored string must stay what 1.0.0a1 wrote; the closing is added here.
+    """
+
+    if key == "sprint" and evidence.endswith("集まっている"):
+        return f"{evidence.removesuffix('集まっている')}集まっています。"
+    head, middle, count = evidence.rpartition("で変更、変更 ")
+    if key == "steady_maintenance" and middle:
+        return f"{head}で変更があり、変更は {count}です。"
+    return f"{evidence}です。"
+
+
 def pattern_lines(
     found: list[dict[str, Any]],
     heading: str,
@@ -300,7 +315,7 @@ def pattern_lines(
         strength = "中くらい" if item["n"] >= 100 else "弱い"
         sentence, when = _sentence(item, area)
         lines += [
-            f"- {sentence}（根拠は、{item['evidence']}{when}"
+            f"- {sentence}（根拠は、{evidence_sentence(item['key'], item['evidence'])}{when}"
             f"確からしさは、{strength}です。目安は、{texts[item['key']]}です。）",
             f"  - 確認したいこと: {QUESTIONS[item['key']].format(area=area)}",
         ]
@@ -319,6 +334,7 @@ __all__ = [
     "QUESTIONS",
     "Thresholds",
     "evaluate",
+    "evidence_sentence",
     "pattern_lines",
     "period_reasons",
     "thresholds_text",

@@ -393,7 +393,7 @@ def cross_lines(person: dict[str, Any]) -> list[str]:
     else:
         lines.append(
             f"- 束ねた本番の変更は {summary['pooled_production_commits']} 件で、"
-            f"{MIN_POOLED} 件に満たないので割合は出していません"
+            f"{MIN_POOLED} 件に満たないので割合は出していません。"
         )
     lines += _cross_hypothesis_lines(person)
     across = person.get("patterns_across") or []

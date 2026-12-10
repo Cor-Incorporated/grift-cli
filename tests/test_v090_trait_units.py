@@ -450,7 +450,8 @@ def test_a_shallow_history_gets_the_reason_instead_of_the_section() -> None:
     text = _section_text(report)
     reason = tables.NOT_SHOWN["shallow_history"]
     assert tables.NOT_SHOWN_SHALLOW_TEMPLATE.format(reason=reason) in text
-    for fragment in ("いちばん多いのは", tables.HEADINGS["questions"], "数えた範囲"):
+    scope = tables.SECTION_TEXTS["record_scope"].split("{end}")[0].removeprefix("- ")
+    for fragment in ("いちばん多いのは", tables.HEADINGS["questions"], scope):
         assert fragment not in text, fragment
     report["role_profile"] = {"kind": "not_observed", "reason": "consenting_actor_required"}
     assert not_shown_reason(report) == "no_consent"  # the consent gate comes first

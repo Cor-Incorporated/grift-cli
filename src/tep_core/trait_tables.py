@@ -367,8 +367,8 @@ SECTION_TEXTS: dict[str, str] = {
     ),
     "record_scope": "- 数えたのは、{end} までの全履歴（自分の変更 {total} 件）です。",
     "record_scope_paths": (
-        "- 数えたのは、{end} までの全履歴（自分の変更 {total} 件。"
-        "ファイルを変えた変更は {paths} 件で、変えた部分の区分はこの {paths} 件で数えています）です。"
+        "- 数えたのは、{end} までの全履歴（自分の変更 {total} 件）です。"
+        "ファイルを変えた変更は {paths} 件で、変えた部分の区分はこの {paths} 件で数えています。"
     ),
     "rhythm_period": "- 間隔を数えたのは、{start}〜{end} の {days} 日（この間の変更 {n} 件）です。",
     "project_intro": (
