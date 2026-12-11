@@ -39,16 +39,16 @@ NAMED_AREAS = (
 )
 
 THRESHOLDS: dict[str, str] = {
-    "tests_with_changes": "テストも一緒に変えた変更の割合が 30% 以上",
-    "tests_apart": "テストも一緒に変えた変更の割合が 5% 以下",
-    "fix_with_tests": "直しの変更のうちテストも変えたものが 50% 以上（直しが 20 件以上）",
-    "broad_areas": "20% 以上を占める区分が 3 つ以上",
-    "deep_area": "1 つの区分（画面・サーバー側の処理・データ・基盤・監視）が 70% 以上",
-    "steady_flow": "2 日以内の間隔が 80% 以上、30 日以上の間隔が 2% 以下",
-    "focus_and_pause": "2 日以内の間隔が 60% 以上、30 日以上の間隔が 5% 以上",
-    "maintainer": "すでにあるファイルに手を入れる変更が 70% 以上",
-    "builder": "新しいファイルを作る変更が 40% 以上",
-    "integrator": "取り込み（merge）が本人の commit の 3 分の 1 以上（20 回以上）",
+    "tests_with_changes": "テストも一緒に変えた変更の割合が 30% 以上のとき",
+    "tests_apart": "テストも一緒に変えた変更の割合が 5% 以下のとき",
+    "fix_with_tests": "直しの変更のうちテストも変えたものが 50% 以上で、直しが 20 件以上のとき",
+    "broad_areas": "20% 以上を占める区分が 3 つ以上のとき",
+    "deep_area": "1 つの区分（画面・サーバー側の処理・データ・基盤・監視）が 70% 以上のとき",
+    "steady_flow": "2 日以内の間隔が 80% 以上、30 日以上の間隔が 2% 以下のとき",
+    "focus_and_pause": "2 日以内の間隔が 60% 以上、30 日以上の間隔が 5% 以上のとき",
+    "maintainer": "すでにあるファイルに手を入れる変更が 70% 以上のとき",
+    "builder": "新しいファイルを作る変更が 40% 以上のとき",
+    "integrator": "取り込み（merge）が本人の commit の 3 分の 1 以上で、20 回以上のとき",
 }
 
 HYPOTHESES: dict[str, str] = {
@@ -108,8 +108,8 @@ def _strength(n: int) -> str:
 def _line(key: str, basis: str, n: int, **names: str) -> list[str]:
     return [
         f"- {HYPOTHESES[key].format(**names)}"
-        f"（根拠: {basis}。確からしさ: {_strength(n)}。目安: {THRESHOLDS[key]}）",
-        f"  - 確かめる問い: {QUESTIONS[key].format(**names)}",
+        f"（根拠は、{basis}確からしさは、{_strength(n)}です。目安は、{THRESHOLDS[key]}です。）",
+        f"  - 確認したいこと: {QUESTIONS[key].format(**names)}",
     ]
 
 
@@ -121,7 +121,7 @@ def _tests(report: dict[str, Any]) -> list[str]:
     share, n = _value(touch), _int(touch.get("sample_size"))
     lines: list[str] = []
     if share is not None and n is not None and n >= MIN_N:
-        basis = f"テストも一緒に変えた変更が {n} 件のうち {touch.get('test_touch')} 件（{_percent(share)}%）"
+        basis = f"テストも一緒に変えた変更が {n} 件のうち {touch.get('test_touch')} 件（{_percent(share)}%）です。"
         if share >= Decimal("0.30"):
             lines += _line("tests_with_changes", basis, n)
         elif share <= Decimal("0.05"):
@@ -131,7 +131,7 @@ def _tests(report: dict[str, Any]) -> list[str]:
     if pairing.get("kind") == "observed" and fixes and fixes >= MIN_N and with_test is not None:
         share = Decimal(with_test) / Decimal(fixes)
         if share >= Decimal("0.5"):
-            basis = f"直しの変更 {fixes} 件のうち、テストも変えたものが {with_test} 件（{_percent(share)}%）"
+            basis = f"直しの変更 {fixes} 件のうち、テストも変えたものが {with_test} 件（{_percent(share)}%）です。"
             lines += _line("fix_with_tests", basis, fixes)
     return lines
 
@@ -148,12 +148,12 @@ def _areas(report: dict[str, Any]) -> list[str]:
     deep = [area for area in DEEP_AREAS if values[area] >= Decimal("0.70")]
     if deep:
         area = deep[0]
-        basis = f"{PLACE_NAMES[area]}に触れた変更が {n} 件のうち {_percent(values[area])}%"
+        basis = f"{PLACE_NAMES[area]}に触れた変更が {n} 件のうち {_percent(values[area])}% です。"
         return _line("deep_area", basis, n, area=PLACE_NAMES[area])
     broad = [area for area in NAMED_AREAS if values[area] >= Decimal("0.20")]
     if len(broad) >= 3:
         names = "・".join(f"{PLACE_NAMES[area]} {_percent(values[area])}%" for area in broad)
-        return _line("broad_areas", f"{n} 件のうち {names}", n)
+        return _line("broad_areas", f"{n} 件のうち、{names} です。", n)
     return []
 
 
@@ -163,7 +163,7 @@ def _rhythm(report: dict[str, Any]) -> list[str]:
     b, g, n = _value(burst), _value(long), _int(burst.get("sample_size"))
     if rhythm.get("kind") != "observed" or b is None or g is None or n is None or n < MIN_N:
         return []
-    basis = f"間隔 {n} 回のうち、2 日以内が {_percent(b)}%、30 日以上が {_percent(g)}%"
+    basis = f"間隔 {n} 回のうち、2 日以内が {_percent(b)}%、30 日以上が {_percent(g)}% です。"
     if b >= Decimal("0.80") and g <= Decimal("0.02"):
         return _line("steady_flow", basis, n)
     if b >= Decimal("0.60") and g >= Decimal("0.05"):
@@ -179,10 +179,10 @@ def _work(report: dict[str, Any]) -> list[str]:
         return []
     m, c = _value(modify), _value(create)
     if m is not None and m >= Decimal("0.70"):
-        basis = f"すでにあるファイルに手を入れる変更が {n} 件のうち {modify.get('numerator')} 件（{_percent(m)}%）"
+        basis = f"すでにあるファイルに手を入れる変更が {n} 件のうち {modify.get('numerator')} 件（{_percent(m)}%）です。"
         return _line("maintainer", basis, n)
     if c is not None and c >= Decimal("0.40"):
-        basis = f"新しいファイルを作る変更が {n} 件のうち {create.get('numerator')} 件（{_percent(c)}%）"
+        basis = f"新しいファイルを作る変更が {n} 件のうち {create.get('numerator')} 件（{_percent(c)}%）です。"
         return _line("builder", basis, n)
     return []
 
@@ -199,7 +199,7 @@ def _integration(report: dict[str, Any]) -> list[str]:
     merges, n = _int(share.get("count")), _int(share.get("sample_size"))
     if merges is None or n is None or merges < 20 or merges * 3 < n:
         return []
-    basis = f"取り込み（merge）が本人の commit {n} 件のうち {merges} 件（{_percent(Decimal(merges) / Decimal(n))}%）"
+    basis = f"取り込み（merge）が本人の commit {n} 件のうち {merges} 件（{_percent(Decimal(merges) / Decimal(n))}%）です。"
     return _line("integrator", basis, n)
 
 

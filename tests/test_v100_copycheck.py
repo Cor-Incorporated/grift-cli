@@ -127,7 +127,7 @@ def test_replayed_commits_leave_the_counts_and_are_shown(tmp_path: Path) -> None
     assert row["person_commits"] == 0
     markdown = (out / "me.md").read_text(encoding="utf-8")
     assert (
-        "copied: あなたの変更のうち 5 件が、ほかの人の変更と同じ差分でした（比べた相手: ほかのプロジェクト、--parent-repo）"
+        "copied: あなたの変更のうち 5 件が、ほかの人の変更と同じ差分でした（比べた相手は、ほかのプロジェクト、--parent-repoです）"
         in markdown
     )
     assert "最初の変更（2026-10-01）より前の日付の変更が 4 件あります" in markdown

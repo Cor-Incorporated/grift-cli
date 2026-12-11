@@ -22,19 +22,21 @@ HEADING_USE = "## この記録の使い方（本人向け）"
 HEADING_COORDINATION = "### レビューと課題の記録"
 
 USE_REVIEW = (
-    "- 振り返り: 「進め方」の文は、件数と期間がそろった事実だけです。自分の記憶と照らし、"
+    "- 振り返りに使うなら、「進め方」の文は、件数と期間がそろった事実だけです。自分の記憶と照らし、"
     "足りない仕事を書き足してください。"
 )
 USE_CAREER = (
-    "- 経歴の要約: 「根拠」の表の行は、数えたもの・件数・期間がそろっています。"
+    "- 経歴を要約するなら、「根拠」の表の行は、数えたもの・件数・期間がそろっています。"
     "職務経歴書や自己紹介の数字に、そのまま写せます。"
 )
-USE_INTERVIEW = "- 評価や昇進の面談の前: 「面談で確かめたいこと」を、自分への問いとして読めます。"
+USE_INTERVIEW = (
+    "- 評価や昇進の面談の前なら、「面談で確認したいこと」を、自分への問いとして読めます。"
+)
 USE_SHARE = (
-    "- 共有するとき: 見せる範囲は `--disclosure-level` で選びます。選んだ範囲と使い方の条件は、"
+    "- 共有するときは、見せる範囲を `--disclosure-level` で選びます。選んだ範囲と使い方の条件は、"
     "末尾の「共有するときの条件」と JSON の `usage_terms` に残ります。"
 )
-CAREER_DRAFT = "- 経歴の要約の下書き（事実だけ）: {end} までの記録について、{lead}"
+CAREER_DRAFT = "- 経歴の要約の下書きです（事実だけ）。{end} までの記録について、{lead}"
 
 REVIEW_SENTENCE = (
     "渡された forge の記録には、自分が書いたレビューのイベントが {events} 件あり、"
@@ -57,7 +59,7 @@ def _count(node: Any) -> int | None:
 def _period(report: dict[str, Any]) -> str:
     window = (report.get("input_coverage") or {}).get("event_window") or {}
     if window.get("start") and window.get("end"):
-        return f"（記録の期間: {window['start']}〜{window['end']}）"
+        return f"（記録の期間は {window['start']}〜{window['end']} です）"
     return ""
 
 

@@ -90,8 +90,8 @@ def test_every_line_names_its_evidence() -> None:
     found = evaluate(_summary(production_commits=40, densest_30d_production=30))
     lines = patterns.pattern_lines(found, "### x")
     assert lines[0] == "### x"
-    assert "根拠:" in lines[2] and "確からしさ:" in lines[2] and "目安:" in lines[2]
-    assert lines[3].startswith("  - 確かめる問い:")
+    assert "根拠は、" in lines[2] and "確からしさは、" in lines[2] and "目安は、" in lines[2]
+    assert lines[3].startswith("  - 確認したいこと:")
 
 
 def test_wording_reads_as_tendencies_and_passes_the_vocabulary_gates() -> None:

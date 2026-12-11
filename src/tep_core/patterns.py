@@ -94,22 +94,22 @@ def thresholds_text(t: Thresholds = DEFAULT) -> dict[str, str]:
     return {
         "area_with_tests": (
             f"その領域の変更が {t.area_min} 件以上で本人の変更の {_pct(t.area_share)}% 以上、"
-            f"そのうちテストも変えた割合が {_pct(t.area_test_share)}% 以上"
+            f"そのうちテストも変えた割合が {_pct(t.area_test_share)}% 以上のとき"
         ),
         "docs_steward": (
             f"文書だけの変更が {t.docs_min} 件以上で本人の変更の {_pct(t.docs_share)}% 以上、"
-            f"文書を直した月が {t.docs_months} か月以上"
+            f"文書を直した月が {t.docs_months} か月以上のとき"
         ),
         "sprint": (
             f"本番の変更が {t.sprint_min} 件以上で、その {_pct(t.sprint_share)}% 以上が"
-            "いちばん密な 30 日に集まっている"
+            "いちばん密な 30 日に集まっているとき"
         ),
         "steady_maintenance": (
             f"変更が {t.steady_min} 件以上、最初と最後が {t.steady_span_months} か月以上離れ、"
-            f"その間の月の {_pct(t.steady_active_share)}% 以上で変更している"
+            f"その間の月の {_pct(t.steady_active_share)}% 以上で変更しているとき"
         ),
         "integrator": (
-            f"取り込み（merge）が {t.merge_min} 回以上で、本人の commit の 3 分の 1 以上"
+            f"取り込み（merge）が {t.merge_min} 回以上で、本人の commit の 3 分の 1 以上のとき"
         ),
     }
 
@@ -284,6 +284,21 @@ def _sentence(item: dict[str, Any], area: str) -> tuple[str, str]:
     )
 
 
+def evidence_sentence(key: str, evidence: str) -> str:
+    """The recorded evidence closed as a sentence, for the Markdown only.
+
+    `evidence` is stored as it is in person-v1, and `grift verify` compares person-v1 as
+    text, so the stored string must stay what 1.0.0a1 wrote; the closing is added here.
+    """
+
+    if key == "sprint" and evidence.endswith("集まっている"):
+        return f"{evidence.removesuffix('集まっている')}集まっています。"
+    head, middle, count = evidence.rpartition("で変更、変更 ")
+    if key == "steady_maintenance" and middle:
+        return f"{head}で変更があり、変更は {count}です。"
+    return f"{evidence}です。"
+
+
 def pattern_lines(
     found: list[dict[str, Any]],
     heading: str,
@@ -300,9 +315,9 @@ def pattern_lines(
         strength = "中くらい" if item["n"] >= 100 else "弱い"
         sentence, when = _sentence(item, area)
         lines += [
-            f"- {sentence}（根拠: {item['evidence']}。{when}"
-            f"確からしさ: {strength}。目安: {texts[item['key']]}）",
-            f"  - 確かめる問い: {QUESTIONS[item['key']].format(area=area)}",
+            f"- {sentence}（根拠は、{evidence_sentence(item['key'], item['evidence'])}{when}"
+            f"確からしさは、{strength}です。目安は、{texts[item['key']]}です。）",
+            f"  - 確認したいこと: {QUESTIONS[item['key']].format(area=area)}",
         ]
     for key, reason in cannot_judge or []:
         lines.append(f"- {PATTERN_NAMES[key]}は、{reason}。")
@@ -319,6 +334,7 @@ __all__ = [
     "QUESTIONS",
     "Thresholds",
     "evaluate",
+    "evidence_sentence",
     "pattern_lines",
     "period_reasons",
     "thresholds_text",

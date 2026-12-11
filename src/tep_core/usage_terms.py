@@ -106,16 +106,16 @@ SECTION_NAMES_JA = {
 PERMITTED_USE_NAMES_JA = {
     "self_review": "本人の振り返り",
     "career_summary": "経歴の要約の材料",
-    "interview_questions": "面談で確かめたいことの材料",
+    "interview_questions": "面談で確認したいことの材料",
     "recipient_verification": "受け取った人による再計算（`grift verify`）",
 }
 PROHIBITED_USE_NAMES_JA = {
-    "negative_reading_of_absence": "記録にないことを、実績がないことと読む",
-    "single_threshold_cutoff": "1 つの数字だけで足切りする",
-    "negative_reading_of_declaration": "AI 利用の申告の有無を、悪い材料として読む",
-    "profiling_without_consent": "本人の同意なしに、人物像を作る",
-    "continuous_monitoring": "組織の人を継続して比べる、監視に使う",
-    "weighting_or_conversion": "数字に重みを付ける、点に換算する",
+    "negative_reading_of_absence": "記録にないことを、実績がないことと読むこと",
+    "single_threshold_cutoff": "1 つの数字だけで足切りすること",
+    "negative_reading_of_declaration": "AI 利用の申告の有無を、悪い材料として読むこと",
+    "profiling_without_consent": "本人の同意なしに、人物像を作ること",
+    "continuous_monitoring": "組織の人を継続して比べること、監視に使うこと",
+    "weighting_or_conversion": "数字に重みを付けること、点に換算すること",
 }
 
 
@@ -130,7 +130,8 @@ def usage_terms_lines(report: dict[str, Any]) -> list[str]:
         return []
     level = terms.get("disclosure_level")
     shown = _names(terms.get("markdown_sections") or [], SECTION_NAMES_JA)
-    withheld = _names(terms.get("withheld_from_markdown") or [], SECTION_NAMES_JA) or "なし"
+    withheld = _names(terms.get("withheld_from_markdown") or [], SECTION_NAMES_JA)
+    withheld_text = f"{withheld}です。" if withheld else "ありません。"
     prohibited = "、".join(
         f"{PROHIBITED_USE_NAMES_JA.get(str(row.get('id')), str(row.get('id')))}"
         f"（利用規範 {row.get('norms_article')} 条）"
@@ -139,11 +140,12 @@ def usage_terms_lines(report: dict[str, Any]) -> list[str]:
     )
     return [
         "## 共有するときの条件",
-        f"- 開示レベル: {level}（この Markdown に出した観測: {shown}。出していない観測: {withheld}）",
+        f"- 開示レベルは {level} です。この Markdown に出した観測は、{shown}です。"
+        f"出していない観測は、{withheld_text}",
         "- JSON には、開示レベルにかかわらずすべての観測が残ります。`grift verify` が JSON を計算し直すためです。"
         "JSON を渡すのは、全部を読んでよい相手だけにしてください。",
-        f"- 使ってよい使い方: {_names(terms.get('permitted_uses') or [], PERMITTED_USE_NAMES_JA)}",
-        f"- 使ってはいけない使い方（{terms.get('norms_ref')}）: {prohibited}",
+        f"- 使ってよい使い方は、{_names(terms.get('permitted_uses') or [], PERMITTED_USE_NAMES_JA)}です。",
+        f"- 使ってはいけない使い方は、{prohibited}です（{terms.get('norms_ref')}）。",
         "- この条件は、レポートに書いた宣言です。共有したあとの使い方を技術では止められません。"
         "JSON の `usage_terms` に残すのは、どの条件で渡したかを見える形にするためです。",
         "",

@@ -67,7 +67,7 @@ def test_consented_markdown_is_the_summary_alone(setup: tuple[Path, Path, Path])
     text = _cli(_actor(repo, consented, "--format", "md"))
     assert text.startswith("# `alice` の記録から見える進め方")
     assert "## この記録の使い方（本人向け）" in text
-    assert "## 面談で確かめたいこと" in text
+    assert "## 面談で確認したいこと" in text
     assert "## 共有するときの条件" in text
     assert SUMMARY_DETAIL_HEADING in text
     assert TECHNICAL not in text

@@ -97,8 +97,8 @@ Your person-facing summary is printed as Markdown. Here is the top of it for a m
 
 ### my-app で見られる傾向
 
-- 間を空けずに、定期的に手入れを続けてきたように見えます。（根拠: 2024-01〜2025-11 の 23 か月のうち 23 か月（100%）で変更、変更 58 件。根拠になった変更は 2024-01-05〜2025-11-06、そのうち直近 1 年（2024-11-13〜2025-11-12）に 31 件（53%）。確からしさ: 弱い。目安: 変更が 20 件以上、最初と最後が 12 か月以上離れ、その間の月の 50% 以上で変更している）
-  - 確かめる問い: 手入れを続ける中で、優先して直したのはどんなことでしたか。
+- 間を空けずに、定期的に手入れを続けてきたように見えます。（根拠は、2024-01〜2025-11 の 23 か月のうち 23 か月（100%）で変更があり、変更は 58 件です。根拠になった変更は 2024-01-05〜2025-11-06、そのうち直近 1 年（2024-11-13〜2025-11-12）に 31 件（53%）。確からしさは、弱いです。目安は、変更が 20 件以上、最初と最後が 12 か月以上離れ、その間の月の 50% 以上で変更しているときです。）
+  - 確認したいこと: 手入れを続ける中で、優先して直したのはどんなことでしたか。
 ```
 
 The columns of the table:
@@ -130,7 +130,7 @@ Each project's section holds:
 | 進め方, how you work | Work areas, pace of change, how tests are added and how you took part, as sentences with counts | A draft for your résumé |
 | この記録から推定される特性（仮説）, trait hypotheses | Hypotheses read from single numbers, with questions to confirm | Prepare for likely interview questions |
 | この記録では見えないこと, what the record cannot show | Reviews, design, work outside git | Add the work outside the record in your own words |
-| 面談で確かめたいこと, questions for an interview | A list of questions | Practise for the interview |
+| 面談で確認したいこと, questions for an interview | A list of questions | Practise for the interview |
 | 数字の読み方と限界, reading the numbers | How things were counted and what moves the numbers | Avoid misreading the numbers |
 | 根拠, evidence | What was counted, how many and over which period | Where the numbers on your résumé come from |
 | 共有するときの条件, conditions for sharing | What was shown, and the permitted and prohibited uses | Tell the recipient the conditions of use |

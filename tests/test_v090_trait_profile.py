@@ -275,7 +275,7 @@ def test_claimed_actor_questions_follow_the_table_order(runs) -> None:
     section = _section(runs["claimed_md"])
     report = json.loads(runs["claimed_json"])
     unit = report["verification_profile"]["test_type_distribution"]["values"]["unit"]
-    questions = re.findall(r"^\d+\. (.+)$", section.split("## 面談で確かめたいこと", 1)[1], re.M)
+    questions = re.findall(r"^\d+\. (.+)$", section.split(tables.HEADINGS["questions"], 1)[1], re.M)
     assert questions[:3] == [
         _render("ask_outside", place="サーバー側の処理"),
         tables.QUESTIONS["ask_rhythm_steady"],
@@ -357,7 +357,7 @@ def test_sentences_need_a_claimed_identity_and_a_consent_record(
     assert tables.NOT_SHOWN_TEMPLATE.format(reason=tables.NOT_SHOWN[reason]) in section, section[
         :400
     ]
-    for text in (tables.SENTENCES["rhythm_steady"], "いちばん多いのは", "## 面談で確かめたいこと"):
+    for text in (tables.SENTENCES["rhythm_steady"], "いちばん多いのは", tables.HEADINGS["questions"]):
         assert text not in section, (key, text)
 
 
@@ -366,7 +366,7 @@ def test_collection_output_carries_no_sentences(runs) -> None:
     for phrase in (
         "この記録から見える進め方",
         "いちばん多いのは",
-        "面談で確かめたいこと",
+        tables.HEADINGS["questions"].removeprefix("## "),
         "進め方です",
     ):
         assert phrase not in runs["collection"], phrase
@@ -449,7 +449,7 @@ def test_alignment_lists_overlaps_and_questions_without_counting_them(runs) -> N
     ]
     overlap = section.split("## 要望と記録が重なっている点", 1)[1].split("## ", 1)[0]
     assert "| サーバー側の処理 | 記録の変更 30 件のうち 15 件 |" in overlap
-    asks = section.split("## 面談で確かめたい点", 1)[1].split("## ", 1)[0]
+    asks = section.split(tables.HEADINGS["align_questions"], 1)[1].split("## ", 1)[0]
     assert tables.ALIGNMENT_TEXTS["zero_note"] in asks
     assert _render("ask_zero_places", places="データベースの定義") in asks
     assert _render("ask_zero_tests", types="E2E テスト") in asks
@@ -566,7 +566,8 @@ def test_a_shallow_clone_gets_the_reason_instead_of_sentences(tmp_path: Path) ->
     assert report["role_profile"].get("reason") == "history_incomplete"
     reason = tables.NOT_SHOWN["shallow_history"]
     assert tables.NOT_SHOWN_SHALLOW_TEMPLATE.format(reason=reason) in section
-    for text in ("いちばん多いのは", "数えた範囲", tables.HEADINGS["questions"]):
+    scope = tables.SECTION_TEXTS["record_scope"].split("{end}")[0].removeprefix("- ")
+    for text in ("いちばん多いのは", scope, tables.HEADINGS["questions"]):
         assert text not in section, text
 
 
