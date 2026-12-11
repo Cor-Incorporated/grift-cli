@@ -43,7 +43,7 @@ def _project(path: Path, *, mine: int, theirs: int, start_day: int = 1) -> Path:
             date=f"2025-02-{(start_day + index) % 27 + 1:02d}",
             message=f"feat: {index}",
             filename=name,
-            name="Kousuke Terada",
+            name="Hanako Example",
         )
     for index in range(theirs):
         commit(
@@ -89,7 +89,7 @@ def test_person_document_matches_the_project_reports(
     text = "\n".join(path.read_text(encoding="utf-8") for path in out.rglob("*") if path.is_file())
     assert OTHER not in text and "Someone Else" not in text and EMAIL not in text
     markdown = (out / "me.md").read_text(encoding="utf-8")
-    assert markdown.startswith("# `kousuke-terada` の記録（2 つのプロジェクト）")
+    assert markdown.startswith("# `hanako-example` の記録（2 つのプロジェクト）")
     assert "## プロジェクトをまたいだ記録（横軸）" in markdown
     assert "| alpha | py | 24 / 29 |" in markdown
 

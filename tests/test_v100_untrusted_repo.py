@@ -58,7 +58,7 @@ def test_grift_me_all_runs_no_command_of_a_found_repository(tmp_path: Path) -> N
                 date=f"2025-0{index + 1}-10",
                 message=f"feat: {name} {index}",
                 filename=f"src/{name}_{index}.py",
-                name="Kousuke Terada",
+                name="Hanako Example",
             )
         _trap(repo, marker)
     code, _out, err = _run(

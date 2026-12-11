@@ -150,7 +150,7 @@ def _project(path: Path, months: list[str]) -> Path:
             date=f"{month}-15",
             message=f"feat: {index}",
             filename=f"src/mod_{index}.py",
-            name="Kousuke Terada",
+            name="Hanako Example",
         )
     return repo
 

@@ -22,7 +22,7 @@ from tep_core.identity_init import author_name_for_emails, derive_canonical_id_f
 
 def _repo(tmp_path: Path) -> Path:
     repo = init_repo(tmp_path / "repo")
-    for day, name in ((1, "Kousuke Terada"), (2, "Kousuke Terada"), (3, "k.terada")):
+    for day, name in ((1, "Hanako Example"), (2, "Hanako Example"), (3, "h.example")):
         commit(
             repo,
             email="company@example.com",
@@ -35,13 +35,13 @@ def _repo(tmp_path: Path) -> Path:
 
 def test_author_name_is_the_most_frequent_name_for_the_email(tmp_path: Path) -> None:
     repo = _repo(tmp_path)
-    assert author_name_for_emails(repo, ["Company@Example.com"]) == "Kousuke Terada"
+    assert author_name_for_emails(repo, ["Company@Example.com"]) == "Hanako Example"
     assert author_name_for_emails(repo, ["nobody@example.com"]) is None
 
 
 def test_id_from_name_uses_the_actor_table_slug() -> None:
-    assert derive_canonical_id_from_name("Kousuke Terada") == slug_author("Kousuke Terada")
-    assert derive_canonical_id_from_name("Kousuke Terada") == "kousuke-terada"
+    assert derive_canonical_id_from_name("Hanako Example") == slug_author("Hanako Example")
+    assert derive_canonical_id_from_name("Hanako Example") == "hanako-example"
     assert derive_canonical_id_from_name("   ") is None
 
 
@@ -54,8 +54,8 @@ def test_init_takes_the_id_from_the_author_name(
         ["identity", "--init", "--out", str(out), "--email", "company@example.com", str(repo)]
     )
     assert rc == 0
-    assert load_identity(out).actors[0].canonical_id == "kousuke-terada"
-    assert "kousuke-terada" in capsys.readouterr().err
+    assert load_identity(out).actors[0].canonical_id == "hanako-example"
+    assert "hanako-example" in capsys.readouterr().err
 
 
 def test_init_falls_back_to_the_local_part_without_history(tmp_path: Path) -> None:

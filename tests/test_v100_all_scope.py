@@ -44,7 +44,7 @@ def _project(path: Path, count: int, *, email: str = EMAIL) -> Path:
             date=f"2025-{index + 1:02d}-10",
             message=f"feat: {path.name} {index}",
             filename=f"src/{path.name}_{index}.py",
-            name="Kousuke Terada" if email == EMAIL else "Someone Else",
+            name="Hanako Example" if email == EMAIL else "Someone Else",
         )
     return repo
 
