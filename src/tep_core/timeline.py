@@ -14,7 +14,8 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
-from tep_core.gitutil import _run_git
+from tep_core.gitutil import GitError, _run_git, read_name_status, read_numstat
+from tep_core.granularity import summarize_granularity
 from tep_core.identity import email_identity_sha256, normalize_email
 from tep_core.path_surface import classify_surface
 from tep_core.paths import is_prod_path, is_test_path
@@ -65,6 +66,7 @@ def records_by_email(
     `since`..`until` (inclusive) are read, as `grift actor` and `grift repo` cut them.
     """
 
+    resolved = resolve_revision(repo, rev)
     output = _run_git(
         repo,
         [
@@ -73,10 +75,18 @@ def records_by_email(
             "--reverse",
             "--format=%x1e%H%x00%ae%x00%at%x00%s",
             "--name-only",
-            resolve_revision(repo, rev),
+            resolved,
             "--",
         ],
     )
+    try:
+        numstat_by_sha = read_numstat(repo, resolved)
+    except GitError:
+        numstat_by_sha = {}
+    try:
+        statuses_by_sha = read_name_status(repo, resolved)
+    except GitError:
+        statuses_by_sha = {}
     grouped: dict[str, list[dict[str, Any]]] = {}
     for chunk in output.split("\x1e")[1:]:
         head, _, body = chunk.partition("\n")
@@ -88,17 +98,25 @@ def records_by_email(
         day = _utc_day(when)
         if not files or not _in_range(day, until, since):
             continue
-        grouped.setdefault(normalize_email(email), []).append(
-            {
-                "sha": sha,
-                "day": day,
-                "production": any(is_prod_path(path) for path in files),
-                "test": any(is_test_path(path) for path in files),
-                "docs_only": all(classify_surface(path) == "docs" for path in files),
-                "fix": is_corrective_subject(subject),
-                "areas": _areas(files),
-            }
-        )
+        record: dict[str, Any] = {
+            "sha": sha,
+            "day": day,
+            "production": any(is_prod_path(path) for path in files),
+            "test": any(is_test_path(path) for path in files),
+            "docs_only": all(classify_surface(path) == "docs" for path in files),
+            "fix": is_corrective_subject(subject),
+            "areas": _areas(files),
+            "files_changed": len(files),
+        }
+        if sha in numstat_by_sha:
+            record["lines_changed"] = sum(
+                added + deleted for _path, added, deleted in numstat_by_sha[sha]
+            )
+        if sha in statuses_by_sha:
+            statuses = set(statuses_by_sha[sha])
+            record["has_new_file"] = bool(statuses & {"A", "C"})
+            record["has_modify_existing"] = bool(statuses & {"M", "D"})
+        grouped.setdefault(normalize_email(email), []).append(record)
     return grouped
 
 
@@ -277,12 +295,14 @@ def summarize(
         "span_months": _months_between(min(days), max(days)),
         "production_commits": len(production_days),
         "production_with_tests": sum(1 for r in records if r["production"] and r["test"]),
+        "test_only_commits": sum(1 for r in records if not r["production"] and r["test"]),
         "densest_30d_production": densest,
         "docs_only_commits": len(docs_days),
         "docs_months": len({day[:7] for day in docs_days}),
         "fix_commits": sum(1 for record in records if record["fix"]),
         "area_commits": _area_counts(records, with_tests=False),
         "area_with_tests": _area_counts(records, with_tests=True),
+        "change_granularity": summarize_granularity(records),
         "support": support,
     }
     if merge_days is not None:

@@ -83,7 +83,7 @@ def _surface(**shares: float) -> dict:
 
 def test_area_hypotheses() -> None:
     deep = _text(_report(surface_profile=_surface(backend=0.70, docs=0.30)))
-    assert "サーバー側の処理を深く担ってきた傾向" in deep
+    assert "[単一観測] サーバー側の処理領域への集中変更" in deep
     assert hyp.HYPOTHESES["broad_areas"] not in deep
     broad = _text(_report(surface_profile=_surface(backend=0.3, frontend=0.2, docs=0.2)))
     assert hyp.HYPOTHESES["broad_areas"] in broad
@@ -117,11 +117,15 @@ def test_every_line_names_its_evidence_strength_and_question() -> None:
     assert lines[0] == HEADING
     bullets = [line for line in lines if line.startswith("- ")]
     assert len(bullets) == 2
-    for bullet in bullets:
-        assert "根拠は、" in bullet and "確からしさは、" in bullet and "目安は、" in bullet
-    assert "確からしさは、中くらいです" in bullets[0]  # n=150
-    assert "確からしさは、弱いです" in bullets[1]  # n=30
-    assert sum(1 for line in lines if line.startswith("  - 確認したいこと:")) == 2
+    evidence_lines = [line for line in lines if line.startswith("  - 根拠: ")]
+    strength_lines = [line for line in lines if line.startswith("  - 統計確度: ")]
+    question_lines = [line for line in lines if line.startswith("  - 確認観点: ")]
+    assert len(evidence_lines) == 2
+    assert len(strength_lines) == 2
+    assert len(question_lines) == 2
+    assert "中（n=150, n>=100）" in strength_lines[0]
+    assert "低（n=30, n<100）" in strength_lines[1]
+    assert all(" / 判定条件: " in line for line in strength_lines)
     assert "強い" not in "\n".join(lines)
 
 

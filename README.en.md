@@ -54,14 +54,14 @@ git config user.email
 The easiest way is [uv](https://docs.astral.sh/uv/), a tool that installs Python command-line tools. If you do not have uv yet, follow [uv's installation guide](https://docs.astral.sh/uv/getting-started/installation/) first.
 
 ```bash
-uv tool install grift-cli==1.0.0a1
+uv tool install grift-cli==1.0.2a1
 grift --version
 ```
 
-It is installed when this prints `grift 1.0.0a1`.
+It is installed when this prints `grift 1.0.2a1`.
 
-- 1.0.0a1 is the alpha of 1.0.0, a version published for trying out before the final release. Without `==1.0.0a1` you get the previous stable release (0.9.6).
-- Without uv, `pipx install grift-cli==1.0.0a1`, or `pip install grift-cli==1.0.0a1` inside a virtual environment, works the same.
+- 1.0.2a1 is a pre-release of the 1.0.0 line. Without `==1.0.2a1` you get the previous stable release (0.9.6).
+- Without uv, `pipx install grift-cli==1.0.2a1`, or `pip install grift-cli==1.0.2a1` inside a virtual environment, works the same.
 - **`pip install grift` installs a different library.** This tool's package name is `grift-cli`.
 - If your shell cannot find `grift`, run `uv tool update-shell` (or `pipx ensurepath` with pipx) and open a new terminal.
 
@@ -91,14 +91,16 @@ If the emails and counts are yours, type `yes` and press Enter. This attaches yo
 Your person-facing summary is printed as Markdown. Here is the top of it for a made-up person (Hanako Example) in a made-up repository `my-app`:
 
 ```markdown
-| プロジェクト | 主な言語 | あなたの変更 / 全体 | 担った領域（あなた / 全体） | 期間 | 本番の変更にテストも添えた割合 | 取り込み方 |
-|---|---|---:|---|---|---|---|
-| my-app | py | 58 / 81 | サーバー側の処理 28 / 51・テスト 23 / 23・文書 7 / 7 | 2024-01〜2025-11 | 0%（28 件のうち 0 件） | 履歴が一直線 |
+| プロジェクト | 主な言語 | あなたの変更 / 全体 | 担った領域（あなた / 全体） | 期間 | テスト併修（同一コミット） | 単独テスト変更 | 変更粒度（行数/ファイル数 中央値） | 取り込み方 |
+|---|---|---:|---|---|---|---|---|---|
+| my-app | py | 58 / 81 | サーバー側の処理 28 / 51・テスト 23 / 23・文書 7 / 7 | 2024-01〜2025-11 | 0%（0/28 件） | 23 件 | 18 行（IQR 12） / 2 ファイル（IQR 1） | 履歴が一直線 |
 
 ### my-app で見られる傾向
 
-- 間を空けずに、定期的に手入れを続けてきたように見えます。（根拠は、2024-01〜2025-11 の 23 か月のうち 23 か月（100%）で変更があり、変更は 58 件です。根拠になった変更は 2024-01-05〜2025-11-06、そのうち直近 1 年（2024-11-13〜2025-11-12）に 31 件（53%）。確からしさは、弱いです。目安は、変更が 20 件以上、最初と最後が 12 か月以上離れ、その間の月の 50% 以上で変更しているときです。）
-  - 確認したいこと: 手入れを続ける中で、優先して直したのはどんなことでしたか。
+- [複合観測] 長期・定期的な継続保守
+  - 根拠: 2024-01〜2025-11 の 23 か月のうち 23 か月（100%）で変更、変更 58 件 / 対象期間: 2024-01-05〜2025-11-06 / 直近1年（2024-11-13〜2025-11-12）: 31/58 件（53%）
+  - 統計確度: 低（n=58, n<100） / 判定条件: 変更 ≥ 20 件、期間 ≥ 12 か月、活動月比率 ≥ 50%
+  - 確認観点: 長期保守の中で優先していた品質維持・リファクタリングの方針
 ```
 
 The columns of the table:
@@ -107,10 +109,12 @@ The columns of the table:
 |---|---|
 | あなたの変更 / 全体 (your changes / all) | Your commits, and all commits in the repository |
 | 担った領域 (areas you worked in) | Commits per place in the code (server side, frontend, tests, docs and so on). Each file counts in one place |
-| 本番の変更にテストも添えた割合 (production changes with tests) | Of the commits that changed production code (anything but tests, docs and configuration), the share that also changed tests in the same commit. The person in the example wrote features and their tests in separate commits, so it is 0% |
-| 取り込み方 (how changes are taken in) | How the repository took changes in over its last year: merge commits, squash through the GitHub web interface, or a straight line. The integrator tendency is judged only in repositories that keep merge commits |
+| テスト併修（同一コミット） (same-commit test co-change) | Share and count of production-code commits that also changed tests in the same commit (rate omitted below n=20) |
+| 単独テスト変更 (test-only commits) | Commits that touched test files only (`test_only`), separating split-commit testing workflows from missing tests |
+| 変更粒度（行数/ファイル数 中央値） (change granularity) | Median and IQR of lines changed and files changed per commit (omitted below n=20) |
+| 取り込み方 (how changes are taken in) | How the repository took changes in over its last year: merge commits, squash through the GitHub web interface, or a straight line. The integrator observation is judged only in repositories that keep merge commits |
 
-The "見られる傾向" (tendencies) combine two or three numbers into a way of working. They are never a verdict: each comes with the numbers used, a confidence (弱い, weak, when fewer than 100 items were counted), the threshold, and a question to confirm in an interview. A tendency with no supporting change in the last year is written in the past ("there seems to have been a period when…").
+The "見られる傾向" (composite observations) combine two or three metrics against fixed thresholds. They are structured factsheet items without hedging prose or person-typing labels: each lists its numerator/denominator, statistical confidence (`低` for n<100, `中` for n>=100), threshold condition, and a neutral confirmation viewpoint. Items with zero supporting commits in the recent window append `（過去期間の記録 / 直近1年該当なし）`.
 
 The summary runs from top to bottom in this order (section names are in Japanese in the output):
 
@@ -294,7 +298,7 @@ steps:
   - uses: actions/setup-python@v5
     with:
       python-version: "3.12"
-  - uses: Cor-Incorporated/grift-cli@v1.0.0a1
+  - uses: Cor-Incorporated/grift-cli@v1.0.2a1
     with:
       scope: repo
       comment: false
@@ -331,7 +335,7 @@ docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/repo" grift-cli repo . --fo
 - [What verify guarantees, and what it does not](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/en/verify-guarantees.md): the scope of `grift verify`, laid out as an attack tree
 - [Decision tables for tendencies and trait hypotheses](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/en/trait-profile.md): which numbers produce which sentence
 - Output formats: [report-v1](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/en/report-schema.md), [export](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/en/export-schema.md), [identity](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/en/identity-schema.md); in Japanese: [report-v2](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/report-v2.md), [alignment](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/alignment-schema.md), [project](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/project-schema.md)
-- [Changelog](https://github.com/Cor-Incorporated/grift-cli/blob/main/CHANGELOG.md) (in Japanese) and [1.0.0a1 migration notes](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/en/migration-v100a1.md)
+- [Changelog](https://github.com/Cor-Incorporated/grift-cli/blob/main/CHANGELOG.md) (in Japanese) and [1.0.2a1 migration notes](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/en/migration-v102a1.md)
 
 Product site: [griftai.org](https://griftai.org) (Japanese).
 
@@ -353,7 +357,7 @@ MIT. See [LICENSE](https://github.com/Cor-Incorporated/grift-cli/blob/main/LICEN
 grift は、エンジニアが自分の仕事を、git に残った記録から根拠つきで説明するための CLI です。どんなコードを、どれくらい、テストで確かめながら変えてきたかを件数つきで取り出し、経歴書に添える要約と面談で話す材料を手元の PC だけで作ります。複数のプロジェクトをまとめて渡すと、プロジェクトをまたいだ記録と、プロジェクトごとの関わり方も出します。受け取った人は、同じ記録から計算し直して確かめられます。
 
 ```bash
-uv tool install grift-cli==1.0.0a1
+uv tool install grift-cli==1.0.2a1
 cd your-repo
 grift me
 ```

@@ -125,24 +125,20 @@ SENTENCES: dict[str, str] = {
     ),
 }
 
-# Interview questions in the actor report: in table order, at most
-# max_questions; rows that share an order are exclusive.
+# Neutral confirmation viewpoints in the actor report (renamed from interview questions in 1.0.2a1):
+# in table order, at most max_questions; rows that share an order are exclusive.
 QUESTIONS: dict[str, str] = {
     "ask_outside": (
-        "{place}のほかに、この記録の外でしている仕事はありますか"
-        "（別のリポジトリ、非公開の仕事、設計や運用など）。"
+        "{place}以外に本記録外で行っている業務範囲（別リポジトリ・非公開案件・設計・運用等）"
     ),
-    "ask_outside_plain": (
-        "この記録の外でしている仕事はありますか（別のリポジトリ、非公開の仕事、設計や運用など）。"
-    ),
-    "ask_rhythm_steady": "細かく分けて変更を出すのは、チームの決まりですか。自分のやり方ですか。",
-    "ask_rhythm_bursty": "続けて出す時期と、長く空く時期は、それぞれどんな仕事の区切りでしたか。",
-    "ask_fix_without_test": "直しの変更 {s} 件のうち、テストを変えなかった {u} 件はどんな場面でしたか。",
-    "ask_test_type": "{type}（{c} 件）はどんな場面で書いていますか。",
-    "ask_release": "リリースの印付け（{r} 回）はどこまで任されていましたか。",
+    "ask_outside_plain": ("本記録外で行っている業務範囲（別リポジトリ・非公開案件・設計・運用等）"),
+    "ask_rhythm_steady": "高頻度・小粒度コミットの運用背景（チーム規約由来か個人運用か）",
+    "ask_rhythm_bursty": "集中更新期と間隔が空いた期間の業務区切り・担当フェーズ",
+    "ask_fix_without_test": "テスト未併修の修正コミット（{u}/{s} 件）における検証手段（別コミット追加・手動確認等）",
+    "ask_test_type": "{type}（{c} 件）の適用対象とテスト方針",
+    "ask_release": "リリースタグ付与（{r} 回）に伴うリリース判定・承認プロセスの裁量範囲",
     "ask_unclassified": (
-        "「種類を分けられなかったファイル」に触れた変更（{k} 件）は、何のファイルでしたか"
-        "（決まりに入っていない拡張子のことがあります）。"
+        "未分類ファイル（{k} 件）の拡張子・用途（パス規則外の固有ファイル種別の有無）"
     ),
 }
 
@@ -261,6 +257,7 @@ PLAIN_REASONS: dict[str, str] = {
     "no_surface_share": "場所の割合が無いため",
     "tied_top_share": "割合がいちばん大きい場所が 2 つ以上あるため",
     "no_tendency_for_axis": "この項目には傾向を出さないため",
+    "withheld_by_disclosure_level": "開示レベル設定により非開示としたため",
 }
 PLAIN_REASON_FALLBACK = "この記録の数え方では測れないため（記録の上の理由は `{reason}`）"
 
@@ -358,13 +355,13 @@ HEADINGS: dict[str, str] = {
     "verify": "### テストの付け方（検証の形）",
     "make": "### 関わり方",
     "unseen": "## この記録では見えないこと",
-    "questions": "## 面談で確認したいこと",
+    "questions": "## 確認観点",
     "limits": "## 数字の読み方と限界",
     "evidence": "## 根拠",
     "declared": "## 案件側が書いた要望",
     "repository": "## 案件のリポジトリから見える進め方",
     "overlap": "## 要望と記録が重なっている点",
-    "align_questions": "## 面談で確認したい点",
+    "align_questions": "## 確認観点（照らし合わせ）",
     "not_declared": "## 案件側が書いていないこと（参考）",
 }
 SECTION_TEXTS: dict[str, str] = {

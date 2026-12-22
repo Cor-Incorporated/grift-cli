@@ -134,18 +134,18 @@ A reason that could not be measured is written with a `PLAIN_REASONS` row. A rea
 | `work_scope_differs` | How they take part | role_profile counts a different set of commits, none after the observation date | 関わり方の数は、この節のほかの観点と数えた変更が違うため、この観点の文は出していません（この数え方では {n} 件、ほかの観点では {total} 件）。 |
 | `work_scope_later` | How they take part | role_profile counts a different set of commits, including work after the observation date | 関わり方の数は、観測日のあとの変更も含めて数えていて、この節のほかの観点と数えた変更が違うため、この観点の文は出していません（この数え方では {n} 件、観測日までは {total} 件）。 |
 
-## Interview questions in the actor report (`QUESTIONS`)
+## Confirmation viewpoints in the actor report (`QUESTIONS`)
 
 | id | Order | Condition | Printed text |
 |---|---|---|---|
-| `ask_outside` | 1 | The place lead sentence exists (tied places joined with 「、」) | {place}のほかに、この記録の外でしている仕事はありますか（別のリポジトリ、非公開の仕事、設計や運用など）。 |
-| `ask_outside_plain` | 1 | No place lead sentence | この記録の外でしている仕事はありますか（別のリポジトリ、非公開の仕事、設計や運用など）。 |
-| `ask_rhythm_steady` | 2 | The rhythm lead is `rhythm_steady` | 細かく分けて変更を出すのは、チームの決まりですか。自分のやり方ですか。 |
-| `ask_rhythm_bursty` | 2 | The rhythm lead is `rhythm_bursty` | 続けて出す時期と、長く空く時期は、それぞれどんな仕事の区切りでしたか。 |
-| `ask_fix_without_test` | 3 | 20 or more fix changes and at least one without a test change | 直しの変更 {s} 件のうち、テストを変えなかった {u} 件はどんな場面でしたか。 |
-| `ask_test_type` | 3 | Fewer than 20 fix changes and at least one test type (the type with the most changes; ties in VERIFICATION_TYPES order) | {type}（{c} 件）はどんな場面で書いていますか。 |
-| `ask_release` | 4 | At least one counted release tag (role_profile counts the same commits, and either no explicit `--as-of` or role_profile's window ends at the end of the observation date, `T23:59:59Z`) | リリースの印付け（{r} 回）はどこまで任されていましたか。 |
-| `ask_unclassified` | 5 | At least one change that touched an unclassified file | 「種類を分けられなかったファイル」に触れた変更（{k} 件）は、何のファイルでしたか（決まりに入っていない拡張子のことがあります）。 |
+| `ask_outside` | 1 | The place lead sentence exists (tied places joined with 「、」) | {place}以外に本記録外で行っている業務範囲（別リポジトリ・非公開案件・設計・運用等） |
+| `ask_outside_plain` | 1 | No place lead sentence | 本記録外で行っている業務範囲（別リポジトリ・非公開案件・設計・運用等） |
+| `ask_rhythm_steady` | 2 | The rhythm lead is `rhythm_steady` | 高頻度・小粒度コミットの運用背景（チーム規約由来か個人運用か） |
+| `ask_rhythm_bursty` | 2 | The rhythm lead is `rhythm_bursty` | 集中更新期と間隔が空いた期間の業務区切り・担当フェーズ |
+| `ask_fix_without_test` | 3 | 20 or more fix changes and at least one without a test change | テスト未併修の修正コミット（{u}/{s} 件）における検証手段（別コミット追加・手動確認等） |
+| `ask_test_type` | 3 | Fewer than 20 fix changes and at least one test type (the type with the most changes; ties in VERIFICATION_TYPES order) | {type}（{c} 件）の適用対象とテスト方針 |
+| `ask_release` | 4 | At least one counted release tag (role_profile counts the same commits, and either no explicit `--as-of` or role_profile's window ends at the end of the observation date, `T23:59:59Z`) | リリースタグ付与（{r} 回）に伴うリリース判定・承認プロセスの裁量範囲 |
+| `ask_unclassified` | 5 | At least one change that touched an unclassified file | 未分類ファイル（{k} 件）の拡張子・用途（パス規則外の固有ファイル種別の有無） |
 
 ## Alignment sections (`ALIGNMENT_TEXTS`)
 
@@ -234,6 +234,7 @@ A reason that could not be measured is written with a `PLAIN_REASONS` row. A rea
 | `no_surface_share` | 場所の割合が無いため |
 | `tied_top_share` | 割合がいちばん大きい場所が 2 つ以上あるため |
 | `no_tendency_for_axis` | この項目には傾向を出さないため |
+| `withheld_by_disclosure_level` | 開示レベル設定により非開示としたため |
 
 ## Why the section is not shown (`NOT_SHOWN`)
 
@@ -289,13 +290,13 @@ A reason that could not be measured is written with a `PLAIN_REASONS` row. A rea
 | `verify` | ### テストの付け方（検証の形） |
 | `make` | ### 関わり方 |
 | `unseen` | ## この記録では見えないこと |
-| `questions` | ## 面談で確認したいこと |
+| `questions` | ## 確認観点 |
 | `limits` | ## 数字の読み方と限界 |
 | `evidence` | ## 根拠 |
 | `declared` | ## 案件側が書いた要望 |
 | `repository` | ## 案件のリポジトリから見える進め方 |
 | `overlap` | ## 要望と記録が重なっている点 |
-| `align_questions` | ## 面談で確認したい点 |
+| `align_questions` | ## 確認観点（照らし合わせ） |
 | `not_declared` | ## 案件側が書いていないこと（参考） |
 
 ## Fixed sentences of the sections (`SECTION_TEXTS`)
@@ -376,43 +377,43 @@ A reason that could not be measured is written with a `PLAIN_REASONS` row. A rea
 | `inputs` | 共有してほしい記録 |
 | `role_lens` | 表示の型（role_lens） |
 
-## Trait hypotheses (`trait_hypotheses.THRESHOLDS`, 1.0.0a1)
+## Trait hypotheses (`trait_hypotheses.THRESHOLDS`, 1.0.2a1)
 
-With a consent record, the person-facing summary lists "この記録から推定される特性（仮説）" ([ADR-0005](../adr/ADR-0005-trait-hypotheses.md), Japanese). Each hypothesis reads one observation only and carries its number and population, a strength ("弱い" below 100, "中くらい" from 100), the threshold, and a question that would confirm or refute it. Nothing is said from fewer than 20. Thresholds are reading aids, not criteria validated on people.
+With a consent record, the person-facing summary emits structured observation items under "この記録から推定される特性（仮説）" ([ADR-0005](../adr/ADR-0005-trait-hypotheses.md), Japanese). Each item reads a single observation without person-typing suffixes or hedging prose, and prints four structured fields: observation label, evidence (numerator/denominator plus `test_only` count where applicable), statistical confidence (`低（n=..., n<100）` or `中（n=..., n>=100）`), fixed threshold condition, and a neutral confirmation viewpoint. Nothing is emitted when population is below 20. Thresholds are fixed reading aids, not criteria validated on people.
 
-| id | hypothesis | threshold |
+| id | label | threshold |
 |---|---|---|
-| `tests_with_changes` | 変更をテストで確かめながら進める傾向が推定されます。 | テストも一緒に変えた変更の割合が 30% 以上のとき |
-| `tests_apart` | テストを変更とは別にまとめて書くか、テスト以外の方法で確かめている可能性があります。 | テストも一緒に変えた変更の割合が 5% 以下のとき |
-| `fix_with_tests` | 不具合を直すときに、再発を防ぐテストを添える傾向が推定されます。 | 直しの変更のうちテストも変えたものが 50% 以上で、直しが 20 件以上のとき |
-| `broad_areas` | 複数の領域にまたがって仕事をする傾向が推定されます。 | 20% 以上を占める区分が 3 つ以上のとき |
-| `deep_area` | {area}を深く担ってきた傾向が推定されます。 | 1 つの区分（画面・サーバー側の処理・データ・基盤・監視）が 70% 以上のとき |
-| `steady_flow` | 小さく刻んで、続けて変更を出す傾向が推定されます。 | 2 日以内の間隔が 80% 以上、30 日以上の間隔が 2% 以下のとき |
-| `focus_and_pause` | 集中して進める時期と、離れる時期を繰り返す傾向が推定されます。 | 2 日以内の間隔が 60% 以上、30 日以上の間隔が 5% 以上のとき |
-| `maintainer` | すでにあるコードを保守・改善する仕事が中心だったと推定されます。 | すでにあるファイルに手を入れる変更が 70% 以上のとき |
-| `builder` | 新しいものを作る仕事が多かったと推定されます。 | 新しいファイルを作る変更が 40% 以上のとき |
-| `integrator` | 変更の取り込みやリリースを任されていた可能性があります。 | 取り込み（merge）が本人の commit の 3 分の 1 以上で、20 回以上のとき |
+| `tests_with_changes` | [単一観測] 同一コミットでのテスト更新（比率 ≥ 30%） | 同一コミットでのテスト更新比率 ≥ 30%（母数 ≥ 20） |
+| `tests_apart` | [単一観測] テスト分離または別手段での検証（同一コミットでのテスト更新比率 ≤ 5%） | 同一コミットでのテスト更新比率 ≤ 5%（母数 ≥ 20） |
+| `fix_with_tests` | [単一観測] 不具合修正コミットでのテスト併修（比率 ≥ 50%） | 修正コミットのうちテスト併修比率 ≥ 50%（修正コミット ≥ 20 件） |
+| `broad_areas` | [単一観測] 複数作業領域への横断変更（構成比 20% 以上が 3 区分以上） | 構成比 ≥ 20% の作業領域が 3 区分以上（母数 ≥ 20） |
+| `deep_area` | [単一観測] {area}領域への集中変更（単一区分構成比 ≥ 70%） | 単一作業領域（画面・サーバー側の処理・データ・基盤・監視）の構成比 ≥ 70%（母数 ≥ 20） |
+| `steady_flow` | [単一観測] 高頻度・短間隔の変更更新（2 日以内 ≥ 80%・30 日以上 ≤ 2%） | 2 日以内の間隔 ≥ 80% かつ 30 日以上の間隔 ≤ 2%（間隔 ≥ 20 回） |
+| `focus_and_pause` | [単一観測] 集中更新と間隔の混在（2 日以内 ≥ 60%・30 日以上 ≥ 5%） | 2 日以内の間隔 ≥ 60% かつ 30 日以上の間隔 ≥ 5%（間隔 ≥ 20 回） |
+| `maintainer` | [単一観測] 既存ファイル改修中心の変更（改修比率 ≥ 70%） | 既存ファイル改修コミット比率 ≥ 70%（母数 ≥ 20） |
+| `builder` | [単一観測] 新規ファイル追加の多い変更（追加比率 ≥ 40%） | 新規ファイル追加コミット比率 ≥ 40%（母数 ≥ 20） |
+| `integrator` | [単一観測] マージ統合中心の履歴（マージ比率 ≥ 1/3 かつ 20 回以上） | マージコミット比率 ≥ 1/3 かつ 20 回以上 |
 
-## Tendencies (`patterns.PATTERNS`, 1.0.0 alpha)
+## Composite observations (`patterns.PATTERNS`, 1.0.2a1)
 
-The person-facing summary lists tendencies that combine two or three observations, per project and across projects ([ADR-0007](../adr/ADR-0007-work-patterns.md), Japanese). They say how the record looks ("〜のように見えます", "〜の傾向が見られます") and carry the numbers used, a strength, the threshold and a question. A person can show several or none.
+The person-facing summary emits composite observations combining two or three metrics, per project and across projects ([ADR-0007](../adr/ADR-0007-work-patterns.md), Japanese). Output uses structured factsheet bullets (label, evidence, statistical confidence, fixed threshold, confirmation viewpoint) without hedging prose or person-typing labels. A record can match several items or none.
 
-| id | tendency | threshold |
+| id | label | threshold |
 |---|---|---|
-| `area_with_tests` | {area}を、テストと一緒に変えてきた傾向が見られます。 | その領域の変更が 20 件以上で本人の変更の 40% 以上、そのうちテストも変えた割合が 40% 以上のとき |
-| `docs_steward` | 文書を、こまめに整えてきたように見えます。 | 文書だけの変更が 5 件以上で本人の変更の 30% 以上、文書を直した月が 3 か月以上のとき |
-| `sprint` | 期間を区切って、一気に実装まで持っていく傾向が見られます。 | 本番の変更が 20 件以上で、その 50% 以上がいちばん密な 30 日に集まっているとき |
-| `steady_maintenance` | 間を空けずに、定期的に手入れを続けてきたように見えます。 | 変更が 20 件以上、最初と最後が 12 か月以上離れ、その間の月の 50% 以上で変更しているとき |
-| `integrator` | 変更を統合して、リリースに向けて進める役割を担っていたように見えます。 | 取り込み（merge）が 20 回以上で、本人の commit の 3 分の 1 以上のとき |
+| `area_with_tests` | [複合観測] {area}における同一コミットでのテスト併修 | 対象領域の変更 ≥ 20 件かつ本人変更比率 ≥ 40%、同領域内のテスト併修比率 ≥ 40% |
+| `docs_steward` | [複合観測] 継続的な文書整備 | 文書のみ変更 ≥ 5 件かつ本人変更比率 ≥ 30%、更新月数 ≥ 3 か月 |
+| `sprint` | [複合観測] 短期集中の本番変更 | 本番変更 ≥ 20 件かつ最密 30 日間の集中比率 ≥ 50% |
+| `steady_maintenance` | [複合観測] 長期・定期的な継続保守 | 変更 ≥ 20 件、期間 ≥ 12 か月、活動月比率 ≥ 50% |
+| `integrator` | [複合観測] 変更統合（merge）中心の関与 | マージコミット ≥ 20 回かつ本人コミット比率 ≥ 1/3 |
 
-## Wording without recent support (`patterns.PAST_PATTERNS`, 1.0.0 alpha)
+## Labels without recent support (`patterns.PAST_PATTERNS`, 1.0.2a1)
 
-By default (recent share), each tendency names the period of its supporting changes and how many fall in the last 365 days (`--recent` changes the length). A tendency with no supporting change in that window takes the wording below ([ADR-0008](../adr/ADR-0008-person-scope-and-window.md), Japanese). When `--since` gives a period shorter than a tendency needs (`patterns.MIN_PERIOD_DAYS`), the summary says it cannot be judged in that period.
+By default (recent share), each composite observation lists the supporting commit date range and the count/share within the last 365 days (`--recent` configures the window). When zero supporting commits fall in that window, the label appends `（過去期間の記録 / 直近1年該当なし）` (or `直近N日該当なし` for custom windows; [ADR-0008](../adr/ADR-0008-person-scope-and-window.md), Japanese). When `--since` yields a period shorter than `patterns.MIN_PERIOD_DAYS`, an explicit `[未判定]` line is printed.
 
-| id | wording without recent support | period needed |
+| id | label without recent support | period needed |
 |---|---|---|
-| `area_with_tests` | {area}を、テストと一緒に変えていた時期があったように見えます。 | — |
-| `docs_steward` | 文書を、こまめに整えていた時期があったように見えます。 | 90 日 |
-| `sprint` | 期間を区切って、一気に実装まで持っていった時期があったように見えます。 | 30 日 |
-| `steady_maintenance` | 間を空けずに、定期的に手入れを続けていた時期があったように見えます。 | 365 日 |
-| `integrator` | 変更を統合して、リリースに向けて進める役割を担っていた時期があったように見えます。 | — (judged only in projects that take changes in with merge commits) |
+| `area_with_tests` | [複合観測] {area}における同一コミットでのテスト併修（過去期間の記録 / 直近1年該当なし） | — |
+| `docs_steward` | [複合観測] 継続的な文書整備（過去期間の記録 / 直近1年該当なし） | 90 日 |
+| `sprint` | [複合観測] 短期集中の本番変更（過去期間の記録 / 直近1年該当なし） | 30 日 |
+| `steady_maintenance` | [複合観測] 長期・定期的な継続保守（過去期間の記録 / 直近1年該当なし） | 365 日 |
+| `integrator` | [複合観測] 変更統合（merge）中心の関与（過去期間の記録 / 直近1年該当なし） | — (judged only in projects that take changes in with merge commits) |

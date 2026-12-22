@@ -177,14 +177,25 @@ def test_level_is_recorded_in_json_and_provenance(
     assert report["usage_terms"]["markdown_sections"] == list(LEVEL_SECTIONS[level])
 
 
-def test_the_json_keeps_every_observation_at_every_level(
+def test_the_json_withholds_observations_outside_the_disclosure_level(
     signed_repo: tuple[Path, int],
 ) -> None:
     repo, _ = signed_repo
     full = _json(["repo", str(repo)])
     minimal = _json(["repo", str(repo), "--disclosure-level", "minimal"])
-    for key in ("change_rhythm", "coordination_profile", "surface_profile"):
-        assert minimal[key] == full[key], key
+    standard = _json(["repo", str(repo), "--disclosure-level", "standard"])
+    assert full["usage_terms"]["json_retains_all_observations"] is True
+    assert minimal["usage_terms"]["json_retains_all_observations"] is False
+    assert standard["usage_terms"]["json_retains_all_observations"] is False
+    assert minimal["change_rhythm"]["kind"] == "not_observed"
+    assert minimal["change_rhythm"]["reason"] == "withheld_by_disclosure_level"
+    assert minimal["coordination_profile"]["kind"] == "not_observed"
+    assert minimal["coordination_profile"]["reason"] == "withheld_by_disclosure_level"
+    assert standard["change_rhythm"]["kind"] == "not_observed"
+    assert standard["change_rhythm"]["reason"] == "withheld_by_disclosure_level"
+    assert standard["coordination_profile"] == full["coordination_profile"]
+    assert standard["surface_profile"] == full["surface_profile"]
+    assert minimal["surface_profile"] == full["surface_profile"]
 
 
 def test_minimal_markdown_withholds_the_rhythm_sections(signed_repo: tuple[Path, int]) -> None:
@@ -201,7 +212,7 @@ def test_markdown_states_the_terms_are_a_declaration(signed_repo: tuple[Path, in
     repo, _ = signed_repo
     text = _markdown(["repo", str(repo)])
     assert "## 共有するときの条件" in text
-    assert "技術では止められません" in text
+    assert "技術的に拘束するものではありません" in text
 
 
 def test_unknown_level_is_rejected_before_any_report(signed_repo: tuple[Path, int]) -> None:

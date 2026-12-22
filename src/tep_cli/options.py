@@ -114,8 +114,21 @@ def add_disclosure_level(parser: argparse.ArgumentParser) -> None:
         choices=DISCLOSURE_LEVELS,
         default=None,
         help=(
-            "What the Markdown view shows (default: full). The level and the usage terms "
-            "are recorded in the JSON; the JSON keeps every observation for grift verify"
+            "Observation groups emitted in both Markdown and JSON (default: full). "
+            "Withheld groups become not_observed (withheld_by_disclosure_level); "
+            "grift verify recomputes under the recorded disclosure_level"
+        ),
+    )
+
+
+def add_anonymize(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--anonymize",
+        action="store_true",
+        help=(
+            "Replace repository names, remote URLs, actor display names, and unlisted/private "
+            "dependency names with deterministic anonymous IDs (repo-01, actor-01) or counts "
+            "in both Markdown and JSON"
         ),
     )
 
@@ -127,7 +140,8 @@ def add_detail(parser: argparse.ArgumentParser) -> None:
         help=(
             "Markdown: append the technical report (counts, denominators, windows, "
             "not-observed reasons, reproduction) after the person-facing summary. "
-            "The JSON always keeps everything"
+            "Under --disclosure-level full, JSON keeps all observations; under minimal/standard, "
+            "withheld groups become not_observed (withheld_by_disclosure_level)"
         ),
     )
 
@@ -282,6 +296,7 @@ def _add_repo_parser(sub: argparse._SubParsersAction) -> None:
     add_as_of(parser)
     add_role_lens(parser)
     add_disclosure_level(parser)
+    add_anonymize(parser)
     add_local_exports(parser)
     add_outcome_declaration(parser)
     add_lineage_options(parser)
@@ -348,6 +363,7 @@ def _add_actor_parser(sub: argparse._SubParsersAction) -> None:
     add_as_of(parser)
     add_role_lens(parser)
     add_disclosure_level(parser)
+    add_anonymize(parser)
     add_local_exports(parser)
     add_outcome_declaration(parser)
     add_lineage_options(parser)
@@ -771,6 +787,15 @@ def _add_contribute_parser(sub: argparse._SubParsersAction) -> None:
     parser.add_argument("--study-manifest", type=Path, default=None)
     parser.add_argument("--repo-subject-id", default=None)
     parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help=(
+            "Print the full contribution payload and privacy verification checklist "
+            "(confirming no code body, file paths, raw emails, real repo names, or real actor names) "
+            "without writing or transmitting anything"
+        ),
+    )
+    parser.add_argument(
         "--yes",
         action="store_true",
         help="Skip the interactive confirmation (payload is still printed in full)",
@@ -1046,7 +1071,16 @@ def _add_me_parser(sub: argparse._SubParsersAction) -> None:
     _add_me_window_options(parser)
     _add_me_scope_options(parser)
     add_disclosure_level(parser)
+    add_anonymize(parser)
     add_detail(parser)
+    parser.add_argument(
+        "--feedback-sheet",
+        action="store_true",
+        help=(
+            "Append a structured Blind Pilot self-review feedback checklist to the end of "
+            "Markdown output (never written to JSON)"
+        ),
+    )
     parser.add_argument("--rev", default=None, help="Observe this revision instead of HEAD")
 
 

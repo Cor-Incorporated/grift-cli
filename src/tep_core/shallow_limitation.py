@@ -38,6 +38,7 @@ _COUNTED_PATHS = (
     "surface_profile",
     "change_rhythm",
     "verification_profile",
+    "change_granularity",
     "coordination_profile.git",
     "signature_observation",
     "population",

@@ -1,13 +1,17 @@
-"""The headings of the person-facing summary are sentences, not "語: 値" (after 1.0.0a1).
+"""Structured factsheet layout for person-facing summaries (1.0.2a1).
 
 Falsification pairs:
 
-- a tendency, a trait hypothesis and a cross-project hypothesis read "根拠は、…です。
-  確からしさは、…です。目安は、…ときです。" and the question label is 「確認したいこと:」;
-  the old labels cannot come back unnoticed;
-- the sample output in both READMEs is a line of the real format, built from the same
-  threshold text and question the code prints (one fact in two places);
-- the sentences for "not observed" and the usage terms read as sentences too.
+- every composite observation, single-observation trait hypothesis, and cross-repo
+  hypothesis uses the 4-line factsheet layout:
+    - [複合観測|単一観測|横断観測] <label>
+      - 根拠: <numbers>
+      - 統計確度: 低|中（n=..., n<100|n>=100） / 判定条件: <threshold>
+      - 確認観点: <neutral operational viewpoint>
+- conversational hedging ("〜のように見えます。", "〜の傾向が見られます。") and
+  person-typing suffixes ("〜型") never appear in observation labels;
+- the sample output in both READMEs matches the real factsheet layout (one fact in two places);
+- usage terms reflect JSON disclosure alignment cleanly.
 """
 
 from __future__ import annotations
@@ -28,11 +32,16 @@ from tep_core.patterns import evaluate
 from tep_core.usage_terms import usage_terms_lines, usage_terms_payload
 
 ROOT = Path(__file__).resolve().parents[1]
-OLD_LABELS = ("根拠:", "確からしさ:", "目安:", "確かめる問い:", "（理由:")
-TENDENCY = re.compile(
-    r"^- .+。（根拠は、.+(です|ます)。.*確からしさは、(弱い|中くらい)です。目安は、.+ときです。）$"
+CONVERSATIONAL_TAILS = (
+    "ように見えます。",
+    "傾向が見られます。",
+    "傾向が推定されます。",
+    "可能性があります。",
 )
-QUESTION = "  - 確認したいこと: "
+FACTSHEET_LABEL = re.compile(r"^- \[(複合観測|単一観測|横断観測)\] .+$")
+EVIDENCE_PREFIX = "  - 根拠: "
+CONFIDENCE_RE = re.compile(r"^  - 統計確度: (低|中)（n=\d+, n(<100|>=100)） / 判定条件: .+$")
+VIEWPOINT_PREFIX = "  - 確認観点: "
 
 
 def _summary() -> dict:
@@ -97,35 +106,39 @@ def _hypothesis_report() -> dict:
     }
 
 
-def _bullets(lines: list[str]) -> list[tuple[str, str]]:
-    """(tendency line, the line under it) for every item."""
-
-    return [(line, lines[i + 1]) for i, line in enumerate(lines) if line.startswith("- ")]
-
-
-def _assert_item_sentences(pairs: list[tuple[str, str]]) -> None:
-    assert pairs
-    for bullet, question in pairs:
-        assert TENDENCY.match(bullet), bullet
-        assert question.startswith(QUESTION), question
-        assert not any(label in bullet + question for label in OLD_LABELS), (bullet, question)
+def _blocks(lines: list[str]) -> list[tuple[str, str, str, str]]:
+    """4-line factsheet blocks starting with `- [`."""
+    blocks: list[tuple[str, str, str, str]] = []
+    for i, line in enumerate(lines):
+        if line.startswith("- ["):
+            blocks.append((line, lines[i + 1], lines[i + 2], lines[i + 3]))
+    return blocks
 
 
-def test_a_tendency_reads_as_sentences_and_asks_what_to_confirm() -> None:
-    lines = [line for line in _tendency_lines() if line.startswith(("- ", "  - "))]
-    _assert_item_sentences([(a, b) for a, b in zip(lines[::2], lines[1::2], strict=True)])
-    assert len(lines) == 2 * len(patterns.PATTERNS)
+def _assert_factsheet_blocks(blocks: list[tuple[str, str, str, str]]) -> None:
+    assert blocks
+    for label, evidence, confidence, viewpoint in blocks:
+        assert FACTSHEET_LABEL.match(label), label
+        assert not label.endswith(CONVERSATIONAL_TAILS), label
+        assert not label.endswith("型"), label
+        assert evidence.startswith(EVIDENCE_PREFIX), evidence
+        assert CONFIDENCE_RE.match(confidence), confidence
+        assert viewpoint.startswith(VIEWPOINT_PREFIX), viewpoint
 
 
-def test_a_trait_hypothesis_reads_as_sentences_and_asks_what_to_confirm() -> None:
-    lines = hyp.hypothesis_lines(_hypothesis_report())
-    pairs = _bullets([line for line in lines if line.startswith(("- ", "  - "))])
-    keys = {hyp.HYPOTHESES[key].format(area="サーバー側の処理") for key in hyp.HYPOTHESES}
-    assert len(pairs) >= 5 and all(any(b.startswith(f"- {k}") for k in keys) for b, _ in pairs)
-    _assert_item_sentences(pairs)
+def test_a_tendency_uses_the_factsheet_layout() -> None:
+    blocks = _blocks(_tendency_lines())
+    assert len(blocks) == len(patterns.PATTERNS)
+    _assert_factsheet_blocks(blocks)
 
 
-def test_a_cross_project_hypothesis_reads_as_sentences() -> None:
+def test_a_trait_hypothesis_uses_the_factsheet_layout() -> None:
+    blocks = _blocks(hyp.hypothesis_lines(_hypothesis_report()))
+    assert len(blocks) >= 5
+    _assert_factsheet_blocks(blocks)
+
+
+def test_a_cross_project_hypothesis_uses_the_factsheet_layout() -> None:
     rows = [
         {
             "project": name,
@@ -147,34 +160,33 @@ def test_a_cross_project_hypothesis_reads_as_sentences() -> None:
         },
         "projects": rows,
     }
-    lines = person._cross_hypothesis_lines(data)
-    _assert_item_sentences(_bullets([line for line in lines if line.startswith(("- ", "  - "))]))
+    blocks = _blocks(person._cross_hypothesis_lines(data))
+    _assert_factsheet_blocks(blocks)
 
 
 @pytest.mark.parametrize(
     "text",
     [
-        *patterns.thresholds_text().values(),
-        *hyp.THRESHOLDS.values(),
-        *person.CROSS_THRESHOLDS.values(),
+        *patterns.PATTERNS.values(),
+        *hyp.HYPOTHESES.values(),
+        *person.CROSS_HYPOTHESES.values(),
     ],
 )
-def test_every_threshold_closes_with_a_time_clause_the_sentence_continues(text: str) -> None:
-    assert text.endswith("とき"), text
+def test_no_observation_label_uses_hedging_or_person_type_suffix(text: str) -> None:
+    assert not text.endswith(CONVERSATIONAL_TAILS), text
+    assert not text.endswith("型"), text
 
 
 @pytest.mark.parametrize("doc", ["README.md", "README.en.md"])
 def test_the_sample_in_the_readme_is_a_line_of_the_real_format(doc: str) -> None:
     lines = (ROOT / doc).read_text(encoding="utf-8").splitlines()
-    bullet = next(
-        line for line in lines if "（根拠は、" in line and line.startswith("- 間を空けずに")
+    idx = next(
+        i for i, line in enumerate(lines) if line == f"- {patterns.PATTERNS['steady_maintenance']}"
     )
-    asked = lines[lines.index(bullet) + 1]
-    assert TENDENCY.match(bullet), bullet
-    assert patterns.thresholds_text()["steady_maintenance"] + "です。）" in bullet
-    recorded = "2024-01〜2025-11 の 23 か月のうち 23 か月（100%）で変更、変更 58 件"
-    assert f"（根拠は、{patterns.evidence_sentence('steady_maintenance', recorded)}" in bullet
-    assert asked == QUESTION + patterns.QUESTIONS["steady_maintenance"]
+    block = (lines[idx], lines[idx + 1], lines[idx + 2], lines[idx + 3])
+    _assert_factsheet_blocks([block])
+    assert patterns.thresholds_text()["steady_maintenance"] in block[2]
+    assert block[3] == VIEWPOINT_PREFIX + patterns.QUESTIONS["steady_maintenance"]
 
 
 @pytest.mark.parametrize("doc", ["README.md", "README.en.md", "docs/trait-profile.md"])
@@ -212,20 +224,21 @@ def test_a_period_in_parentheses_is_a_sentence_too() -> None:
 
 
 @pytest.mark.parametrize("level", ["minimal", "standard", "full"])
-def test_the_usage_terms_are_sentences(level: str) -> None:
+def test_the_usage_terms_describe_level_and_json_alignment(level: str) -> None:
     lines = usage_terms_lines({"usage_terms": usage_terms_payload(level)})
     text = "\n".join(lines)
-    assert f"- 開示レベルは {level} です。" in text
-    assert ("出していない観測は、ありません。" in text) == (level == "full")
-    assert "- 使ってよい使い方は、" in text and "です。" in text
-    assert "- 使ってはいけない使い方は、" in text
-    assert "（利用規範 2 条）、" in text and "です（docs/norms.md）。" in text
-    assert not any(label in text for label in ("使ってよい使い方:", "使ってはいけない使い方（"))
+    assert f"- 開示レベル: {level}" in text
+    assert ("非開示: ありません。" in text) == (level == "full")
+    assert ("JSON にも全観測が含まれます。" in text) == (level == "full")
+    assert ("withheld_by_disclosure_level" in text) == (level != "full")
+    assert "- 許可される用途: " in text
+    assert "- 禁止される用途: " in text
+    assert "（利用規範 2 条）" in text and "docs/norms.md" in text
 
 
-def test_the_section_title_matches_the_question_label() -> None:
-    assert trait_tables.HEADINGS["questions"] == "## 面談で確認したいこと"
-    assert trait_tables.HEADINGS["align_questions"] == "## 面談で確認したい点"
+def test_the_section_title_matches_the_viewpoint_label() -> None:
+    assert trait_tables.HEADINGS["questions"] == "## 確認観点"
+    assert trait_tables.HEADINGS["align_questions"] == "## 確認観点（照らし合わせ）"
     for doc in (
         "README.md",
         "README.en.md",
@@ -237,9 +250,6 @@ def test_the_section_title_matches_the_question_label() -> None:
         assert "面談で確かめたいこと" not in text, doc
 
 
-# What 1.0.0a1 recorded for `_summary()`. person-v1 stores these strings and `grift verify`
-# compares person-v1 as text, so they must not change: the Markdown closes them
-# (`evidence_sentence`) and the record stays as it was.
 RECORDED_EVIDENCE = {
     "area_with_tests": "本人の変更 100 件のうちサーバー側の処理が 60 件（60%）、そのうちテストも変えたものが 40 件（67%）",
     "docs_steward": "本人の変更 100 件のうち文書だけの変更が 35 件（35%）、文書を直した月が 6 か月",
@@ -249,32 +259,20 @@ RECORDED_EVIDENCE = {
 }
 
 
-# What the Markdown says for each of them (the recorded string, closed as a sentence).
-CLOSED_EVIDENCE = {
-    "area_with_tests": "本人の変更 100 件のうちサーバー側の処理が 60 件（60%）、そのうちテストも変えたものが 40 件（67%）です。",
-    "docs_steward": "本人の変更 100 件のうち文書だけの変更が 35 件（35%）、文書を直した月が 6 か月です。",
-    "sprint": "本番の変更 60 件のうち 40 件（67%）が、いちばん密な 30 日に集まっています。",
-    "steady_maintenance": "2024-01〜2025-11 の 23 か月のうち 20 か月（87%）で変更があり、変更は 100 件です。",
-    "integrator": "本人の commit 150 件のうち取り込み（merge）が 50 件（33%）です。",
-}
-
-
-def test_the_recorded_evidence_is_what_1_0_0a1_wrote() -> None:
+def test_the_recorded_evidence_is_preserved() -> None:
     assert {item["key"]: item["evidence"] for item in evaluate(_summary())} == RECORDED_EVIDENCE
 
 
-def test_the_markdown_closes_the_recorded_evidence_without_changing_it() -> None:
+def test_the_markdown_preserves_recorded_evidence_without_mutating_items() -> None:
     found = evaluate(_summary())
     before = copy.deepcopy(found)
     text = "\n".join(patterns.pattern_lines(found, "### x"))
     assert found == before
     for key, recorded in RECORDED_EVIDENCE.items():
-        assert patterns.evidence_sentence(key, recorded) == CLOSED_EVIDENCE[key]
-        assert f"根拠は、{CLOSED_EVIDENCE[key]}" in text, key
-    assert "です。です。" not in text and "ます。です。" not in text
+        assert patterns.evidence_sentence(key, recorded) == recorded
+        assert f"  - 根拠: {recorded}" in text, key
 
 
-# The names of the five production areas are part of the recorded evidence of area_with_tests.
 RECORDED_AREA_NAMES = {
     "frontend": "画面",
     "backend": "サーバー側の処理",
@@ -284,7 +282,7 @@ RECORDED_AREA_NAMES = {
 }
 
 
-def test_the_area_names_in_the_recorded_evidence_are_what_1_0_0a1_wrote() -> None:
+def test_the_area_names_in_the_recorded_evidence_are_preserved() -> None:
     assert set(RECORDED_AREA_NAMES) == set(patterns.PRODUCTION_AREAS)
     for area, name in RECORDED_AREA_NAMES.items():
         assert trait_tables.PLACE_NAMES[area] == name, area
@@ -336,7 +334,9 @@ def test_person_json_keeps_the_recorded_evidence_and_still_verifies(tmp_path: Pa
         if item["key"] == "steady_maintenance"
     ]
     assert recorded == ["2024-01〜2025-02 の 14 か月のうち 14 か月（100%）で変更、変更 28 件"] * 2
-    assert "変更があり、変更は 28 件です。" in (out / "me.md").read_text(encoding="utf-8")
+    assert "  - 根拠: 2024-01〜2025-02 の 14 か月のうち 14 か月（100%）で変更、変更 28 件" in (
+        out / "me.md"
+    ).read_text(encoding="utf-8")
     code, stdout, _err = _run(
         ["verify", str(out), "--identity", str(identity), "--repos", *map(str, repos)]
     )
@@ -377,7 +377,7 @@ def test_the_cross_record_lines_are_sentences() -> None:
 
 
 @pytest.mark.parametrize("form", ["no support", "no window", "none recent", "some recent"])
-def test_every_way_the_period_clause_is_joined_closes_cleanly(form: str) -> None:
+def test_every_way_the_period_clause_is_joined_cleanly(form: str) -> None:
     summary = _summary()
     support = {"first": "2024-01-05", "last": "2025-11-19", "n": 100}
     if form != "no support":
@@ -386,27 +386,13 @@ def test_every_way_the_period_clause_is_joined_closes_cleanly(form: str) -> None
         summary["recent_window"] = {"since": "2024-11-20", "until": "2025-11-19"}
         support["recent"] = 0 if form == "none recent" else 36
     found = [item for item in evaluate(summary) if item["key"] == "steady_maintenance"]
-    lines = patterns.pattern_lines(found, "### x")
-    assert "。。" not in lines[2] and TENDENCY.match(lines[2]), lines[2]
-    assert lines[3].startswith(QUESTION)
-
-
-def test_no_string_of_the_tables_keeps_a_label_and_a_colon() -> None:
-    for name in dir(trait_tables):
-        value = getattr(trait_tables, name)
-        texts = list(value.values()) if isinstance(value, dict) else [value]
-        for text in texts:
-            if isinstance(text, str):
-                for label in OLD_LABELS:
-                    assert label not in text, (name, label, text)
+    blocks = _blocks(patterns.pattern_lines(found, "### x"))
+    assert len(blocks) == 1
+    _assert_factsheet_blocks(blocks)
 
 
 def _current_docs() -> list[Path]:
-    """README and docs, except the files that describe an older version's output.
-
-    Left out on purpose: the migration notes (they describe what a released version printed),
-    and docs/design (the design records and the samples made at the time).
-    """
+    """README and docs, except the files that describe an older version's output."""
 
     found = [ROOT / "README.md", ROOT / "README.en.md"]
     for folder in (ROOT / "docs", ROOT / "docs" / "en", ROOT / "docs" / "adr"):

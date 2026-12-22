@@ -32,24 +32,24 @@ AREAS = (
 )
 
 CROSS_THRESHOLDS: dict[str, str] = {
-    "many_projects": "本番のコードを変えたプロジェクトが 4 つ以上のとき",
+    "many_projects": "本番コード変更を含むプロジェクト ≥ 4 件",
     "tests_across_projects": (
-        "束ねて本番の変更が 20 件以上、そのうちテストも変えた割合が 30% 以上、"
-        "本番のコードを変えたプロジェクトが 2 つ以上のとき"
+        "合算本番変更 ≥ 20 件、同一コミットでのテスト併修比率 ≥ 30%、"
+        "本番コード変更プロジェクト ≥ 2 件"
     ),
     "long_tenure": (
-        "1 つのプロジェクトで、最初と最後の変更が 365 日以上離れ、変更した月が 6 か月以上のとき"
+        "単一プロジェクトでの期間 ≥ 365 日かつ活動月 ≥ 6 か月"
     ),
 }
 CROSS_HYPOTHESES: dict[str, str] = {
-    "many_projects": "複数のプロジェクトに入って、本番のコードを変えてきた傾向が推定されます。",
-    "tests_across_projects": "プロジェクトが変わっても、テストを伴う変更を続けている傾向が推定されます。",
-    "long_tenure": "1 つのプロジェクトに長く関わり続けた経験があると推定されます。",
+    "many_projects": "[横断観測] 複数プロジェクトでの本番コード変更（対象プロジェクト ≥ 4 件）",
+    "tests_across_projects": "[横断観測] プロジェクト横断での同一コミット・テスト併修（合算比率 ≥ 30%）",
+    "long_tenure": "[横断観測] 単一プロジェクトへの長期継続関与（期間 ≥ 365 日・活動月 ≥ 6 か月）",
 }
 CROSS_QUESTIONS: dict[str, str] = {
-    "many_projects": "初めてのプロジェクトに入るとき、最初に何を読んで、どこから手を付けましたか。",
-    "tests_across_projects": "プロジェクトごとにテストの書き方が違うとき、どう合わせていましたか。",
-    "long_tenure": "長く関わったプロジェクトで、自分の役割はどう変わりましたか。",
+    "many_projects": "新規プロジェクト参画時のコードベース把握手順と初期着手の進め方",
+    "tests_across_projects": "プロジェクトごとのテスト規約・基盤差異に対する適応方針",
+    "long_tenure": "長期関与したプロジェクトにおける責務・役割の変遷",
 }
 
 
@@ -111,6 +111,8 @@ def vertical_row(
         "production_with_tests": int(person.get("production_with_tests") or 0)
         if person.get("commits")
         else None,
+        "test_only_commits": int(person.get("test_only_commits") or 0),
+        "change_granularity": person.get("change_granularity"),
         "first_date": person.get("first_day"),
         "last_date": person.get("last_day"),
         "active_months": person.get("active_months"),
@@ -261,26 +263,77 @@ def _tests(row: dict[str, Any]) -> str:
     total, tested = row["production_commits"], row["production_with_tests"]
     if tested is None or not total:
         return "—"
-    return f"{_percent(tested, total)}%（{total} 件のうち {tested} 件）"
+    if total < MIN_POOLED:
+        return f"{tested}/{total} 件（n<20のため率非表示）"
+    return f"{_percent(tested, total)}%（{tested}/{total} 件）"
+
+
+def _test_only(row: dict[str, Any]) -> str:
+    count = row.get("test_only_commits")
+    if count is None:
+        timeline = row.get("timeline") or {}
+        count = timeline.get("test_only_commits")
+    if count is None:
+        return "—"
+    return f"{int(count)} 件"
+
+
+def _granularity_cell(row: dict[str, Any]) -> str:
+    gran = row.get("change_granularity") or (row.get("timeline") or {}).get("change_granularity")
+    if not isinstance(gran, dict) or gran.get("kind") != "observed":
+        return "—"
+    lc = gran.get("lines_changed") or {}
+    fc = gran.get("files_changed") or {}
+    if lc.get("kind") == "observed" and fc.get("kind") == "observed":
+        return f"{lc['median']} 行（IQR {lc['iqr']}） / {fc['median']} 件"
+    if fc.get("kind") == "observed":
+        return f"— / {fc['median']} 件（IQR {fc['iqr']}）"
+    pop = gran.get("population")
+    if isinstance(pop, int) and pop < MIN_POOLED:
+        return f"n={pop}（<20のため非表示）"
+    return "—"
+
+
+def _history_structure_note(rows: list[dict[str, Any]]) -> list[str]:
+    non_merge = [
+        row["project"]
+        for row in rows
+        if row.get("integration_style") in {"linear", "squash_on_forge"}
+    ]
+    if not non_merge:
+        return []
+    return [
+        f"- 履歴構造注記: 対象（{'・'.join(non_merge)}）は linear / squash 履歴構造のため、"
+        "Git 上に merge commit が構造上残りません。「変更統合（integrator）」の観測項目は未判定"
+        "（該当なしではない）として扱います。"
+    ]
 
 
 def vertical_lines(person: dict[str, Any]) -> list[str]:
     lines = [
         "## プロジェクトごとの関わり方（縦軸）",
         "",
-        "担った領域は「あなたの変更 / プロジェクト全体の変更」の件数です。ほかの人の名前や値は出しません。",
+        "担った領域は「本人変更 / プロジェクト全体変更」の件数。他者の氏名・個別数値は出力対象外。",
         "",
-        "| プロジェクト | 主な言語 | あなたの変更 / 全体 | 担った領域（あなた / 全体） | 期間 | 本番の変更にテストも添えた割合 | 取り込み方 |",
-        "|---|---|---:|---|---|---|---|",
+        "| プロジェクト | 主な言語 | 本人変更 / 全体 | 担った領域（本人 / 全体） | 期間 | テスト併修（同一コミット） | 単独テスト変更 | 変更粒度（行数/ファイル数 中央値） | 履歴構造（取り込み方） |",
+        "|---|---|---:|---|---|---|---|---|---|",
     ]
     for row in person["projects"]:
         lines.append(
             f"| {row['project']} | {row['main_language'] or '—'} | "
             f"{row['person_commits']} / {row['project_commits']} | {_area_text(row)} | "
-            f"{_period(row)} | {_tests(row)} | "
+            f"{_period(row)} | {_tests(row)} | {_test_only(row)} | "
+            f"{_granularity_cell(row)} | "
             f"{STYLE_NAMES.get(str(row.get('integration_style')), '—')} |"
         )
-    lines += ["", *window_lines(person.get("window") or {}), ""]
+    notes = [
+        "- テスト集計注記: 「テスト併修（同一コミット）」は本番ファイルとテストファイルを同一コミットで"
+        "更新した件数（cochanged / population）。実装とテストを別コミットに分ける開発運用では低値"
+        "または 0% となるため、「単独テスト変更（test_only 件数）」と併読すること。"
+        f"母数 {MIN_POOLED} 未満の項目は割合を算出せず件数のみ表示。",
+        *_history_structure_note(person["projects"]),
+    ]
+    lines += ["", *notes, "", *window_lines(person.get("window") or {}), ""]
     lines += cue_lines(person)
     window = person.get("window") or {}
     for row in person["projects"]:
@@ -355,14 +408,14 @@ def window_lines(window: dict[str, Any]) -> list[str]:
         ]
     if mode == "recent":
         days = window.get("recent_days")
-        name = "直近 1 年" if days == 365 else f"直近 {days} 日"
+        name = "直近1年" if days == 365 else f"直近{days}日"
         return [
             f"傾向は全期間の変更で判定し、{name}（{window['recent_since']}〜{window['anchor_day']}）"
-            "に根拠の変更が何件あるかを添えています。"
-            f"{name}に根拠が無い傾向は「〜していた時期があったように見えます」と書きます。"
+            "に該当する根拠件数・割合を併記。"
+            f"{name}に該当がない傾向には「（過去期間の記録 / {name}該当なし）」を付記。"
         ]
     if mode == "all":
-        return [f"表と傾向は、{window['anchor_day']} までの全期間の変更で数えています。"]
+        return [f"表と傾向は、{window['anchor_day']} までの全期間の変更で集計。"]
     return []
 
 
@@ -417,11 +470,12 @@ def _cross_hypothesis_lines(person: dict[str, Any]) -> list[str]:
     lines = ["", "### プロジェクトをまたいで推定される特性（仮説）", ""]
     for key in keys:
         basis, n = _cross_basis(key, person)
-        strength = "中くらい" if n >= 100 else "弱い"
+        strength = f"中（n={n}, n>=100）" if n >= 100 else f"低（n={n}, n<100）"
         lines += [
-            f"- {CROSS_HYPOTHESES[key]}（根拠は、{basis}確からしさは、{strength}です。"
-            f"目安は、{CROSS_THRESHOLDS[key]}です。）",
-            f"  - 確認したいこと: {CROSS_QUESTIONS[key]}",
+            f"- {CROSS_HYPOTHESES[key]}",
+            f"  - 根拠: {basis}",
+            f"  - 統計確度: {strength} / 判定条件: {CROSS_THRESHOLDS[key]}",
+            f"  - 確認観点: {CROSS_QUESTIONS[key]}",
         ]
     return lines
 
@@ -435,14 +489,14 @@ def _cross_basis(key: str, person: dict[str, Any]) -> tuple[str, int]:
     if key == "many_projects":
         names = "・".join(row["project"] for row in rows if row["production_commits"] > 0)
         return (
-            f"本番のコードを変えたプロジェクトが {summary['projects_with_production_changes']} 件"
-            f"（{names}）、本番の変更は合わせて {pooled} 件です。",
+            f"本番コード変更プロジェクト {summary['projects_with_production_changes']} 件"
+            f"（{names}） / 合算本番変更 {pooled} 件",
             pooled,
         )
     if key == "tests_across_projects":
         tested = summary["pooled_production_with_tests"] or 0
         return (
-            f"束ねた本番の変更 {pooled} 件のうち {tested} 件（{_percent(tested, pooled)}%）です。",
+            f"合算本番変更のうち同一コミットでテスト併修 {tested}/{pooled} 件（{_percent(tested, pooled)}%）",
             pooled,
         )
     sustained = [row for row in rows if row["project"] in summary["sustained_projects"]]
@@ -451,9 +505,8 @@ def _cross_basis(key: str, person: dict[str, Any]) -> tuple[str, int]:
     )
     days = _days_between(longest["first_date"], longest["last_date"])
     return (
-        f"{longest['project']} の {longest['first_date']}〜{longest['last_date']}"
-        f"（{days} 日、変更した月 {longest['active_months']} か月、"
-        f"変更 {longest['person_commits']} 件）です。",
+        f"{longest['project']}（{longest['first_date']}〜{longest['last_date']} / "
+        f"{days} 日・活動月 {longest['active_months']} か月・変更 {longest['person_commits']} 件）",
         longest["person_commits"],
     )
 

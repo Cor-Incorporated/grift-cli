@@ -609,7 +609,7 @@
       "properties": {
         "actor_id": {"$ref": "#/$defs/actor_id"},
         "display_name": {"type": "string", "minLength": 1},
-        "display_status": {"enum": ["public_handle", "identity_alias", "git_author_name", "stable_hash", "actor_unknown"]},
+        "display_status": {"enum": ["public_handle", "identity_alias", "git_author_name", "stable_hash", "actor_unknown", "anonymized"]},
         "commit_count": {"type": "integer", "minimum": 0},
         "commit_count_includes_merges": {"const": true},
         "commit_count_nonmerge": {"type": "integer", "minimum": 0},
@@ -1152,6 +1152,70 @@
         }
       ]
     },
+    "report_granularity_stat": {
+      "oneOf": [
+        {"$ref": "#/$defs/report_observation"},
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "value", "median", "q1", "q3", "iqr", "sample_size", "population", "unit"],
+          "properties": {
+            "kind": {"const": "observed"},
+            "value": {"type": "number", "minimum": 0},
+            "median": {"type": "number", "minimum": 0},
+            "q1": {"type": "number", "minimum": 0},
+            "q3": {"type": "number", "minimum": 0},
+            "iqr": {"type": "number", "minimum": 0},
+            "sample_size": {"type": "integer", "minimum": 0},
+            "population": {"type": "integer", "minimum": 0},
+            "unit": {"type": "string", "minLength": 1}
+          }
+        }
+      ]
+    },
+    "report_file_change_mode": {
+      "oneOf": [
+        {"$ref": "#/$defs/report_observation"},
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "value", "sample_size", "population", "denominator", "new_file_commits", "modify_existing_commits", "mixed_commits", "unit", "limitations"],
+          "properties": {
+            "kind": {"const": "observed"},
+            "value": {"type": "integer", "minimum": 0},
+            "sample_size": {"type": "integer", "minimum": 0},
+            "population": {"type": "integer", "minimum": 0},
+            "denominator": {"type": "integer", "minimum": 0},
+            "new_file_commits": {"type": "integer", "minimum": 0},
+            "modify_existing_commits": {"type": "integer", "minimum": 0},
+            "mixed_commits": {"type": "integer", "minimum": 0},
+            "unit": {"type": "string", "minLength": 1},
+            "limitations": {"$ref": "#/$defs/limitations"}
+          }
+        }
+      ]
+    },
+    "report_change_granularity": {
+      "oneOf": [
+        {"$ref": "#/$defs/report_observation"},
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "unit", "definition_version", "sample_size", "population", "lines_changed", "files_changed", "file_change_mode", "limitations"],
+          "properties": {
+            "kind": {"const": "observed"},
+            "unit": {"const": "profile"},
+            "definition_version": {"type": "string", "minLength": 1},
+            "sample_size": {"type": "integer", "minimum": 0},
+            "population": {"type": "integer", "minimum": 0},
+            "lines_changed": {"$ref": "#/$defs/report_granularity_stat"},
+            "files_changed": {"$ref": "#/$defs/report_granularity_stat"},
+            "file_change_mode": {"$ref": "#/$defs/report_file_change_mode"},
+            "limitations": {"$ref": "#/$defs/limitations"}
+          }
+        }
+      ]
+    },
     "report_verification_profile": {
       "oneOf": [
         {"$ref": "#/$defs/report_observation"},
@@ -1617,7 +1681,7 @@
         "disclosure_level": {"enum": ["minimal", "standard", "full"]},
         "markdown_sections": {"type": "array", "items": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$"}},
         "withheld_from_markdown": {"type": "array", "items": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$"}},
-        "json_retains_all_observations": {"const": true},
+        "json_retains_all_observations": {"type": "boolean"},
         "permitted_uses": {"type": "array", "items": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$"}},
         "prohibited_uses": {
           "type": "array",
@@ -1843,6 +1907,7 @@
             "vendor_scan": {"type": "boolean"},
             "survival": {"type": "boolean"},
             "disclosure_level": {"enum": ["minimal", "standard", "full"]},
+            "anonymized": {"type": "boolean"},
             "include_local_path": {"type": "boolean"},
             "as_of": {"type": ["string", "null"], "format": "date"},
             "role_lens": {"type": ["string", "null"]},
@@ -1915,6 +1980,7 @@
         "change_rhythm": {"$ref": "#/$defs/report_change_rhythm"},
         "verification_profile": {"$ref": "#/$defs/report_verification_profile"},
         "coordination_profile": {"$ref": "#/$defs/report_coordination_profile"},
+        "change_granularity": {"$ref": "#/$defs/report_change_granularity"},
         "signature_observation": {"$ref": "#/$defs/report_observation"},
         "usage_terms": {"$ref": "#/$defs/report_usage_terms"},
         "event_observation": {"$ref": "#/$defs/report_event_observation"},
@@ -3600,6 +3666,10 @@
               "type": "integer",
               "minimum": 0
             },
+            "masked_unlisted_count": {
+              "type": "integer",
+              "minimum": 0
+            },
             "unit": {
               "const": "packages"
             },
@@ -3681,6 +3751,10 @@
               "minimum": 0
             },
             "corpus_repositories_with_manifest": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "masked_unlisted_count": {
               "type": "integer",
               "minimum": 0
             },

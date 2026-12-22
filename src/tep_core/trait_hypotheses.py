@@ -39,49 +39,46 @@ NAMED_AREAS = (
 )
 
 THRESHOLDS: dict[str, str] = {
-    "tests_with_changes": "テストも一緒に変えた変更の割合が 30% 以上のとき",
-    "tests_apart": "テストも一緒に変えた変更の割合が 5% 以下のとき",
-    "fix_with_tests": "直しの変更のうちテストも変えたものが 50% 以上で、直しが 20 件以上のとき",
-    "broad_areas": "20% 以上を占める区分が 3 つ以上のとき",
-    "deep_area": "1 つの区分（画面・サーバー側の処理・データ・基盤・監視）が 70% 以上のとき",
-    "steady_flow": "2 日以内の間隔が 80% 以上、30 日以上の間隔が 2% 以下のとき",
-    "focus_and_pause": "2 日以内の間隔が 60% 以上、30 日以上の間隔が 5% 以上のとき",
-    "maintainer": "すでにあるファイルに手を入れる変更が 70% 以上のとき",
-    "builder": "新しいファイルを作る変更が 40% 以上のとき",
-    "integrator": "取り込み（merge）が本人の commit の 3 分の 1 以上で、20 回以上のとき",
+    "tests_with_changes": "同一コミットでのテスト更新比率 ≥ 30%（母数 ≥ 20）",
+    "tests_apart": "同一コミットでのテスト更新比率 ≤ 5%（母数 ≥ 20）",
+    "fix_with_tests": "修正コミットのうちテスト併修比率 ≥ 50%（修正コミット ≥ 20 件）",
+    "broad_areas": "構成比 ≥ 20% の作業領域が 3 区分以上（母数 ≥ 20）",
+    "deep_area": "単一作業領域（画面・サーバー側の処理・データ・基盤・監視）の構成比 ≥ 70%（母数 ≥ 20）",
+    "steady_flow": "2 日以内の間隔 ≥ 80% かつ 30 日以上の間隔 ≤ 2%（間隔 ≥ 20 回）",
+    "focus_and_pause": "2 日以内の間隔 ≥ 60% かつ 30 日以上の間隔 ≥ 5%（間隔 ≥ 20 回）",
+    "maintainer": "既存ファイル改修コミット比率 ≥ 70%（母数 ≥ 20）",
+    "builder": "新規ファイル追加コミット比率 ≥ 40%（母数 ≥ 20）",
+    "integrator": "マージコミット比率 ≥ 1/3 かつ 20 回以上",
 }
 
 HYPOTHESES: dict[str, str] = {
-    "tests_with_changes": "変更をテストで確かめながら進める傾向が推定されます。",
-    "tests_apart": "テストを変更とは別にまとめて書くか、テスト以外の方法で確かめている可能性があります。",
-    "fix_with_tests": "不具合を直すときに、再発を防ぐテストを添える傾向が推定されます。",
-    "broad_areas": "複数の領域にまたがって仕事をする傾向が推定されます。",
-    "deep_area": "{area}を深く担ってきた傾向が推定されます。",
-    "steady_flow": "小さく刻んで、続けて変更を出す傾向が推定されます。",
-    "focus_and_pause": "集中して進める時期と、離れる時期を繰り返す傾向が推定されます。",
-    "maintainer": "すでにあるコードを保守・改善する仕事が中心だったと推定されます。",
-    "builder": "新しいものを作る仕事が多かったと推定されます。",
-    "integrator": "変更の取り込みやリリースを任されていた可能性があります。",
+    "tests_with_changes": "[単一観測] 同一コミットでのテスト更新（比率 ≥ 30%）",
+    "tests_apart": "[単一観測] テスト分離または別手段での検証（同一コミットでのテスト更新比率 ≤ 5%）",
+    "fix_with_tests": "[単一観測] 不具合修正コミットでのテスト併修（比率 ≥ 50%）",
+    "broad_areas": "[単一観測] 複数作業領域への横断変更（構成比 20% 以上が 3 区分以上）",
+    "deep_area": "[単一観測] {area}領域への集中変更（単一区分構成比 ≥ 70%）",
+    "steady_flow": "[単一観測] 高頻度・短間隔の変更更新（2 日以内 ≥ 80%・30 日以上 ≤ 2%）",
+    "focus_and_pause": "[単一観測] 集中更新と間隔の混在（2 日以内 ≥ 60%・30 日以上 ≥ 5%）",
+    "maintainer": "[単一観測] 既存ファイル改修中心の変更（改修比率 ≥ 70%）",
+    "builder": "[単一観測] 新規ファイル追加の多い変更（追加比率 ≥ 40%）",
+    "integrator": "[単一観測] マージ統合中心の履歴（マージ比率 ≥ 1/3 かつ 20 回以上）",
 }
 
 QUESTIONS: dict[str, str] = {
-    "tests_with_changes": "テストを先に書くことと後から書くことは、どう使い分けていましたか。",
-    "tests_apart": "テストを伴わない変更は、どうやって確かめていましたか。",
-    "fix_with_tests": "直しに添えたテストで、再発を防げた例はありますか。",
-    "broad_areas": "複数の領域のうち、どこを自分の得意な場所だと考えていますか。",
-    "deep_area": "{area}で、自分が判断して決めたことは何ですか。",
-    "steady_flow": "小さく分けて出すことで、レビューや確認はどう変わりましたか。",
-    "focus_and_pause": "離れていた時期は、どんな仕事や事情の区切りでしたか。",
-    "maintainer": "保守・改善で、いちばん手応えのあった変更は何ですか。",
-    "builder": "新しく作ったもののうち、いまも使われているものはありますか。",
-    "integrator": "取り込みやリリースの判断は、どこまで任されていましたか。",
+    "tests_with_changes": "テスト先行（TDD 等）と実装後追加の使い分け方針、および対象とするテスト粒度",
+    "tests_apart": "別コミットでのテスト追加有無、または自動テスト以外の検証手段（手動 QA・型検査・監視等）",
+    "fix_with_tests": "不具合修正時に追加する回帰テストの粒度・適用基準",
+    "broad_areas": "担当領域間の比重と、設計・技術選定を主導した領域の範囲",
+    "deep_area": "{area}領域における技術選定・設計判断の裁量範囲",
+    "steady_flow": "コミット粒度・PR 分割の運用基準（チームルール由来か個人運用か）",
+    "focus_and_pause": "更新間隔が空いた期間の背景（別リポジトリ作業・設計フェーズ・非コード業務等）",
+    "maintainer": "既存コード保守・改善における技術的負債対応やリファクタリングの進め方",
+    "builder": "新規作成したモジュール・機能の設計責務と、その後の運用・保守体制",
+    "integrator": "マージ前のレビュー確認基準とリリース判定における権限範囲",
 }
 
 HEADING = "## この記録から推定される特性（仮説）"
-INTRO = (
-    "それぞれ 1 つの数値から読める仮説で、面談や経歴の要約で確かめるための材料です。"
-    "仮説どうしを合わせて 1 つの評価にはしません。境目の値は読むための目安です（docs/trait-profile.md）。"
-)
+INTRO = "単一観測値と固定閾値から機械抽出した特性仮説と確認観点の一覧（合算・単一指標化なし / 閾値定義: docs/trait-profile.md）。"
 
 
 def _value(node: Any) -> Decimal | None:
@@ -102,14 +99,15 @@ def _percent(share: Decimal) -> str:
 
 
 def _strength(n: int) -> str:
-    return "中くらい" if n >= MEDIUM_N else "弱い"
+    return f"中（n={n}, n>=100）" if n >= MEDIUM_N else f"低（n={n}, n<100）"
 
 
 def _line(key: str, basis: str, n: int, **names: str) -> list[str]:
     return [
-        f"- {HYPOTHESES[key].format(**names)}"
-        f"（根拠は、{basis}確からしさは、{_strength(n)}です。目安は、{THRESHOLDS[key]}です。）",
-        f"  - 確認したいこと: {QUESTIONS[key].format(**names)}",
+        f"- {HYPOTHESES[key].format(**names)}",
+        f"  - 根拠: {basis}",
+        f"  - 統計確度: {_strength(n)} / 判定条件: {THRESHOLDS[key]}",
+        f"  - 確認観点: {QUESTIONS[key].format(**names)}",
     ]
 
 
@@ -119,9 +117,11 @@ def _tests(report: dict[str, Any]) -> list[str]:
         return []
     touch = profile.get("test_touch_share") or {}
     share, n = _value(touch), _int(touch.get("sample_size"))
+    test_only = _int((profile.get("test_only_commit_count") or {}).get("value"))
+    only_note = f" / 単独テスト変更 {test_only} 件" if test_only is not None else ""
     lines: list[str] = []
     if share is not None and n is not None and n >= MIN_N:
-        basis = f"テストも一緒に変えた変更が {n} 件のうち {touch.get('test_touch')} 件（{_percent(share)}%）です。"
+        basis = f"同一コミットでのテスト更新 {touch.get('test_touch')}/{n} 件（{_percent(share)}%）{only_note}"
         if share >= Decimal("0.30"):
             lines += _line("tests_with_changes", basis, n)
         elif share <= Decimal("0.05"):
@@ -131,7 +131,7 @@ def _tests(report: dict[str, Any]) -> list[str]:
     if pairing.get("kind") == "observed" and fixes and fixes >= MIN_N and with_test is not None:
         share = Decimal(with_test) / Decimal(fixes)
         if share >= Decimal("0.5"):
-            basis = f"直しの変更 {fixes} 件のうち、テストも変えたものが {with_test} 件（{_percent(share)}%）です。"
+            basis = f"修正コミットのうちテスト併修 {with_test}/{fixes} 件（{_percent(share)}%）"
             lines += _line("fix_with_tests", basis, fixes)
     return lines
 
@@ -148,12 +148,12 @@ def _areas(report: dict[str, Any]) -> list[str]:
     deep = [area for area in DEEP_AREAS if values[area] >= Decimal("0.70")]
     if deep:
         area = deep[0]
-        basis = f"{PLACE_NAMES[area]}に触れた変更が {n} 件のうち {_percent(values[area])}% です。"
+        basis = f"{PLACE_NAMES[area]}に触れた変更 {_percent(values[area])}%（n={n} 件）"
         return _line("deep_area", basis, n, area=PLACE_NAMES[area])
     broad = [area for area in NAMED_AREAS if values[area] >= Decimal("0.20")]
     if len(broad) >= 3:
         names = "・".join(f"{PLACE_NAMES[area]} {_percent(values[area])}%" for area in broad)
-        return _line("broad_areas", f"{n} 件のうち、{names} です。", n)
+        return _line("broad_areas", f"{names}（n={n} 件）", n)
     return []
 
 
@@ -163,7 +163,7 @@ def _rhythm(report: dict[str, Any]) -> list[str]:
     b, g, n = _value(burst), _value(long), _int(burst.get("sample_size"))
     if rhythm.get("kind") != "observed" or b is None or g is None or n is None or n < MIN_N:
         return []
-    basis = f"間隔 {n} 回のうち、2 日以内が {_percent(b)}%、30 日以上が {_percent(g)}% です。"
+    basis = f"間隔 {n} 回のうち 2 日以内 {_percent(b)}%、30 日以上 {_percent(g)}%"
     if b >= Decimal("0.80") and g <= Decimal("0.02"):
         return _line("steady_flow", basis, n)
     if b >= Decimal("0.60") and g >= Decimal("0.05"):
@@ -179,10 +179,10 @@ def _work(report: dict[str, Any]) -> list[str]:
         return []
     m, c = _value(modify), _value(create)
     if m is not None and m >= Decimal("0.70"):
-        basis = f"すでにあるファイルに手を入れる変更が {n} 件のうち {modify.get('numerator')} 件（{_percent(m)}%）です。"
+        basis = f"既存ファイル改修 {modify.get('numerator')}/{n} 件（{_percent(m)}%）"
         return _line("maintainer", basis, n)
     if c is not None and c >= Decimal("0.40"):
-        basis = f"新しいファイルを作る変更が {n} 件のうち {create.get('numerator')} 件（{_percent(c)}%）です。"
+        basis = f"新規ファイル追加 {create.get('numerator')}/{n} 件（{_percent(c)}%）"
         return _line("builder", basis, n)
     return []
 
@@ -199,7 +199,7 @@ def _integration(report: dict[str, Any]) -> list[str]:
     merges, n = _int(share.get("count")), _int(share.get("sample_size"))
     if merges is None or n is None or merges < 20 or merges * 3 < n:
         return []
-    basis = f"取り込み（merge）が本人の commit {n} 件のうち {merges} 件（{_percent(Decimal(merges) / Decimal(n))}%）です。"
+    basis = f"マージコミット {merges}/{n} 件（{_percent(Decimal(merges) / Decimal(n))}%）"
     return _line("integrator", basis, n)
 
 

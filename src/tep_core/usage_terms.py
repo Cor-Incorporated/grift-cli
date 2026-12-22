@@ -52,9 +52,9 @@ USAGE_TERMS_LIMITATIONS = (
     "These terms are a declaration recorded with the report. They do not technically prevent "
     "reuse after sharing; they make the conditions the report was shared under visible and "
     "quotable.",
-    "The disclosure level selects what the Markdown view shows. The JSON keeps every "
-    "observation so that grift verify can recompute it; share the JSON only with someone "
-    "who may read all of it.",
+    "The disclosure level selects which observation groups are emitted in both Markdown and "
+    "JSON. Non-disclosed groups are replaced with not_observed (withheld_by_disclosure_level) "
+    "in JSON; grift verify recomputes under the recorded disclosure_level.",
 )
 
 
@@ -78,12 +78,13 @@ def shown_sections(level: str | None) -> tuple[str, ...]:
 def usage_terms_payload(level: str | None) -> dict[str, Any]:
     chosen = validate_disclosure_level(level)
     shown = LEVEL_SECTIONS[chosen]
+    withheld = [name for name in _FULL if name not in shown]
     return {
         "definition_version": USAGE_TERMS_DEFINITION_VERSION,
         "disclosure_level": chosen,
         "markdown_sections": list(shown),
-        "withheld_from_markdown": [name for name in _FULL if name not in shown],
-        "json_retains_all_observations": True,
+        "withheld_from_markdown": withheld,
+        "json_retains_all_observations": not withheld,
         "permitted_uses": list(PERMITTED_USES),
         "prohibited_uses": [
             {"id": use_id, "norms_article": article} for use_id, article in PROHIBITED_USES
@@ -138,15 +139,20 @@ def usage_terms_lines(report: dict[str, Any]) -> list[str]:
         for row in terms.get("prohibited_uses") or []
         if isinstance(row, dict)
     )
+    json_all = bool(terms.get("json_retains_all_observations"))
+    json_note = (
+        "- 開示レベル full のため、JSON にも全観測が含まれます。"
+        if json_all
+        else "- 開示レベルに応じて、非開示の観測は JSON からも除外（`not_observed` / `withheld_by_disclosure_level`）されます。"
+        "`grift verify` は記録された開示レベルで再計算して検算します。"
+    )
     return [
         "## 共有するときの条件",
-        f"- 開示レベルは {level} です。この Markdown に出した観測は、{shown}です。"
-        f"出していない観測は、{withheld_text}",
-        "- JSON には、開示レベルにかかわらずすべての観測が残ります。`grift verify` が JSON を計算し直すためです。"
-        "JSON を渡すのは、全部を読んでよい相手だけにしてください。",
-        f"- 使ってよい使い方は、{_names(terms.get('permitted_uses') or [], PERMITTED_USE_NAMES_JA)}です。",
-        f"- 使ってはいけない使い方は、{prohibited}です（{terms.get('norms_ref')}）。",
-        "- この条件は、レポートに書いた宣言です。共有したあとの使い方を技術では止められません。"
-        "JSON の `usage_terms` に残すのは、どの条件で渡したかを見える形にするためです。",
+        f"- 開示レベル: {level}（出力対象: {shown} / 非開示: {withheld_text}）",
+        json_note,
+        f"- 許可される用途: {_names(terms.get('permitted_uses') or [], PERMITTED_USE_NAMES_JA)}",
+        f"- 禁止される用途: {prohibited}（{terms.get('norms_ref')}）",
+        "- 本条件はレポートに添付する宣言であり、共有後の利用を技術的に拘束するものではありません。"
+        "JSON の `usage_terms` に共有条件を記録しています。",
         "",
     ]

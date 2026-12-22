@@ -4,11 +4,26 @@
 
 タグ・PyPI・リポ public 化は本ファイルの記載対象外（人間ゲート）。
 
-## [Unreleased]
+## [1.0.2a1] — 2026-12-22
+
+1.0.2a1（プレリリース）。`DEFINITION_VERSION` を `tep-v1.0.0a1-2026-12-06` → `tep-v1.0.2a1-2026-12-22` に更新。移行は [docs/migration-v102a1.md](docs/migration-v102a1.md)（英語: `docs/en/migration-v102a1.md`）。
 
 ### Changed
 
-- 本人向けの 1 枚の見出しを、「語: 値」の並びから、ふつうの文に改めた。「根拠: …」「確からしさ: …」「目安: …」は「根拠は、…です。」「確からしさは、…です。」「目安は、…ときです。」に、「確かめる問い:」は「確認したいこと:」にし、節の題「面談で確かめたいこと」も「面談で確認したいこと」に、`grift align` の節の題「面談で確かめたい点」も「面談で確認したい点」にそろえた。「この記録の使い方」の 5 行、「数えた範囲」「間隔を数えた期間」、プロジェクトをまたいだ記録の 4 行、共有するときの条件の 3 行、「（理由: …）」「（記録の期間: …）」「（比べた相手: …）」も、同じ考え方で文にした。根拠と目安の中の言い回しも、文の続きとして読めるように、「です」「ます」「とき」で閉じるようにした。値だけを並べる欄（分析 SHA・定義版）と、`--detail` や案件のレポートの欄は、検算する人が探しやすいように、そのままにしている。変わるのは Markdown の文だけで、同じ定義版の間は、JSON と `grift verify` の結果も変わらない（1.0.0a1 で保存した me.json も、版を上げて定義版が変わるまでの間は、検算できる）。定義版は、版を出す commit で上げる決まりで、上げると、1.0.0a1 で保存した記録は検算できなくなる（CANNOT_VERIFY。前の移行と同じ）。移行の案内は、その版を出す PR に書く。README（日英）の出力の例と、docs/trait-profile.md（日英）の表も、同じ変更で直した（tests/test_v100_heading_sentences.py）
+- 構造化ファクトシート（「脱・AI文体」）への刷新: 見られる傾向（5種）・推定される特性仮説（10種）・横断仮説（3種）・確認観点を `[複合観測]` / `[単一観測]` / `[横断観測]` ラベル＋根拠・統計確度（`n<100` / `n>=100`）・判定条件・確認観点の検査表スタイルへ統一。人物分類を想起する「〜型」表記や推量文章体・面接官調質問文を廃止（ADR-0002 / ADR-0007 / ADR-0008）
+- `grift me` テーブルの誤読防止改善: 「テスト併修（同一コミット）」と「単独テスト変更（`test_only` 件数）」を並記し、母数 20 未満は率を出さず件数のみ表示。`linear` / `squash_on_forge` 履歴を含む場合は履歴構造注記を出力
+- `--disclosure-level minimal|standard` 時の JSON 連動: Markdown と同じ非開示観測を JSON 側でも `{"kind": "not_observed", "reason": "withheld_by_disclosure_level"}` に置換し、`usage_terms.json_retains_all_observations` を実態に合わせて更新（`full` のみ `true`）。`grift verify` は記録された `disclosure_level` で再計算して検算を維持
+
+### Added
+
+- `--anonymize`（`grift repo` / `actor` / `me`）: Markdown・JSON 双方でリポジトリ名・remote URL・ローカルパス・実作者名（`display_name`）を SHA-256 ダイジェスト順の決定論的連番 ID（`repo-01`, `actor-01` 等）に置換し、公開主要パッケージ表以外の依存パッケージ名をマスクして `masked_unlisted_count` に件数のみ記録。`grift verify` による再計算検算に対応（tests/test_v102_anonymize.py）
+- `grift contribute --dry-run`: ファイル書き込み・送信を行わずに提出ペイロード全文と 5 項目の機密非含有検証チェックリストをターミナル表示（tests/test_v102_contribute_dry_run.py）
+- 決定論的基礎統計 `change_granularity`（`report-v2` / `person-v1`）: 既存 `git log --numstat` / `--name-status` から変更行数・変更ファイル数の中央値と IQR（inclusive R-7 定義、母数 20 未満は非表示）および新規ファイル追加・既存ファイル改修・混在コミット実数（`file_change_mode`）を出力（tests/test_v102_granularity.py）
+- `grift me --feedback-sheet`: Blind Pilot 予備調査用の自己評価チェックリスト（`[ ] 実態と合致 / [ ] 一部違和感 / [ ] チームのGit運用ルール由来`＋自由記述欄）を Markdown 末尾へ付加（JSON 非出力・`grift verify` 非影響）（tests/test_v102_feedback_sheet.py）
+
+### Unchanged Contracts (from 0.6.0–1.0.0a1)
+
+- provider-neutral Forge証跡（GitHub/GitLab/self-managed、PARTIAL/resume 対応）、attest / portfolio、contribution-v2、暗黙 PyPI update check なしの各契約は引き続き維持
 
 ## [1.0.0a1] — 2026-12-07
 

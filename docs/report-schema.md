@@ -163,3 +163,35 @@ repo スコープの文脈観測層（裁定: BD tep-context-profile-ruling §4-
 - `--format md`: stdout は markdown のみ
 - `--format both`: markdown → 空行 → JSON の順
 - 診断・エラーは常に stderr。`--out DIR` 指定時も stdout 規約は不変（`report.md` / `report.json` を追加で書く）
+
+## report-v2 拡張（v1.0.2a1 追加仕様）
+
+`grift repo` / `grift actor` が出力する `report-v2`（JSON Schema: `src/tep_core/schemas/v060-contracts.schema.json`）では、v1.0.2a1 より以下が追加・拡張されている。
+
+### `change_granularity`（変更粒度の基礎統計）
+
+既存の `git log --numstat` / `--name-status` のみから決定論的に算出する（ファイル本文の読み取りは一切行わない）。定義版: `GRANULARITY_DEFINITION_VERSION = "change-granularity-v1-2026-12-22"`。
+
+| フィールド | 構造 | 仕様 |
+|---|---|---|
+| `lines_changed` | `observed` (`median`, `q1`, `q3`, `iqr`, `population`, `unit="lines"`) または `not_observed` (`insufficient_population`) | 非 merge 人間コミット 1 件あたりの追加＋削除行数の分布。**四分位数定義**: 昇順ソート済み標本 $x_0 \le \dots \le x_{n-1}$ に対し、inclusive 線形補間（R-7 法、$h = p(n-1)$ で隣接 2 点を線形補間）で `q1`（$p=0.25$）・`median`（$p=0.50$）・`q3`（$p=0.75$）を算出し、`iqr = q3 - q1` とする。バイナリ差分（`-`）は行数 0 として扱う。**母数 20 未満は `not_observed`（`reason: "insufficient_population"`）**とし中央値・四分位数を出力しない |
+| `files_changed` | `observed` (`median`, `q1`, `q3`, `iqr`, `population`, `unit="files"`) または `not_observed` (`insufficient_population`) | 非 merge 人間コミット 1 件あたりの変更ファイル数の分布。四分位数定義（inclusive R-7）および母数 20 未満抑制ルールは `lines_changed` と同一 |
+| `file_change_mode` | `denominator`, `new_file_commits`, `modify_existing_commits`, `mixed_commits`（`unit="commits"`） | **非排他計上仕様**: 1 コミットに新規ファイル追加（`A`）と既存ファイル変更（`M`/`R`/`D`/`T`/`C` 等）の両方が含まれる場合、`new_file_commits` と `modify_existing_commits` の**双方**に計上されるため `new_file_commits + modify_existing_commits >= denominator` となり得る。その重なり件数を明示するため、両方を同時に含むコミット実数を `mixed_commits` として併記する |
+
+### `--disclosure-level` の JSON 非開示連動
+
+`--disclosure-level minimal` または `standard` を指定した場合、JSON スキーマの必須キー契約を壊さないようキーを削除せず、非開示対象の観測ノードを `{"kind": "not_observed", "reason": "withheld_by_disclosure_level", ...}` へ置換する。
+
+- `minimal`: `coordination_profile`, `event_observation`, `change_rhythm`, `event_rhythm`, `tracker_lifecycle` を非開示置換
+- `standard`: `change_rhythm`, `event_rhythm`, `tracker_lifecycle` を非開示置換
+- `usage_terms.json_retains_all_observations`: `full` のときのみ `true`、`minimal` / `standard` のときは `false`
+- `grift verify` はレポートの `usage_terms.disclosure_level` を読み取り、同一開示レベルで再計算して検算する
+
+### `--anonymize` の JSON 出力契約
+
+`--anonymize` 指定時（`--include-local-path` とは併用不可）は、Markdown・JSON 双方に以下の決定論的サニタイズを適用し、`provenance.anonymized = true` を記録する。
+
+- `repository`: `{"name": "repo-01", "remote": null}`（`person-v1` の複数リポジトリは `repo-01`, `repo-02`, ...）
+- `actor_directory.actors`: 元の `actor_id`（または `display_name`）の辞書順が連番から推測されないよう **SHA-256 ダイジェスト順**でソートした上で `actor-01`, `actor-02`, ... に割り当て、`display_name = "actor-01"`, `display_status = "anonymized"` とする
+- 依存パッケージ名: 同梱の公開主要パッケージ表（`prevalence.load_table()`）に含まれる公開名のみ保持し、未登録・社内プライベートパッケージ名は削除して `masked_unlisted_count`（`experience.metrics.dependency_introduction.masked_unlisted_count` および `library_context.masked_unlisted_count`）に件数のみ記録する
+- `grift verify` は `provenance.anonymized`（`person-v1` は `scope.anonymized`）を検出し、匿名化パイプラインを通して再計算・完全一致検算する
