@@ -166,8 +166,8 @@
       "status": "PASS"
     },
     {
-      "actual": "4a425f07069cba3daa802ca4a41095f30a8cc98848fe02ee58641e14808083cc",
-      "expected": "4a425f07069cba3daa802ca4a41095f30a8cc98848fe02ee58641e14808083cc",
+      "actual": "3b54b20a9f5fa94f2af50e06a3f67ffd224d5bfb5b6fbba85b385d084b0c8d6e",
+      "expected": "3b54b20a9f5fa94f2af50e06a3f67ffd224d5bfb5b6fbba85b385d084b0c8d6e",
       "id": "acquisition-receipt-digest",
       "status": "PASS"
     }
@@ -198,7 +198,7 @@
     "verify.collections": 3,
     "verify.verified": 3
   },
-  "duration_ms": 9156,
+  "duration_ms": 13677,
   "exit_code": 0,
   "output_digests": {
     "derived/actor-provider-independent": {
@@ -239,11 +239,11 @@
     },
     "live/collection-manifest.json": {
       "algorithm": "sha256",
-      "value": "7d0cf9ab02a42c2bc6fc2179879446a36f85f29717f498214afbad58bb96ae76"
+      "value": "a96bddec149f30ce7f45e52b343ebe695a499ba5eeb334306b3e2be6deba9b71"
     },
     "live/repo-report.json": {
       "algorithm": "sha256",
-      "value": "6df7ba5b59179fbe402ee0c19e951ad942da356e52edc08f4c3b96f7fe9ebb6d"
+      "value": "6bd2f07efdb7df04e9c6e986c559c8cab97569050429bc1239d470ea64fd2dc8"
     },
     "live/repo-report.md": {
       "algorithm": "sha256",
@@ -259,11 +259,11 @@
     },
     "offline/collection-manifest.json": {
       "algorithm": "sha256",
-      "value": "152615f78b5abe8adc68e51f3345cd3b7d3b0cc1bd021d67eee12e4a88047f46"
+      "value": "4bf8ae28b212a87e44c14eb0555d0450535d9f15a9db4ec326f16efeebde16b8"
     },
     "offline/repo-report.json": {
       "algorithm": "sha256",
-      "value": "f08b346e8e47457a28e0f846bbe0c4f2df6cd93a0e63bae06e9246c31bfbb9b8"
+      "value": "46a3adb18c988af22cc36db4d3019af204813664dcd8cd90d3729e531ec278aa"
     },
     "offline/repo-report.md": {
       "algorithm": "sha256",
@@ -271,7 +271,7 @@
     },
     "public-evidence/manifest.json": {
       "algorithm": "sha256",
-      "value": "a3fd9180709a31f7fdf9829426b43a2ff8ffba5d2ae33b8dbcbcac19ef7bb057"
+      "value": "636aac20eee46f3d8af7978068f8c150e1c70695b6baa44e0c4f4ec110825ada"
     },
     "public-evidence/page-01.body": {
       "algorithm": "sha256",
@@ -295,7 +295,7 @@
     },
     "public-evidence/payload": {
       "algorithm": "sha256",
-      "value": "a4bada37585bd01bb7a4e9290ba77b7d22eec28e1a5494a8465c1edfdd24a927"
+      "value": "398d21d24731b212744895bae8d495711d808f3ff26194abdf167eb39e1600db"
     },
     "replay/actor-index.json": {
       "algorithm": "sha256",
@@ -307,11 +307,11 @@
     },
     "replay/collection-manifest.json": {
       "algorithm": "sha256",
-      "value": "540593f85a9fd0bf4201e3bb5893e16f3daab11aa955384b2834a1e54d219819"
+      "value": "531f24c455a543a93ad0f6ec441c0decdaca3688837b8f080d9915414d20446b"
     },
     "replay/repo-report.json": {
       "algorithm": "sha256",
-      "value": "a5b95b0a371c178a8bae35a4577a0b50888ca7b1b9a28e96877e5b765f038d6f"
+      "value": "7971584e1911d715505e00de3dfa6b264662c5368f0e026b39b11aa781ac5d25"
     },
     "replay/repo-report.md": {
       "algorithm": "sha256",
@@ -331,13 +331,13 @@
     "source_binding": {
       "commit_oid": {
         "algorithm": "sha1",
-        "value": "687737056e0e7e772d831a5d37268aceaebf2ace"
+        "value": "4c55a49c73ef66211ba86d098773827cedb7bb74"
       },
       "definition_version": "grift-tool-source-tree-v1",
       "file_count": 124,
       "source_tree_digest": {
         "algorithm": "sha256",
-        "value": "6df2c750ce6bc0e740785f5c78e9f7dbd86b5ff4081d474f537aad0dc75a21c5"
+        "value": "61895e97319daf423fe59626230fe1bd9ad059db90da3e80b8cbb128cbe05126"
       }
     },
     "tool_version": "1.0.2a2"
