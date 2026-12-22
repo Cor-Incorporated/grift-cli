@@ -773,6 +773,7 @@ def _run_contribute(args: argparse.Namespace) -> int:
         CONFIRMATION_TEXT,
         prepare_contribution,
         render_confirmation,
+        render_dry_run,
         write_contribution_text_atomic,
         write_controlled_contribution_atomic,
     )
@@ -807,6 +808,10 @@ def _run_contribute(args: argparse.Namespace) -> int:
         sys.stderr.write(f"contribute: {exc}\n")
         return 2
     payload = bundle.payload
+    if getattr(args, "dry_run", False):
+        dry_text, ok = render_dry_run(payload, source_report=report)
+        sys.stdout.write(dry_text)
+        return 0 if ok else 1
     payload_text = json.dumps(payload, indent=2, ensure_ascii=False) + "\n"
     controlled = payload.get("privacy_profile") in {"masked", "raw"}
     disclosure = CONFIRMATION_TEXT

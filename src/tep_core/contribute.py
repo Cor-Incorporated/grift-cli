@@ -78,6 +78,7 @@ _WITHHELD_TOP_LEVEL = frozenset(
         "experience",
         "role_profile",
         "library_context",
+        "change_granularity",
     }
 )
 
@@ -593,3 +594,135 @@ def validate_contribution_payload(payload: dict) -> list[str]:
 
     walk(payload)
     return violations
+
+
+_CODE_KEYS = frozenset({"content", "source_code", "diff", "patch", "snippet", "file_body"})
+_PATH_KEYS = frozenset({"path", "filepath", "file_path", "local_path", "files"})
+_REPO_KEYS = frozenset({"repository", "remote", "remote_url"})
+_ACTOR_KEYS = frozenset({"canonical_id", "display_name", "author", "authors", "emails", "actor_name"})
+
+
+def inspect_contribution_privacy(
+    payload: dict[str, Any], *, source_report: dict[str, Any] | None = None
+) -> dict[str, Any]:
+    """Deterministically verify that a contribution payload leaks no sensitive data.
+
+    Checks five categories for `grift contribute --dry-run`:
+      1. code_content: no source code / diff / patch keys
+      2. file_paths: no file path keys or absolute local path strings
+      3. raw_emails: no email-shaped strings
+      4. repository_identity: no raw repository name / remote URL / local path from source_report
+      5. actor_identity: no raw actor canonical_id / display_name from source_report
+    """
+    import re
+
+    findings: dict[str, list[str]] = {
+        "code_content": [],
+        "file_paths": [],
+        "raw_emails": [],
+        "repository_identity": [],
+        "actor_identity": [],
+    }
+    email_re = re.compile(r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}")
+    abs_path_re = re.compile(r"(?:^|[\s\"'])(?:/Users/|/home/|/var/|/tmp/|/private/|[A-Za-z]:\\)")
+
+    is_named_public = payload.get("privacy_profile") == "named-public"
+    raw_repo_needles: set[str] = set()
+    raw_actor_needles: set[str] = set()
+    if isinstance(source_report, dict):
+        repo_block = source_report.get("repository") or {}
+        if isinstance(repo_block, dict):
+            for key in ("name", "remote", "path"):
+                val = repo_block.get(key)
+                if isinstance(val, str) and len(val.strip()) >= 3:
+                    raw_repo_needles.add(val.strip())
+        subject = source_report.get("subject") or {}
+        if isinstance(subject, dict):
+            for key in ("canonical_id", "actor_id"):
+                val = subject.get(key)
+                if isinstance(val, str) and len(val.strip()) >= 3:
+                    raw_actor_needles.add(val.strip())
+        directory = source_report.get("actor_directory") or {}
+        if isinstance(directory, dict):
+            for actor in directory.get("actors") or []:
+                if isinstance(actor, dict):
+                    for key in ("display_name", "actor_id"):
+                        val = actor.get(key)
+                        if isinstance(val, str) and len(val.strip()) >= 3:
+                            raw_actor_needles.add(val.strip())
+
+    def walk(node: Any, loc: str) -> None:
+        if isinstance(node, dict):
+            for key, value in node.items():
+                k = str(key)
+                here = f"{loc}.{k}"
+                if k in _CODE_KEYS:
+                    findings["code_content"].append(f"forbidden key {here}")
+                if k in _PATH_KEYS:
+                    if not (
+                        k == "path"
+                        and loc.startswith("$.data.missingness[")
+                        and isinstance(value, str)
+                        and "/" not in value
+                        and "\\" not in value
+                    ):
+                        findings["file_paths"].append(f"forbidden key {here}")
+                if k in _REPO_KEYS and not is_named_public:
+                    findings["repository_identity"].append(f"forbidden key {here}")
+                if k in _ACTOR_KEYS and not is_named_public:
+                    findings["actor_identity"].append(f"forbidden key {here}")
+                walk(value, here)
+        elif isinstance(node, list):
+            for idx, item in enumerate(node):
+                walk(item, f"{loc}[{idx}]")
+        elif isinstance(node, str):
+            if email_re.search(node) or "@" in node:
+                findings["raw_emails"].append(f"email-shaped string at {loc}")
+            if abs_path_re.search(node):
+                findings["file_paths"].append(f"local path string at {loc}")
+            if not is_named_public:
+                for needle in sorted(raw_repo_needles):
+                    if needle in node:
+                        findings["repository_identity"].append(
+                            f"source repository identifier leaked at {loc}"
+                        )
+                        break
+                for needle in sorted(raw_actor_needles):
+                    if needle in node:
+                        findings["actor_identity"].append(
+                            f"source actor identifier leaked at {loc}"
+                        )
+                        break
+
+    walk(payload, "$")
+    passed = all(not items for items in findings.values())
+    return {"passed": passed, "checks": findings}
+
+
+def render_dry_run(
+    payload: dict[str, Any], *, source_report: dict[str, Any] | None = None
+) -> tuple[str, bool]:
+    """Format full payload + privacy verification summary for `grift contribute --dry-run`."""
+    inspection = inspect_contribution_privacy(payload, source_report=source_report)
+    labels = {
+        "code_content": "コード本文（diff / patch / source）非含有",
+        "file_paths": "ファイルパス（ローカルパス含む）非含有",
+        "raw_emails": "生メールアドレス非含有",
+        "repository_identity": "実リポジトリ名・remote URL 非含有",
+        "actor_identity": "実作者名・actor 識別子非含有",
+    }
+    lines = [
+        "=== contribution dry-run (nothing written or sent) ===",
+        json.dumps(payload, indent=2, ensure_ascii=False),
+        "=== end payload ===",
+        "",
+        "=== privacy verification checklist ===",
+    ]
+    for key, label in labels.items():
+        issues = inspection["checks"][key]
+        status = "PASS" if not issues else f"FAIL ({'; '.join(issues)})"
+        lines.append(f"- [{status}] {label}")
+    lines.append(
+        f"Overall: {'PASS (safe to review/submit)' if inspection['passed'] else 'FAIL (sensitive pattern detected)'}"
+    )
+    return "\n".join(lines) + "\n", bool(inspection["passed"])

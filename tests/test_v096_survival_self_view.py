@@ -167,7 +167,7 @@ def test_no_forge_export_leaves_no_coordination_block(tmp_path: Path) -> None:
     assert HEADING_COORDINATION not in text
 
 
-def test_minimal_level_withholds_forge_sentences_but_not_the_json(tmp_path: Path) -> None:
+def test_minimal_level_withholds_forge_sentences_and_json(tmp_path: Path) -> None:
     repo = alice_bob_repo(tmp_path / "repo")
     identity = consenting_identity(tmp_path / "identity.toml")
     export = bind_forge_reviews(repo, tmp_path / "forge.json", reviews=6)
@@ -183,4 +183,6 @@ def test_minimal_level_withholds_forge_sentences_but_not_the_json(tmp_path: Path
     assert HEADING_COORDINATION not in text
     raw = _stdout(["actor", "alice", str(repo), "--as-of", AS_OF_JUNE, "--format", "json", *args])
     report = json.JSONDecoder().raw_decode(raw)[0]
-    assert report["coordination_profile"]["review"]["review_event_count"]["value"] == 6
+    assert report["coordination_profile"]["kind"] == "not_observed"
+    assert report["coordination_profile"]["reason"] == "withheld_by_disclosure_level"
+    assert report["usage_terms"]["json_retains_all_observations"] is False

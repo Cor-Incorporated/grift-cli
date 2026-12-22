@@ -156,11 +156,11 @@ def test_a_squash_project_says_integration_cannot_be_judged(tmp_path: Path) -> N
     markdown = (out / "me.md").read_text(encoding="utf-8")
     squash_part = markdown.split("### squash で見られる傾向", 1)[1].split("###", 1)[0]
     assert (
-        "変更の統合は、取り込みが git に残らない進め方（forge で squash して取り込む）"
+        "- [未判定] 変更の統合: 取り込みが git に残らない進め方（forge で squash して取り込む）"
         in squash_part
     )
     merge_part = markdown.split("### merges で見られる傾向", 1)[1].split("\n## ", 1)[0]
-    assert "変更を統合して、リリースに向けて進める役割を担っていた" in merge_part
+    assert "[複合観測] 変更統合（merge）中心の関与" in merge_part
     assert "プロジェクトをまたいでは判断できません" in markdown
 
 

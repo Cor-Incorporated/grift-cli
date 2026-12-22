@@ -64,6 +64,42 @@ def _rhythm_lines(profile: dict[str, Any]) -> list[str]:
     return lines
 
 
+def _granularity_lines(profile: dict[str, Any]) -> list[str]:
+    if not isinstance(profile, dict) or not profile:
+        return []
+    lines = ["### 変更粒度・変更種別（change_granularity、git numstat / name-status 由来）"]
+    if profile.get("kind") == "not_observed":
+        lines.append(f"- {_obs(profile)}")
+        return lines
+    lc = profile.get("lines_changed") or {}
+    fc = profile.get("files_changed") or {}
+    mode = profile.get("file_change_mode") or {}
+    if lc.get("kind") == "observed":
+        lines.append(
+            f"- 変更行数（additions + deletions）: 中央値={lc.get('median')} 行 / "
+            f"IQR={lc.get('iqr')}（Q1={lc.get('q1')}, Q3={lc.get('q3')}, n={lc.get('population')}）"
+        )
+    else:
+        lines.append(f"- 変更行数（additions + deletions）: {_obs(lc)}")
+    if fc.get("kind") == "observed":
+        lines.append(
+            f"- 変更ファイル数: 中央値={fc.get('median')} 件 / "
+            f"IQR={fc.get('iqr')}（Q1={fc.get('q1')}, Q3={fc.get('q3')}, n={fc.get('population')}）"
+        )
+    else:
+        lines.append(f"- 変更ファイル数: {_obs(fc)}")
+    if mode.get("kind") == "observed":
+        mixed = mode.get("mixed_commits")
+        mixed_text = f"（うち混在 {mixed} commits）" if isinstance(mixed, int) else ""
+        lines.append(
+            f"- 新規ファイル追加コミット: {mode.get('new_file_commits')}/{mode.get('denominator')} commits / "
+            f"既存ファイル改修コミット: {mode.get('modify_existing_commits')}/{mode.get('denominator')} commits{mixed_text}"
+        )
+    else:
+        lines.append(f"- 新規追加/既存改修内訳: {_obs(mode)}")
+    return lines
+
+
 def _verification_lines(profile: dict[str, Any]) -> list[str]:
     lines = ["### テストの付け方（検証の形、test path heuristic。QA 適性ではない）"]
     if profile.get("kind") == "not_observed":

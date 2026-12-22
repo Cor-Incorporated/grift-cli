@@ -251,8 +251,11 @@ def coauthor_shas(repo: Path) -> set[str]:
     }
 
 
-def read_numstat(repo: Path) -> dict[str, tuple[tuple[str, int, int], ...]]:
-    raw = _run_git(repo, ["log", "--format=%H", "--numstat"])
+def read_numstat(repo: Path, rev: str | None = None) -> dict[str, tuple[tuple[str, int, int], ...]]:
+    args = ["log", "--format=%H", "--numstat"]
+    if rev:
+        args.extend([rev, "--"])
+    raw = _run_git(repo, args)
     table: dict[str, tuple[tuple[str, int, int], ...]] = {}
     sha = ""
     rows: list[tuple[str, int, int]] = []
@@ -285,3 +288,32 @@ def apply_numstat(
 ) -> None:
     for commit in commits:
         commit.numstat = table.get(commit.sha, ())
+
+
+def read_name_status(repo: Path, rev: str | None = None) -> dict[str, tuple[str, ...]]:
+    """Read diff status letters (A/C/M/D/R/...) per commit without reading file contents."""
+    args = ["log", "--format=%H", "--name-status"]
+    if rev:
+        args.extend([rev, "--"])
+    raw = _run_git(repo, args)
+    table: dict[str, tuple[str, ...]] = {}
+    sha = ""
+    statuses: list[str] = []
+    for line in raw.splitlines():
+        if not line.strip():
+            continue
+        if "\t" not in line and _FULL_GIT_OID_RE.fullmatch(line.strip()) is not None:
+            if sha:
+                table[sha] = tuple(statuses)
+            sha = line.strip()
+            statuses = []
+            continue
+        parts = line.split("\t")
+        if len(parts) < 2 or not sha:
+            continue
+        code = parts[0].strip()
+        if code:
+            statuses.append(code[0].upper())
+    if sha:
+        table[sha] = tuple(statuses)
+    return table

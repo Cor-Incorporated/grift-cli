@@ -16,6 +16,7 @@ from tep_core.report_v2_observed import (
     _coordination_lines,
     _event_observation_lines,
     _event_rhythm_lines,
+    _granularity_lines,
     _lifecycle_lines,
     _reference_lines,
     _rhythm_lines,
@@ -206,11 +207,21 @@ def _summary_footer(report: dict[str, Any]) -> list[str]:
     """
 
     prov = report.get("provenance") or {}
+    terms = report.get("usage_terms") or {}
+    level = str(terms.get("disclosure_level") or "full")
+    json_all = terms.get("json_retains_all_observations", level == "full")
+    detail_note = (
+        "- 母数・分母・数えた期間・未観測の理由を含む技術的な記録は、`--detail` を付けると"
+        "この後ろに出ます。開示レベルが `full` のため、JSON（`--format json`）には全観測が残ります。"
+        if json_all
+        else "- 母数・分母・数えた期間・未観測の理由を含む技術的な記録は、`--detail` を付けると"
+        f"この後ろに出ます。開示レベル `{level}` により非開示とした観測は、JSON（`--format json`）でも"
+        "`not_observed`（`withheld_by_disclosure_level`）へ置換されます。"
+    )
     return [
         *usage_terms_lines(report),
         SUMMARY_DETAIL_HEADING,
-        "- 母数・分母・数えた期間・未観測の理由を含む技術的な記録は、`--detail` を付けると"
-        "この後ろに出ます。JSON（`--format json`）には、いつもすべて残ります。",
+        detail_note,
         "- 受け取った人は、JSON とリポジトリから `grift verify` で計算し直せます。",
         f"- 分析 SHA: `{prov.get('analyzed_commit_sha')}`",
         f"- 定義版: {prov.get('definition_version')}",
@@ -274,6 +285,8 @@ def render_evidence_markdown(report: dict[str, Any], *, detail: bool = True) -> 
         lines += _rhythm_lines(report.get("change_rhythm") or {})
     if "verification_profile" in shown:
         lines += _verification_lines(report.get("verification_profile") or {})
+    if report.get("change_granularity"):
+        lines += _granularity_lines(report.get("change_granularity") or {})
     if "coordination_profile" in shown:
         lines += _coordination_lines(report.get("coordination_profile") or {})
     if "event_observation" in visible:

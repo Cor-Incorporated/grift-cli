@@ -180,6 +180,7 @@ def _recorded_inputs(args: Namespace) -> dict:
     return {
         "as_of": getattr(args, "as_of", None),
         "disclosure_level": getattr(args, "disclosure_level", None),
+        "anonymized": bool(getattr(args, "anonymize", False)),
         "since": getattr(args, "since", None),
         "window": getattr(args, "window", None),
         "recent_days": getattr(args, "recent_days", None),
@@ -351,7 +352,7 @@ def _person_document(
             window.period_days,
         )
         rows.append({**row, "copy_checks": cue})
-    return build_person(
+    person = build_person(
         canonical_id,
         rows,
         tool_version=__version__,
@@ -366,6 +367,11 @@ def _person_document(
         window=window.record(),
         scope=scope,
     )
+    if getattr(args, "anonymize", False):
+        from tep_core.sanitize import sanitize_person_v1
+
+        person = sanitize_person_v1(person)
+    return person
 
 
 def recompute_person(
@@ -381,9 +387,11 @@ def recompute_person(
     pinned = inputs.get("parent_repo_head")
     if pinned and parent_repo is None:
         raise ValueError("この記録は --parent-repo と突き合わせて作られています。--parent-repo を渡してください")
+    is_anonymized = bool(inputs.get("anonymized"))
     args = Namespace(
         as_of=inputs.get("as_of"),
         disclosure_level=inputs.get("disclosure_level"),
+        anonymize=is_anonymized,
         since=inputs.get("since"),
         window=inputs.get("window"),
         recent_days=inputs.get("recent_days"),
@@ -393,6 +401,12 @@ def recompute_person(
         parent_head=pinned,
     )
     canonical_id = (document.get("subject") or {}).get("canonical_id")
+    if is_anonymized:
+        from tep_core.identity import load_identity
+
+        loaded = load_identity(identity)
+        if len(loaded.actors) == 1:
+            canonical_id = loaded.actors[0].canonical_id
     names = [str(project.get("project")) for project in document.get("projects") or []]
     window = _window(args, repos)
     person, _summaries, _reports = _assemble(
@@ -407,6 +421,8 @@ def _common_flags(args: Namespace) -> list[str]:
         value = getattr(args, name, None)
         if value is not None:
             argv += [flag, str(value)]
+    if getattr(args, "anonymize", False):
+        argv.append("--anonymize")
     return argv
 
 
@@ -461,7 +477,15 @@ def _demoted(summary: str, project: str) -> list[str]:
     return [f"## {project}", *[("#" + line if line.startswith("#") else line) for line in body]]
 
 
-def _compose(canonical_id: str, person: dict, summaries: list[tuple[str, str]]) -> str:
+def _compose(
+    canonical_id: str,
+    person: dict,
+    summaries: list[tuple[str, str]],
+    *,
+    actor_reports: list[tuple[str, dict]] | None = None,
+    feedback_sheet: bool = False,
+) -> str:
+    from tep_core.feedback_sheet import render_feedback_sheet
     from tep_core.person import cross_lines, vertical_lines
 
     count = len(summaries)
@@ -471,6 +495,11 @@ def _compose(canonical_id: str, person: dict, summaries: list[tuple[str, str]]) 
     lines += vertical_lines(person)
     for project, summary in summaries:
         lines += [*_demoted(summary, project), ""]
+    if feedback_sheet:
+        lines += [
+            "",
+            render_feedback_sheet(person, actor_reports=actor_reports).rstrip("\n"),
+        ]
     return "\n".join(lines).rstrip("\n") + "\n"
 
 
@@ -498,9 +527,9 @@ def _write(args: Namespace, markdown: str, document: dict, actor_reports: list[t
     if fmt in {"json", "both"}:
         target_json.parent.mkdir(parents=True, exist_ok=True)
         target_json.write_text(encode_json(document), encoding="utf-8")
-        # Each report-v2 names its repository and remote; with --hide-names only the
-        # person-v1 record is written, and grift verify recomputes that.
-        if many and not getattr(args, "hide_names", False):
+        # Each report-v2 names its repository and remote; with --hide-names or --anonymize
+        # only the person-v1 record is written, and grift verify recomputes that.
+        if many and not getattr(args, "hide_names", False) and not getattr(args, "anonymize", False):
             folder = target_json.parent / "repos"
             folder.mkdir(exist_ok=True)
             for project, report in actor_reports:
@@ -579,7 +608,12 @@ def _scope(args: Namespace, found: int, counted: int) -> dict:
         "mode": mode,
         "checkouts_found": found if mode == "all" else None,
         "projects_counted": counted,
-        "names_hidden": bool(getattr(args, "hide_names", False)),
+        "names_hidden": bool(getattr(args, "hide_names", False) or getattr(args, "anonymize", False)),
+        **(
+            {"anonymized": True}
+            if getattr(args, "anonymize", False)
+            else {}
+        ),
     }
 
 
@@ -700,7 +734,13 @@ def run_me(args: Namespace) -> int:
     text = consented_identity(canonical_id, emails)
     saved: Path | None = getattr(args, "save_identity", None)
     hidden = bool(getattr(args, "hide_names", False))
-    shown = [f"project-{index}" for index in range(1, len(repos) + 1)] if hidden else names
+    anonymized = bool(getattr(args, "anonymize", False))
+    if anonymized:
+        shown = [f"repo-{index:02d}" for index in range(1, len(repos) + 1)]
+    elif hidden:
+        shown = [f"project-{index}" for index in range(1, len(repos) + 1)]
+    else:
+        shown = names
     try:
         _keep_identity(saved, text)
         with tempfile.TemporaryDirectory(prefix="grift-me-identity-") as temporary:
@@ -715,7 +755,15 @@ def run_me(args: Namespace) -> int:
     except (_Stop, RuntimeError, GitError) as exc:
         return _fail(str(exc))
     document = actor_reports[0][1] if len(repos) == 1 and not hidden else person
-    code = _write(args, _compose(canonical_id, person, summaries), document, actor_reports)
+    display_id = "actor-01" if anonymized else canonical_id
+    markdown = _compose(
+        display_id,
+        person,
+        summaries,
+        actor_reports=actor_reports,
+        feedback_sheet=bool(getattr(args, "feedback_sheet", False)),
+    )
+    code = _write(args, markdown, document, actor_reports)
     sys.stderr.write(
         "この 1 枚は、本人が名乗った identity（attribution_state=claimed）と、いま記録した同意に"
         "もとづきます。CLI は本人性を証明しません。\n"

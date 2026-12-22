@@ -118,6 +118,7 @@ def verify_report(
             identity_path,
             forge_export=forge_export,
             tracker_export=tracker_export,
+            actor_id=actor_id,
             reference_manifest=reference_manifest,
             public_evidence_path=public_evidence_path,
         )
@@ -526,6 +527,7 @@ def _verify_v2(
     *,
     forge_export: Path | None,
     tracker_export: Path | None,
+    actor_id: str | None = None,
     reference_manifest: Path | None = None,
     public_evidence_path: Path | None = None,
 ) -> VerifyResult:
@@ -624,13 +626,15 @@ def _verify_v2(
             else load_subject_identity(analyze_repo, None, revision=sha)
         )
         subject = report.get("subject") or {}
+        is_anonymized = bool(provenance.get("anonymized"))
         if subject.get("kind") == "actor":
             if subject.get("selection") == "inferred_actor":
+                target_actor_id = actor_id or str(subject.get("canonical_id") or "")
                 identity, actor_mismatch = _reconstruct_inferred_actor_identity(
                     analyze_repo,
                     identity,
                     lineage,
-                    actor_id=str(subject.get("canonical_id") or ""),
+                    actor_id=target_actor_id,
                     canonical_origin=_canonical_origin(report, public_manifest),
                     sha_to_accounts=_public_accounts_for_attribution(public_manifest),
                     fetched_account_count=_public_account_count_for_recompute(
@@ -640,8 +644,17 @@ def _verify_v2(
                 if actor_mismatch is not None:
                     _cleanup_worktree(repo, worktree)
                     return actor_mismatch
+                recompute_canonical_id = target_actor_id
             else:
-                identity = select_actor(identity, str(subject.get("canonical_id")))
+                if is_anonymized and actor_id:
+                    recompute_canonical_id = actor_id
+                elif is_anonymized and len(identity.actors) == 1:
+                    recompute_canonical_id = identity.actors[0].canonical_id
+                else:
+                    recompute_canonical_id = str(subject.get("canonical_id"))
+                identity = select_actor(identity, recompute_canonical_id)
+        else:
+            recompute_canonical_id = subject.get("canonical_id")
         as_of = provenance.get("as_of")
         if as_of is None and provenance.get("window_basis") == "explicit_as_of":
             as_of = provenance.get("observation_date")
@@ -656,7 +669,7 @@ def _verify_v2(
             lineage,
             repository_source=repo,
             subject_kind=str(subject.get("kind")),
-            canonical_id=subject.get("canonical_id"),
+            canonical_id=recompute_canonical_id,
             as_of=as_of,
             role_lens=lens,
             forge_export=forge_export,
@@ -666,6 +679,7 @@ def _verify_v2(
             include_local_path=bool(provenance.get("include_local_path")),
             survival=bool(provenance.get("survival")),
             disclosure_level=provenance.get("disclosure_level"),
+            anonymized=is_anonymized,
             event_window=event_window,
             reference_manifest=reference_manifest,
             sha_to_accounts=_public_accounts_for_attribution(public_manifest),

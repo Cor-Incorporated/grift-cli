@@ -499,7 +499,15 @@ step (v1 records the single `reference-distributions` purpose).
 
 ```bash
 grift contribute --purpose outcome-linkage --door local
+grift contribute --dry-run                    # preview payload and 5-item privacy check without writing
 ```
+
+### Anonymization, disclosure-level JSON alignment, and Blind Pilot options (v1.0.2a1)
+
+- `--anonymize` (`repo` / `actor` / `me`): Replaces repository names, remote URLs, and author display names in both Markdown and JSON with deterministic IDs (`repo-01`, `actor-01`, ...; actors sorted by SHA-256 digest to avoid leaking alphabetical order), and masks unlisted/private dependency package names into `masked_unlisted_count` (mutually exclusive with `--include-local-path`). Verified by `grift verify`.
+- `--disclosure-level minimal|standard|full`: Under `minimal` or `standard`, withheld observations are also replaced in JSON with `{"kind": "not_observed", "reason": "withheld_by_disclosure_level"}` (`usage_terms.json_retains_all_observations = false`).
+- `grift contribute --dry-run`: Prints the full payload and a 5-item privacy checklist without writing files or sending data.
+- `grift me --feedback-sheet`: Appends a Blind Pilot self-review checklist to Markdown output only (never written to JSON).
 
 ## Checking and upgrading the CLI itself
 

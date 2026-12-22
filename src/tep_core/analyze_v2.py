@@ -27,11 +27,13 @@ from tep_core.gitutil import (
     GitError,
     apply_numstat,
     coauthor_shas,
+    read_name_status,
     read_numstat,
     remote_url,
     repository_identity,
     rev_parse,
 )
+from tep_core.granularity import change_granularity
 from tep_core.forge_public import GitObjectId
 from tep_core.forge import summarize_forge_export, summarize_forge_rhythm
 from tep_core.identity import IdentityConfig, identity_digest
@@ -46,6 +48,7 @@ from tep_core.dates import iso_to_day, parse_day
 from tep_core.rhythm import change_rhythm, commit_timestamp
 from tep_core.role_lens import role_lens_payload, validate_role_lens
 from tep_core.revision import commit_history_complete, describe_revision
+from tep_core.sanitize import apply_disclosure_filter, sanitize_report_v2
 from tep_core.scope import population_shas
 from tep_core.secrets_guard import InputValidationError
 from tep_core.shallow_limitation import shallow_limitation
@@ -300,10 +303,15 @@ def analyze_subject(
     target_oid: dict[str, str] | None = None,
     revision_completeness: dict[str, bool] | None = None,
     disclosure_level: str | None = None,
+    anonymized: bool = False,
 ) -> dict[str, Any]:
     if subject_kind not in {"repo", "actor"}:
         raise ValueError("subject_kind must be repo or actor")
     disclosure = validate_disclosure_level(disclosure_level)
+    if anonymized and include_local_path:
+        raise InputValidationError("--anonymize cannot be combined with --include-local-path")
+    if anonymized:
+        canonical_origin = None
     if subject_kind == "actor" and reference_version:
         raise InputValidationError(
             "actor view refuses --reference-version; tenant values are not placed on repo distributions"
@@ -420,12 +428,19 @@ def analyze_subject(
         apply_numstat(selected_with_merges, numstat)
     except GitError:
         pass
+    try:
+        statuses_by_sha = read_name_status(repo)
+    except GitError:
+        statuses_by_sha = {}
     tests = observe_test_frameworks(repo)
     tests_observed = tests.get("kind") == "observed"
     surfaces = surface_profile(selected, empty_reason=empty_reason)
     rhythm = change_rhythm(selected, observation_date=observation_date, empty_reason=empty_reason)
     verification = verification_profile(
         selected, tests_observed=tests_observed, empty_reason=empty_reason
+    )
+    granularity = change_granularity(
+        selected, empty_reason=empty_reason, statuses_by_sha=statuses_by_sha
     )
     coordination = coordination_profile(
         selected_with_merges,
@@ -542,6 +557,7 @@ def analyze_subject(
             "vendor_scan": bool(include_files),
             "survival": bool(survival),
             "disclosure_level": disclosure,
+            "anonymized": bool(anonymized),
             "include_local_path": bool(include_local_path),
             "as_of": as_of,
             "role_lens": lens,
@@ -603,6 +619,7 @@ def analyze_subject(
         "change_rhythm": rhythm,
         "verification_profile": verification,
         "coordination_profile": coordination,
+        "change_granularity": granularity,
         "signature_observation": signatures,
         "usage_terms": usage_terms_payload(disclosure),
         "event_observation": event_observation,
@@ -782,6 +799,9 @@ def analyze_subject(
         raise InputValidationError(
             "reachable tag set changed during subject analysis; refusing mixed provenance"
         )
+    payload = apply_disclosure_filter(payload, disclosure)
+    if anonymized:
+        payload = sanitize_report_v2(payload)
     return payload
 
 

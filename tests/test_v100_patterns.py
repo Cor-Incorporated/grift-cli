@@ -90,8 +90,10 @@ def test_every_line_names_its_evidence() -> None:
     found = evaluate(_summary(production_commits=40, densest_30d_production=30))
     lines = patterns.pattern_lines(found, "### x")
     assert lines[0] == "### x"
-    assert "根拠は、" in lines[2] and "確からしさは、" in lines[2] and "目安は、" in lines[2]
-    assert lines[3].startswith("  - 確認したいこと:")
+    assert lines[2].startswith("- [複合観測] ")
+    assert lines[3].startswith("  - 根拠: ")
+    assert lines[4].startswith("  - 統計確度: ") and " / 判定条件: " in lines[4]
+    assert lines[5].startswith("  - 確認観点: ")
 
 
 def test_wording_reads_as_tendencies_and_passes_the_vocabulary_gates() -> None:
@@ -102,7 +104,8 @@ def test_wording_reads_as_tendencies_and_passes_the_vocabulary_gates() -> None:
     from test_v090_trait_tables import COMPARISON_WORDS, TYPE_WORDS
 
     for text in patterns.PATTERNS.values():
-        assert text.endswith(("ように見えます。", "傾向が見られます。")), text
+        assert text.startswith("[複合観測] "), text
+        assert not text.endswith(("ように見えます。", "傾向が見られます。", "型")), text
     texts = [
         *patterns.PATTERNS.values(),
         *patterns.QUESTIONS.values(),

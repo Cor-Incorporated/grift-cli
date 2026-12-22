@@ -76,9 +76,9 @@ def test_a_tendency_without_recent_support_takes_the_past_form() -> None:
     assert steady["support"] == {"n": 24, "first": "2020-01-15", "last": "2021-12-15", "recent": 0}
     text = "\n".join(pattern_lines(found, "### x"))
     assert patterns.PAST_PATTERNS["steady_maintenance"] in text
-    assert patterns.PATTERNS["steady_maintenance"] not in text
-    assert "直近 1 年（2024-07-01〜2025-06-30）には、根拠になる変更がありません" in text
-    assert "根拠になった変更は 2020-01-15〜2021-12-15" in text
+    assert f"- {patterns.PATTERNS['steady_maintenance']}\n" not in text
+    assert "直近1年（2024-07-01〜2025-06-30）: 0/24 件（0%）" in text
+    assert "対象期間: 2020-01-15〜2021-12-15" in text
 
 
 def test_a_tendency_with_recent_support_says_how_much() -> None:
@@ -87,7 +87,7 @@ def test_a_tendency_with_recent_support_says_how_much() -> None:
     text = "\n".join(pattern_lines(found, "### x"))
     assert patterns.PATTERNS["steady_maintenance"] in text
     assert patterns.PAST_PATTERNS["steady_maintenance"] not in text
-    assert "直近 1 年（2021-01-01〜2021-12-31）に 12 件（50%）" in text
+    assert "直近1年（2021-01-01〜2021-12-31）: 12/24 件（50%）" in text
 
 
 def test_without_a_recent_window_the_period_is_still_named() -> None:
@@ -95,7 +95,7 @@ def test_without_a_recent_window_the_period_is_still_named() -> None:
     assert "recent" not in _steady(found)["support"]
     text = "\n".join(pattern_lines(found, "### x"))
     assert patterns.PATTERNS["steady_maintenance"] in text
-    assert "根拠になった変更は 2020-01-15〜2021-12-15" in text and "直近" not in text
+    assert "対象期間: 2020-01-15〜2021-12-15" in text and "直近" not in text
 
 
 def test_the_sprint_window_is_the_latest_of_the_densest() -> None:
@@ -114,7 +114,7 @@ def test_a_short_period_says_what_it_cannot_judge() -> None:
     assert patterns.undecidable(29) == ["sprint", "docs_steward", "steady_maintenance"]
     text = "\n".join(pattern_lines([], "### x", cannot_judge=patterns.period_reasons(200)))
     assert (
-        "定期的な手入れは、この期間（200 日）では判断できません（365 日以上の期間が要ります）"
+        "- [未判定] 定期的な手入れ: この期間（200 日）では判断できません（365 日以上の期間が要ります）"
         in text
     )
 
@@ -130,7 +130,7 @@ def test_past_and_cannot_judge_wording_passes_the_vocabulary_gates() -> None:
     from test_v090_trait_tables import COMPARISON_WORDS, TYPE_WORDS
 
     for text in patterns.PAST_PATTERNS.values():
-        assert text.endswith("時期があったように見えます。"), text
+        assert text.endswith("（過去期間の記録 / 直近1年該当なし）"), text
     assert set(patterns.PAST_PATTERNS) == set(patterns.PATTERNS)
     texts = [*patterns.PAST_PATTERNS.values(), *patterns.PATTERN_NAMES.values()]
     offenders = []
@@ -195,7 +195,7 @@ def test_one_anchor_for_all_repositories_and_the_old_one_reads_as_past(tmp_path:
     markdown = (out / "me.md").read_text(encoding="utf-8")
     assert patterns.PAST_PATTERNS["steady_maintenance"] in _section(markdown, "alpha")
     assert patterns.PATTERNS["steady_maintenance"] in _section(markdown, "beta")
-    assert "直近 1 年（2024-06-16〜2025-06-15）" in markdown
+    assert "直近1年（2024-06-16〜2025-06-15）" in markdown
 
     argv = ["verify", str(out), "--identity", str(identity), "--repos", str(old), str(new)]
     code, stdout, _err = _run(argv)
@@ -217,7 +217,9 @@ def test_a_period_counts_only_its_changes_and_names_what_it_cannot_judge(tmp_pat
     assert [row["person_commits"] for row in person["projects"]] == [6, 3]
     markdown = (out / "me.md").read_text(encoding="utf-8")
     assert "表と傾向は、2025-01-01〜2025-06-15 の変更だけで数えています" in markdown
-    assert "定期的な手入れは、この期間（166 日）では判断できません" in _section(markdown, "alpha")
+    assert "[未判定] 定期的な手入れ: この期間（166 日）では判断できません" in _section(
+        markdown, "alpha"
+    )
     code, stdout, _err = _run(
         ["verify", str(out), "--identity", str(identity), "--repos", str(first), str(second)]
     )
@@ -233,7 +235,7 @@ def test_the_whole_history_names_the_period_without_recency(tmp_path: Path) -> N
     markdown = (out / "me.md").read_text(encoding="utf-8")
     alpha = _section(markdown, "alpha")
     assert patterns.PATTERNS["steady_maintenance"] in alpha and "直近" not in alpha
-    assert "根拠になった変更は 2019-01-15〜2020-12-15" in alpha
+    assert "対象期間: 2019-01-15〜2020-12-15" in alpha
 
 
 def test_an_impossible_period_is_refused_before_anything_is_written(tmp_path: Path) -> None:

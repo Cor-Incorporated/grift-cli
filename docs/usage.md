@@ -441,7 +441,15 @@ grift contribute --privacy aggregate --door public-pr --out .grift/contribution.
 
 ```bash
 grift contribute --purpose outcome-linkage --door local
+grift contribute --dry-run                    # 送信・書き出しなしで payload と機密チェックを確認
 ```
+
+### 匿名化・開示レベル・予備調査オプション（v1.0.2a1）
+
+- `--anonymize`（`repo` / `actor` / `me`）: Markdown・JSON 双方でリポジトリ名・remote URL・実作者名を決定論的連番 ID（`repo-01`, `actor-01` 等、作者は SHA-256 ダイジェスト順）へ置換し、公開主要パッケージ表以外の依存パッケージ名をマスクして `masked_unlisted_count` に件数のみ記録します（`--include-local-path` とは併用不可）。匿名化済みレポートも `grift verify` で検算可能です。
+- `--disclosure-level minimal|standard|full`: `minimal` / `standard` 指定時は Markdown だけでなく JSON からも非開示観測を `{"kind": "not_observed", "reason": "withheld_by_disclosure_level"}` へ置換します（`usage_terms.json_retains_all_observations = false`）。
+- `grift contribute --dry-run`: ファイル書き出し・送信を一切行わずに提出ペイロード全文と 5 項目の機密非含有検証チェックリストを表示します。
+- `grift me --feedback-sheet`: Markdown 末尾に Blind Pilot 予備調査用の自己評価チェックリスト（`[ ] 実態と合致 / [ ] 一部違和感 / [ ] チームのGit運用ルール由来`＋自由記述欄）を付加します（JSON には出力されません）。
 
 ## CLI自身の版確認と更新
 

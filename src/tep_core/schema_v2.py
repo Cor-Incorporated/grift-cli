@@ -22,6 +22,7 @@ from tep_core.version import (
     RELEASE_VERSION_PATTERN,
     ALIGNMENT_SCHEMA_VERSION,
     COORDINATION_DEFINITION_VERSION,
+    GRANULARITY_DEFINITION_VERSION,
     PROJECT_SCHEMA_VERSION,
     REPORT_V2_SCHEMA_VERSION,
     RHYTHM_DEFINITION_VERSION,
@@ -42,6 +43,7 @@ _PROFILE_VERSIONS = {
     "change_rhythm": RHYTHM_DEFINITION_VERSION,
     "verification_profile": VERIFICATION_DEFINITION_VERSION,
     "coordination_profile": COORDINATION_DEFINITION_VERSION,
+    "change_granularity": GRANULARITY_DEFINITION_VERSION,
 }
 
 _REPORT_V2_KEYS = frozenset(
@@ -70,6 +72,7 @@ _REPORT_V2_KEYS = frozenset(
         "change_rhythm",
         "verification_profile",
         "coordination_profile",
+        "change_granularity",
         "signature_observation",
         "usage_terms",
         "event_observation",
@@ -106,6 +109,7 @@ _REPORT_V2_PROVENANCE_KEYS = frozenset(
         "vendor_scan",
         "survival",
         "disclosure_level",
+        "anonymized",
         "include_local_path",
         "as_of",
         "role_lens",
@@ -340,6 +344,7 @@ def validate_actor_card(card: Any) -> list[str]:
         "git_author_name",
         "stable_hash",
         "actor_unknown",
+        "anonymized",
     }:
         ctx.err("$.display_status", "invalid")
     identity_join = card.get("identity_join")

@@ -43,23 +43,20 @@ class Thresholds:
 
 DEFAULT = Thresholds()
 
-# Tendencies, not verdicts: each sentence says how the record looks ("〜のように見えます",
-# "〜の傾向が見られます") and the numbers that make it look so.
+# Structured observation labels (factsheet style, 1.0.2a1):
+# avoids conversational hedging ("〜傾向が見られます", "〜のように見えます") and
+# avoids person-typing suffixes ("〜型", ADR-0002 T4).
 PATTERNS: dict[str, str] = {
-    "area_with_tests": "{area}を、テストと一緒に変えてきた傾向が見られます。",
-    "docs_steward": "文書を、こまめに整えてきたように見えます。",
-    "sprint": "期間を区切って、一気に実装まで持っていく傾向が見られます。",
-    "steady_maintenance": "間を空けずに、定期的に手入れを続けてきたように見えます。",
-    "integrator": "変更を統合して、リリースに向けて進める役割を担っていたように見えます。",
+    "area_with_tests": "[複合観測] {area}における同一コミットでのテスト併修",
+    "docs_steward": "[複合観測] 継続的な文書整備",
+    "sprint": "[複合観測] 短期集中の本番変更",
+    "steady_maintenance": "[複合観測] 長期・定期的な継続保守",
+    "integrator": "[複合観測] 変更統合（merge）中心の関与",
 }
-# The same tendencies when none of their supporting changes falls in the recent window
-# (ADR-0008 R3): the record shows them, but not as how the person works now.
+# Structured historical tag when none of the supporting changes fall in the recent
+# window (ADR-0008 R3).
 PAST_PATTERNS: dict[str, str] = {
-    "area_with_tests": "{area}を、テストと一緒に変えていた時期があったように見えます。",
-    "docs_steward": "文書を、こまめに整えていた時期があったように見えます。",
-    "sprint": "期間を区切って、一気に実装まで持っていった時期があったように見えます。",
-    "steady_maintenance": "間を空けずに、定期的に手入れを続けていた時期があったように見えます。",
-    "integrator": "変更を統合して、リリースに向けて進める役割を担っていた時期があったように見えます。",
+    key: f"{label}（過去期間の記録 / 直近1年該当なし）" for key, label in PATTERNS.items()
 }
 # Short names for the lines that say a tendency cannot be judged in the chosen period.
 PATTERN_NAMES: dict[str, str] = {
@@ -78,14 +75,14 @@ SUPPORT_OF: dict[str, str] = {
     "steady_maintenance": "all",
     "integrator": "merges",
 }
+# Neutral confirmation viewpoints (renamed from interview-style questions in 1.0.2a1).
 QUESTIONS: dict[str, str] = {
-    "area_with_tests": "{area}のテストは、どの単位で、どんな失敗を防ぐために書いていましたか。",
-    "docs_steward": "文書を直すきっかけは、何に気付いたときでしたか。",
-    "sprint": "集中して進めた時期に、何をどこまで任されていましたか。",
-    "steady_maintenance": "手入れを続ける中で、優先して直したのはどんなことでしたか。",
+    "area_with_tests": "{area}におけるテスト粒度の選定基準と、自動テストで担保している品質範囲",
+    "docs_steward": "ドキュメント更新を発生させるトリガーと、設計・仕様管理における運用方針",
+    "sprint": "短期集中期間におけるタスクのスコープ・裁量範囲と、リリース前後の検証プロセス",
+    "steady_maintenance": "長期保守の中で優先していた品質維持・リファクタリングの方針",
     "integrator": (
-        "統合する前に、何をどう確かめていましたか。リリースの判断はどこまで任されていましたか"
-        "（レビューの中身は git に残りません）。"
+        "マージ前の確認プロセスとリリース判断の裁量範囲（レビュー内容は git 履歴に残らない）"
     ),
 }
 
@@ -93,23 +90,22 @@ QUESTIONS: dict[str, str] = {
 def thresholds_text(t: Thresholds = DEFAULT) -> dict[str, str]:
     return {
         "area_with_tests": (
-            f"その領域の変更が {t.area_min} 件以上で本人の変更の {_pct(t.area_share)}% 以上、"
-            f"そのうちテストも変えた割合が {_pct(t.area_test_share)}% 以上のとき"
+            f"対象領域の変更 ≥ {t.area_min} 件かつ本人変更比率 ≥ {_pct(t.area_share)}%、"
+            f"同領域内のテスト併修比率 ≥ {_pct(t.area_test_share)}%"
         ),
         "docs_steward": (
-            f"文書だけの変更が {t.docs_min} 件以上で本人の変更の {_pct(t.docs_share)}% 以上、"
-            f"文書を直した月が {t.docs_months} か月以上のとき"
+            f"文書のみ変更 ≥ {t.docs_min} 件かつ本人変更比率 ≥ {_pct(t.docs_share)}%、"
+            f"更新月数 ≥ {t.docs_months} か月"
         ),
         "sprint": (
-            f"本番の変更が {t.sprint_min} 件以上で、その {_pct(t.sprint_share)}% 以上が"
-            "いちばん密な 30 日に集まっているとき"
+            f"本番変更 ≥ {t.sprint_min} 件かつ最密 30 日間の集中比率 ≥ {_pct(t.sprint_share)}%"
         ),
         "steady_maintenance": (
-            f"変更が {t.steady_min} 件以上、最初と最後が {t.steady_span_months} か月以上離れ、"
-            f"その間の月の {_pct(t.steady_active_share)}% 以上で変更しているとき"
+            f"変更 ≥ {t.steady_min} 件、期間 ≥ {t.steady_span_months} か月、"
+            f"活動月比率 ≥ {_pct(t.steady_active_share)}%"
         ),
         "integrator": (
-            f"取り込み（merge）が {t.merge_min} 回以上で、本人の commit の 3 分の 1 以上のとき"
+            f"マージコミット ≥ {t.merge_min} 回かつ本人コミット比率 ≥ 1/3"
         ),
     }
 
@@ -256,47 +252,39 @@ def undecidable(period_days: int | None) -> list[str]:
     return [key for key, days in MIN_PERIOD_DAYS.items() if period_days < days]
 
 
-def _recent_label(window: dict[str, Any]) -> str:
+def _recent_label(window: dict[str, Any]) -> tuple[str, str]:
     since, until = window["since"], window["until"]
     days = (date.fromisoformat(until) - date.fromisoformat(since)).days + 1
-    name = "直近 1 年" if days in (365, 366) else f"直近 {days} 日"
-    return f"{name}（{since}〜{until}）"
+    short = "直近1年" if days in (365, 366) else f"直近{days}日"
+    return short, f"{short}（{since}〜{until}）"
 
 
 def _sentence(item: dict[str, Any], area: str) -> tuple[str, str]:
-    """The sentence and the clause on when its support happened."""
+    """The structured label and the period/recency detail clause."""
 
+    base = PATTERNS[item["key"]].format(area=area)
     support, window = item.get("support"), item.get("recent_window")
     if not support or not support.get("first"):
-        return PATTERNS[item["key"]].format(area=area), ""
-    period = f"根拠になった変更は {support['first']}〜{support['last']}"
+        return base, ""
+    period = f"対象期間: {support['first']}〜{support['last']}"
     if not window or "recent" not in support:
-        return PATTERNS[item["key"]].format(area=area), f"{period}。"
-    label, recent, n = _recent_label(window), int(support["recent"]), int(support["n"])
+        return base, period
+    short, full_label = _recent_label(window)
+    recent, n = int(support["recent"]), int(support["n"])
     if recent == 0:
         return (
-            PAST_PATTERNS[item["key"]].format(area=area),
-            f"{label}には、根拠になる変更がありません。{period}。",
+            f"{base}（過去期間の記録 / {short}該当なし）",
+            f"{period} / {full_label}: 0/{n} 件（0%）",
         )
     return (
-        PATTERNS[item["key"]].format(area=area),
-        f"{period}、そのうち{label}に {recent} 件（{_share(recent, n)}%）。",
+        base,
+        f"{period} / {full_label}: {recent}/{n} 件（{_share(recent, n)}%）",
     )
 
 
 def evidence_sentence(key: str, evidence: str) -> str:
-    """The recorded evidence closed as a sentence, for the Markdown only.
-
-    `evidence` is stored as it is in person-v1, and `grift verify` compares person-v1 as
-    text, so the stored string must stay what 1.0.0a1 wrote; the closing is added here.
-    """
-
-    if key == "sprint" and evidence.endswith("集まっている"):
-        return f"{evidence.removesuffix('集まっている')}集まっています。"
-    head, middle, count = evidence.rpartition("で変更、変更 ")
-    if key == "steady_maintenance" and middle:
-        return f"{head}で変更があり、変更は {count}です。"
-    return f"{evidence}です。"
+    """Compact factual evidence string rendered from person-v1's recorded evidence."""
+    return evidence
 
 
 def pattern_lines(
@@ -312,15 +300,20 @@ def pattern_lines(
     lines = [heading, ""]
     for item in found:
         area = PLACE_NAMES.get(item.get("area", ""), item.get("area", ""))
-        strength = "中くらい" if item["n"] >= 100 else "弱い"
-        sentence, when = _sentence(item, area)
+        n = int(item["n"])
+        strength = f"中（n={n}, n>=100）" if n >= 100 else f"低（n={n}, n<100）"
+        label, when = _sentence(item, area)
+        basis = evidence_sentence(item["key"], item["evidence"])
+        if when:
+            basis = f"{basis} / {when}"
         lines += [
-            f"- {sentence}（根拠は、{evidence_sentence(item['key'], item['evidence'])}{when}"
-            f"確からしさは、{strength}です。目安は、{texts[item['key']]}です。）",
-            f"  - 確認したいこと: {QUESTIONS[item['key']].format(area=area)}",
+            f"- {label}",
+            f"  - 根拠: {basis}",
+            f"  - 統計確度: {strength} / 判定条件: {texts[item['key']]}",
+            f"  - 確認観点: {QUESTIONS[item['key']].format(area=area)}",
         ]
     for key, reason in cannot_judge or []:
-        lines.append(f"- {PATTERN_NAMES[key]}は、{reason}。")
+        lines.append(f"- [未判定] {PATTERN_NAMES[key]}: {reason}")
     return [*lines, ""]
 
 
