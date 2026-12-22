@@ -34,15 +34,30 @@ def _text(report: dict) -> str:
     return "\n".join(hypothesis_lines(report))
 
 
-def _verification(share: float, n: int = 40, fixes: int = 0, with_test: int = 0) -> dict:
+def _verification(
+    share: float, n: int = 100, fixes: int = 0, with_test: int = 0, test_only: int = 0
+) -> dict:
     pairing = (
-        {"kind": "observed", "population": fixes, "with_test": with_test}
+        {"kind": "observed", "sample_size": fixes, "population": fixes, "with_test": with_test}
         if fixes
         else {"kind": "not_observed", "reason": "insufficient_population"}
     )
+    cochanged = round(share * n)
     return {
         "kind": "observed",
-        "test_touch_share": _obs(share, sample_size=n, test_touch=round(share * n)),
+        "production_test_cochange": _obs(
+            share, sample_size=n, population=n, cochanged=cochanged, test_only=test_only
+        ),
+        "test_only_commit_count": {
+            "kind": "observed",
+            "value": test_only,
+            "sample_size": n + test_only,
+        },
+        "test_touch_share": _obs(
+            round((cochanged + test_only) / (n + test_only), 4),
+            sample_size=n + test_only,
+            test_touch=cochanged + test_only,
+        ),
         "fix_with_test_pairing": pairing,
     }
 

@@ -258,8 +258,18 @@ def test_claimed_actor_with_consent_gets_sentences_rebuilt_from_its_json(runs) -
     assert tables.SENTENCES["rhythm_steady"] in section
     assert _render("rhythm_detail", median="2.0 日", p90="2.0 日", n=gaps, burst=gaps, long=0) in section
     verification = report["verification_profile"]
+    co = verification["production_test_cochange"]
+    assert _render("verify_lead_few", n=co["population"], c=co["cochanged"]) in section
     touch = verification["test_touch_share"]
-    assert _render("verify_lead", n=touch["sample_size"], c=touch["test_touch"]) in section
+    assert (
+        _render(
+            "verify_test_only",
+            only=co["test_only"],
+            total=touch["sample_size"],
+            touch=touch["test_touch"],
+        )
+        in section
+    )
     unit = verification["test_type_distribution"]["values"]["unit"]
     assert _render("verify_types", types=f"部品ごとに確かめる単体テスト（{unit} 件）") in section
     assert (
@@ -330,6 +340,12 @@ def test_every_evidence_row_is_rebuilt_from_the_json(runs) -> None:
     assert rows[tables.EVIDENCE_ROWS["rhythm_median"]][2] == f"2.0 日（間隔 {gaps} 回）"
     assert rows[tables.EVIDENCE_ROWS["rhythm_p90"]][2] == f"2.0 日（間隔 {gaps} 回）"
     assert rows[tables.EVIDENCE_ROWS["rhythm_long"]][2] == f"間隔 {gaps} 回中 0 回"
+    co = report["verification_profile"]["production_test_cochange"]
+    assert (
+        rows[tables.EVIDENCE_ROWS["verify_cochange"]][2]
+        == f"{co['population']} 件中 {co['cochanged']} 件"
+    )
+    assert rows[tables.EVIDENCE_ROWS["verify_test_only"]][2] == f"{co['test_only']} 件"
     touch = report["verification_profile"]["test_touch_share"]
     assert (
         rows[tables.EVIDENCE_ROWS["verify_touch"]][2]

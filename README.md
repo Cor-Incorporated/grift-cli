@@ -52,14 +52,14 @@ git config user.email
 [uv](https://docs.astral.sh/uv/)（Python で書かれたツールを入れる道具）で入れるのがいちばん簡単です。uv が無いときは、先に [uv の入れ方](https://docs.astral.sh/uv/getting-started/installation/)に沿って入れてください。
 
 ```bash
-uv tool install grift-cli==1.0.2a1
+uv tool install grift-cli==1.0.2a2
 grift --version
 ```
 
-`grift 1.0.2a1` と出れば入っています。
+`grift 1.0.2a2` と出れば入っています。
 
-- 1.0.2a1 は、1.0.0 系のプレリリース版です。`==1.0.2a1` のように版を付けないと、1 つ前の正式版（0.9.6）が入ります
-- uv を使わないときは、`pipx install grift-cli==1.0.2a1`、または仮想環境を作って `pip install grift-cli==1.0.2a1` でも同じです
+- 1.0.2a2 は、1.0.0 系のプレリリース版です。`==1.0.2a2` のように版を付けないと、1 つ前の正式版（0.9.6）が入ります
+- uv を使わないときは、`pipx install grift-cli==1.0.2a2`、または仮想環境を作って `pip install grift-cli==1.0.2a2` でも同じです
 - **`pip install grift` は別のライブラリです。** このツールのパッケージ名は `grift-cli` です
 - `grift` が見つからないと言われたら、`uv tool update-shell`（pipx の場合は `pipx ensurepath`）を実行してから、ターミナルを開き直してください
 
@@ -298,7 +298,7 @@ steps:
   - uses: actions/setup-python@v5
     with:
       python-version: "3.12"
-  - uses: Cor-Incorporated/grift-cli@v1.0.2a1
+  - uses: Cor-Incorporated/grift-cli@v1.0.2a2
     with:
       scope: repo
       comment: false
@@ -335,7 +335,7 @@ docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/repo" grift-cli repo . --fo
 - [verify が保証すること、しないこと](docs/verify-guarantees.md)。`grift verify` の保証の範囲を、偽装の手口ごとに整理しています
 - [見られる傾向と推定される特性の決定表](docs/trait-profile.md)。どの数字から、どの文を出すかの目安です
 - 出力の形式: [report-v2](docs/report-v2.md)、[report-v1](docs/report-schema.md)、[alignment](docs/alignment-schema.md)、[project](docs/project-schema.md)、[identity](docs/identity-schema.md)、[export](docs/export-schema.md)、[ローカル export の入力](docs/input-export-schema.md)
-- [変更履歴（CHANGELOG）](CHANGELOG.md)と、1.0.2a1 への[移行の注意](docs/migration-v102a1.md)
+- [変更履歴（CHANGELOG）](CHANGELOG.md)と、1.0.2a2 への[移行の注意](docs/migration-v102a2.md)
 
 製品サイトは [griftai.org](https://griftai.org) です。
 

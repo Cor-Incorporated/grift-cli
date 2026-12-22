@@ -107,6 +107,7 @@ def _verification_lines(profile: dict[str, Any]) -> list[str]:
         return lines
     types = (profile.get("test_type_distribution") or {}).get("values") or {}
     lines += [
+        f"- 本番変更と test の同時変更（同一コミット）: {_obs(profile.get('production_test_cochange'))}",
         f"- test だけを触った commit: {_obs(profile.get('test_only_commit_count'))}",
         f"- test を含む commit の割合: {_obs(profile.get('test_touch_share'))}",
         f"- fix/revert と test の同時変更: {_obs(profile.get('fix_with_test_pairing'))}",

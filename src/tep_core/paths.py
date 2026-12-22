@@ -46,3 +46,22 @@ def split_paths(files: tuple[str, ...] | list[str]) -> tuple[list[str], list[str
     tests = [f for f in files if is_test_path(f)]
     docs = [f for f in files if is_doc_or_config_path(f)]
     return prod, tests, docs
+
+
+def classify_commit_test_role(
+    files: tuple[str, ...] | list[str],
+) -> tuple[bool, bool, bool]:
+    """Single source of truth for per-commit production / test / doc-only flags.
+
+    Returns ``(has_prod, has_test, is_docs_or_config_only)`` from ``split_paths``:
+    - production commit: ``has_prod``
+    - same-commit test co-change: ``has_prod and has_test``
+    - standalone test commit (including docs/config + test without production code):
+      ``(not has_prod) and has_test``
+    - docs/config-only commit: ``(not has_prod) and (not has_test) and bool(docs)``
+    """
+    prod, tests, docs = split_paths(files)
+    has_prod = bool(prod)
+    has_test = bool(tests)
+    is_docs_only = (not has_prod) and (not has_test) and bool(docs)
+    return has_prod, has_test, is_docs_only

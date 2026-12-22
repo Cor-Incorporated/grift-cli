@@ -18,7 +18,7 @@ from tep_core.gitutil import GitError, _run_git, read_name_status, read_numstat
 from tep_core.granularity import summarize_granularity
 from tep_core.identity import email_identity_sha256, normalize_email
 from tep_core.path_surface import classify_surface
-from tep_core.paths import is_prod_path, is_test_path
+from tep_core.paths import classify_commit_test_role, is_test_path
 from tep_core.rework import is_corrective_subject
 
 WINDOW_DAYS = 30
@@ -98,11 +98,12 @@ def records_by_email(
         day = _utc_day(when)
         if not files or not _in_range(day, until, since):
             continue
+        has_prod, has_test, _is_docs_only = classify_commit_test_role(files)
         record: dict[str, Any] = {
             "sha": sha,
             "day": day,
-            "production": any(is_prod_path(path) for path in files),
-            "test": any(is_test_path(path) for path in files),
+            "production": has_prod,
+            "test": has_test,
             "docs_only": all(classify_surface(path) == "docs" for path in files),
             "fix": is_corrective_subject(subject),
             "areas": _areas(files),

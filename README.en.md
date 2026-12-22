@@ -54,14 +54,14 @@ git config user.email
 The easiest way is [uv](https://docs.astral.sh/uv/), a tool that installs Python command-line tools. If you do not have uv yet, follow [uv's installation guide](https://docs.astral.sh/uv/getting-started/installation/) first.
 
 ```bash
-uv tool install grift-cli==1.0.2a1
+uv tool install grift-cli==1.0.2a2
 grift --version
 ```
 
-It is installed when this prints `grift 1.0.2a1`.
+It is installed when this prints `grift 1.0.2a2`.
 
-- 1.0.2a1 is a pre-release of the 1.0.0 line. Without `==1.0.2a1` you get the previous stable release (0.9.6).
-- Without uv, `pipx install grift-cli==1.0.2a1`, or `pip install grift-cli==1.0.2a1` inside a virtual environment, works the same.
+- 1.0.2a2 is a pre-release of the 1.0.0 line. Without `==1.0.2a2` you get the previous stable release (0.9.6).
+- Without uv, `pipx install grift-cli==1.0.2a2`, or `pip install grift-cli==1.0.2a2` inside a virtual environment, works the same.
 - **`pip install grift` installs a different library.** This tool's package name is `grift-cli`.
 - If your shell cannot find `grift`, run `uv tool update-shell` (or `pipx ensurepath` with pipx) and open a new terminal.
 
@@ -298,7 +298,7 @@ steps:
   - uses: actions/setup-python@v5
     with:
       python-version: "3.12"
-  - uses: Cor-Incorporated/grift-cli@v1.0.2a1
+  - uses: Cor-Incorporated/grift-cli@v1.0.2a2
     with:
       scope: repo
       comment: false
@@ -335,7 +335,7 @@ docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/repo" grift-cli repo . --fo
 - [What verify guarantees, and what it does not](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/en/verify-guarantees.md): the scope of `grift verify`, laid out as an attack tree
 - [Decision tables for tendencies and trait hypotheses](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/en/trait-profile.md): which numbers produce which sentence
 - Output formats: [report-v1](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/en/report-schema.md), [export](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/en/export-schema.md), [identity](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/en/identity-schema.md); in Japanese: [report-v2](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/report-v2.md), [alignment](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/alignment-schema.md), [project](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/project-schema.md)
-- [Changelog](https://github.com/Cor-Incorporated/grift-cli/blob/main/CHANGELOG.md) (in Japanese) and [1.0.2a1 migration notes](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/en/migration-v102a1.md)
+- [Changelog](https://github.com/Cor-Incorporated/grift-cli/blob/main/CHANGELOG.md) (in Japanese) and [1.0.2a2 migration notes](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/en/migration-v102a2.md)
 
 Product site: [griftai.org](https://griftai.org) (Japanese).
 
@@ -357,7 +357,7 @@ MIT. See [LICENSE](https://github.com/Cor-Incorporated/grift-cli/blob/main/LICEN
 grift は、エンジニアが自分の仕事を、git に残った記録から根拠つきで説明するための CLI です。どんなコードを、どれくらい、テストで確かめながら変えてきたかを件数つきで取り出し、経歴書に添える要約と面談で話す材料を手元の PC だけで作ります。複数のプロジェクトをまとめて渡すと、プロジェクトをまたいだ記録と、プロジェクトごとの関わり方も出します。受け取った人は、同じ記録から計算し直して確かめられます。
 
 ```bash
-uv tool install grift-cli==1.0.2a1
+uv tool install grift-cli==1.0.2a2
 cd your-repo
 grift me
 ```
