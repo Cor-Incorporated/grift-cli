@@ -89,7 +89,19 @@ SENTENCES: dict[str, str] = {
     ),
     "rhythm_few": "変更と変更の間隔が 20 回に届かないため、この観点の文は出していません（{n} 回）。",
     "rhythm_not_observed": "変更の間隔は、この記録からは測れませんでした。理由は、{reason}です。",
-    "verify_lead": "テストのファイルも一緒に変えた変更が、{n} 件のうち {c} 件あります。",
+    "verify_lead": (
+        "本番コードの変更 {n} 件のうち、同一コミットでテストも更新した変更は {c} 件（{pct}%）です。"
+    ),
+    "verify_lead_few": (
+        "本番コードの変更は {n} 件（20 件未満のため割合は非表示）で、"
+        "同一コミットでテストも更新した変更は {c} 件です。"
+    ),
+    "verify_lead_no_prod": "本番コードの変更は 0 件です。",
+    "verify_test_only": (
+        "本番コードを含まない単独テスト変更は {only} 件です"
+        "（全変更 {total} 件のうち、テストファイルを含む変更は計 {touch} 件）。"
+    ),
+    "verify_test_only_count": "本番コードを含まない単独テスト変更は {only} 件です。",
     "verify_types": "テストの種類は{types}です。",
     "verify_fix_paired": "直し（fix）の変更 {s} 件のうち {w} 件で、テストも一緒に変えています。",
     "verify_fix_few": (
@@ -292,7 +304,7 @@ LIMIT_NOTES: dict[str, str] = {
     ),
     "rhythm": "間隔は小さく分けて毎日出せば短くなり、まとめて出せば長くなります。補正はしていません。",
     "tests": (
-        "テストはテストのファイルに 1 行足すだけでも「一緒に変えた」に数えます。"
+        "テストはテストのファイルに 1 行足すだけでも「テストも更新した変更」に数えます。"
         "変えた行の中身は見ていません。"
     ),
     "own_work": (
@@ -409,6 +421,7 @@ SECTION_TEXTS: dict[str, str] = {
     "history_repo": "{end} までの履歴",
     "window": "{start}〜{end}",
     "count_of": "{n} 件中 {c} 件",
+    "count_of_pct": "{n} 件中 {c} 件（{pct}%）",
     "gaps_of": "間隔 {n} 回中 {c} 回",
     "days_with_gaps": "{days}（間隔 {n} 回）",
     "count_list": "{n} 件中 {values}",
@@ -429,7 +442,9 @@ EVIDENCE_ROWS: dict[str, str] = {
     "rhythm_median": "変更と変更の間隔の真ん中の値",
     "rhythm_p90": "間隔を短い順に並べて 9 割のところ",
     "rhythm_long": "30 日以上空いた間隔",
-    "verify_touch": "テストのファイルも変えた変更",
+    "verify_cochange": "本番コード変更のうち、同一コミットでテストも更新した変更",
+    "verify_test_only": "本番コードを含まない単独テスト変更",
+    "verify_touch": "テストファイルを含む変更（単独テスト変更を含む参考値）",
     "verify_types": "{types}のファイルを変えた変更",
     "verify_fix": "直し（fix・revert）の変更のうち、テストも変えたもの",
     "work_modify_create": "手を入れる変更 / 新しく作る変更",

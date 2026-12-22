@@ -40,6 +40,10 @@ commits; the only scope that may consult reference distributions).
 See the Japanese original for full per-field tables, the context_profile
 (lifecycle-v2) section, and the exit-code/stdout contract.
 
+## report-v2 extensions (v1.0.2a2)
+
+- **`verification_profile.production_test_cochange`** (`VERIFICATION_DEFINITION_VERSION = "verification-v1.1-2026-12-22"`): Uses the single-source path classifier (`paths.classify_commit_test_role`) shared with `cochange.py` and `timeline.py` to record same-commit test co-change on production commits (`cochanged / population`) alongside standalone test commits (`test_only`, including doc/config + test commits with no production code). Returns `not_observed` (`insufficient_population` / `no_production_commits`) while preserving integer counts when `population < 20`. Existing `test_touch_share` and `test_only_commit_count` remain for backwards compatibility.
+
 ## report-v2 extensions (v1.0.2a1)
 
 `report-v2` (JSON Schema: `src/tep_core/schemas/v060-contracts.schema.json`) adds the following deterministic fields and sanitization rules:

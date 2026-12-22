@@ -8,7 +8,7 @@ from typing import Any
 from tep_core.gitutil import GitCommit
 from tep_core.observation import NotObserved, Observed
 from tep_core.path_surface import classify_surface
-from tep_core.paths import is_test_path, split_paths
+from tep_core.paths import classify_commit_test_role, is_test_path
 from tep_core.rework import is_corrective_subject
 from tep_core.v2_constants import MIN_POPULATION_FOR_RATES, VERIFICATION_TYPES
 from tep_core.version import VERIFICATION_DEFINITION_VERSION
@@ -53,6 +53,8 @@ def verification_profile(
         payload["definition_version"] = VERIFICATION_DEFINITION_VERSION
         return payload
 
+    prod_total = 0
+    cochanged = 0
     test_only = 0
     test_touch = 0
     type_counts = {name: 0 for name in VERIFICATION_TYPES}
@@ -61,23 +63,28 @@ def verification_profile(
     surface_co = {name: 0 for name in _SURFACE_KEYS}
 
     for commit in commits:
-        prod, tests, _docs = split_paths(commit.files)
-        if tests:
+        has_prod, has_test, _is_docs_only = classify_commit_test_role(commit.files)
+        tests = [path for path in commit.files if is_test_path(path)] if has_test else []
+        if has_prod:
+            prod_total += 1
+            if has_test:
+                cochanged += 1
+        elif has_test:
+            test_only += 1
+        if has_test:
             test_touch += 1
             types = {_test_type(path) for path in tests}
             for item in types:
                 type_counts[item] += 1
-        if tests and not prod:
-            test_only += 1
         surfaces = {classify_surface(path) for path in commit.files}
-        if tests:
+        if has_test:
             for name in _SURFACE_KEYS:
                 if name in surfaces:
                     surface_co[name] += 1
         subject = commit.subject.lower()
         if is_corrective_subject(commit.subject) or subject.startswith("revert"):
             fix_total += 1
-            if tests:
+            if has_test:
                 fix_with_test += 1
 
     population = len(commits)
@@ -91,6 +98,25 @@ def verification_profile(
             round(test_touch / population, 4), "ratio", sample_size=population
         ).to_dict()
         share["test_touch"] = test_touch
+
+    prod_cochange: dict[str, Any]
+    if prod_total == 0:
+        prod_cochange = NotObserved("no_production_commits").to_dict()
+        prod_cochange["population"] = 0
+        prod_cochange["cochanged"] = 0
+        prod_cochange["test_only"] = test_only
+    elif prod_total < MIN_POPULATION_FOR_RATES:
+        prod_cochange = NotObserved("insufficient_population").to_dict()
+        prod_cochange["population"] = prod_total
+        prod_cochange["cochanged"] = cochanged
+        prod_cochange["test_only"] = test_only
+    else:
+        prod_cochange = Observed(
+            round(cochanged / prod_total, 4), "ratio", sample_size=prod_total
+        ).to_dict()
+        prod_cochange["population"] = prod_total
+        prod_cochange["cochanged"] = cochanged
+        prod_cochange["test_only"] = test_only
 
     # `test_type_distribution` counts commits, so a floor declared against a
     # type had nothing to compare with: `alignment._obs_share` looks for a
@@ -131,6 +157,7 @@ def verification_profile(
         pairing = Observed(
             round(fix_with_test / fix_total, 4), "ratio", sample_size=fix_total
         ).to_dict()
+        pairing["population"] = fix_total
         pairing["with_test"] = fix_with_test
 
     return {
@@ -138,6 +165,7 @@ def verification_profile(
         "unit": "profile",
         "definition_version": VERIFICATION_DEFINITION_VERSION,
         "sample_size": population,
+        "production_test_cochange": prod_cochange,
         "test_only_commit_count": Observed(test_only, "commits", sample_size=population).to_dict(),
         "test_touch_share": share,
         "test_type_distribution": {

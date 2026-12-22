@@ -4,6 +4,22 @@
 
 タグ・PyPI・リポ public 化は本ファイルの記載対象外（人間ゲート）。
 
+## [1.0.2a2] — 2026-12-22
+
+1.0.2a2（プレリリース）。`DEFINITION_VERSION` を `tep-v1.0.2a1-2026-12-22` → `tep-v1.0.2a2-2026-12-22`、`VERIFICATION_DEFINITION_VERSION` を `verification-v1-2026-08-29` → `verification-v1.1-2026-12-22` に更新。移行は [docs/migration-v102a2.md](docs/migration-v102a2.md)（英語: `docs/en/migration-v102a2.md`）。
+
+### Fixed
+
+- 縦軸テーブルと本文・単一観測仮説におけるテスト併修率の定義・数値不一致を解消: `paths.classify_commit_test_role` を SSOT として `cochange.py` / `verification_profile.py` / `timeline.py` のコミット分類（`production_commits`・`cochanged_commits`・`test_only_commits`・`test_touching_commits`、文書/設定＋テストのみ変更コミットを含む）を厳密に統一
+- `report-v2` の `verification_profile` に `production_test_cochange`（分子 `cochanged`・分母 `population`＝本番コード変更件数・`test_only` 併記、母数 20 未満は `not_observed`）を追加し、既存の `test_touch_share` / `test_only_commit_count` と後方互換を維持
+- `trait_hypotheses.py` の `tests_with_changes`（≥ 30%）および `tests_apart`（≤ 5%）の判定入力を `test_touch_share`（全コミット分母）から `production_test_cochange`（本番コード変更分母、母数 ≥ 20）へ統一し、機能とテストを別コミットで更新する履歴での誤発火（例: 0/28 件なのに 23/58 件＝40% として ≥ 30% 側が発火する不具合）を解消。あわせて `tests_apart` のラベル文言を `[単一観測] 同一コミットでのテスト更新が低比率（比率 ≤ 5%：テスト分離更新または別手段での検証）` へ整理し、`docs/trait-profile.md` / `docs/en/trait-profile.md` と同期
+- `verification_profile.fix_with_test_pairing` の `observed` 時に `population` を併記し、`trait_hypotheses.py` が `sample_size` / `population` の双方を参照するよう修正（実レポートで `fix_with_tests` 仮説が母数キー不一致で発火しなかった不具合を解消）
+- 本文「テストの付け方（検証の形）」および「根拠」テーブル（`trait_tables.py` / `trait_profile.py` / `trait_evidence.py`）から、単独テスト変更まで同一コミット同時更新と誤認させる表現を廃止。本番コード変更中の同一コミット併修（`production >= 20` は率併記、`production < 20` は ADR-0007 に従い件数のみ）・単独テスト変更・全変更中の参考値（`test_touch_share`）を明示的に分離して表示（tests/test_v102a2_test_cochange_consistency.py）
+
+### Unchanged Contracts (from 0.6.0–1.0.2a1)
+
+- provider-neutral Forge証跡（GitHub/GitLab/self-managed、PARTIAL/resume 対応）、attest / portfolio、contribution-v2、暗黙 PyPI update check なし、構造化ファクトシート・`--anonymize`・`--disclosure-level` JSON 連動・`change_granularity` の各契約は引き続き維持
+
 ## [1.0.2a1] — 2026-12-22
 
 1.0.2a1（プレリリース）。`DEFINITION_VERSION` を `tep-v1.0.0a1-2026-12-06` → `tep-v1.0.2a1-2026-12-22` に更新。移行は [docs/migration-v102a1.md](docs/migration-v102a1.md)（英語: `docs/en/migration-v102a1.md`）。

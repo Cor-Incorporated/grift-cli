@@ -13,6 +13,7 @@ from tep_core.trait_profile import (
     as_decimal,
     as_int,
     duration_text,
+    percent_text,
     place_counts,
     process_counts,
     ranked_places,
@@ -116,15 +117,68 @@ def _verify_rows(profile: dict[str, Any], period: str) -> list[str]:
     if profile.get("kind") != "observed":
         return []
     aspect, rows = _aspect("verify"), []
+    co = profile.get("production_test_cochange") or {}
+    prod_n = as_int(co.get("population"))
+    if prod_n is None:
+        prod_n = as_int(co.get("sample_size"))
+    co_count = as_int(co.get("cochanged"))
+    test_only = as_int(co.get("test_only"))
+    if test_only is None:
+        test_only = as_int(profile.get("test_only_commit_count"))
+
+    if (
+        co.get("kind") == "observed"
+        and prod_n is not None
+        and prod_n >= _MIN
+        and co_count is not None
+    ):
+        rows.append(
+            _row(
+                aspect,
+                EVIDENCE_ROWS["verify_cochange"],
+                SECTION_TEXTS["count_of_pct"].format(
+                    n=prod_n, c=co_count, pct=percent_text(co_count, prod_n)
+                ),
+                period,
+            )
+        )
+    elif prod_n is not None and 0 < prod_n < _MIN and co_count is not None:
+        rows.append(
+            _row(
+                aspect,
+                EVIDENCE_ROWS["verify_cochange"],
+                SECTION_TEXTS["count_of"].format(n=prod_n, c=co_count),
+                period,
+            )
+        )
+    elif prod_n == 0 and co.get("reason") == "no_production_commits":
+        rows.append(
+            _row(
+                aspect,
+                EVIDENCE_ROWS["verify_cochange"],
+                SECTION_TEXTS["count_of"].format(n=0, c=0),
+                period,
+            )
+        )
+
     touch = profile.get("test_touch_share") or {}
     n, c = as_int(touch.get("sample_size")), as_int(touch.get("test_touch"))
+    if test_only is not None and (co or touch.get("kind") == "observed"):
+        rows.append(
+            _row(
+                aspect,
+                EVIDENCE_ROWS["verify_test_only"],
+                SECTION_TEXTS["count_unit"].format(c=test_only),
+                _SAME if rows else period,
+            )
+        )
     if touch.get("kind") == "observed" and n is not None and c is not None:
         rows.append(
             _row(
                 aspect,
                 EVIDENCE_ROWS["verify_touch"],
                 SECTION_TEXTS["count_of"].format(n=n, c=c),
-                period,
+                _SAME if rows else period,
             )
         )
     values = (profile.get("test_type_distribution") or {}).get("values") or {}

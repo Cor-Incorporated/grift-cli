@@ -164,6 +164,10 @@ repo スコープの文脈観測層（裁定: BD tep-context-profile-ruling §4-
 - `--format both`: markdown → 空行 → JSON の順
 - 診断・エラーは常に stderr。`--out DIR` 指定時も stdout 規約は不変（`report.md` / `report.json` を追加で書く）
 
+### `verification_profile.production_test_cochange`（v1.0.2a2 追加仕様）
+
+`VERIFICATION_DEFINITION_VERSION = "verification-v1.1-2026-12-22"` より、`verification_profile` に `production_test_cochange` を追加した。`cochange.py` / `timeline.py` と同一のパス分類 SSOT（`paths.classify_commit_test_role`）を用い、本番コード変更コミット数（`population`）を分母、同一コミットでテストファイルも更新した件数（`cochanged`）を分子、本番コードを含まない単独テスト変更件数（文書/設定＋テストのみを含む）を `test_only` として記録する。本番変更が 20 件未満（または 0 件）の場合は `kind: "not_observed"`（`insufficient_population` / `no_production_commits`）とし、件数フィールドのみ保持して割合は出力しない。既存の `test_touch_share`（全変更分母）および `test_only_commit_count` は後方互換のため維持される。
+
 ## report-v2 拡張（v1.0.2a1 追加仕様）
 
 `grift repo` / `grift actor` が出力する `report-v2`（JSON Schema: `src/tep_core/schemas/v060-contracts.schema.json`）では、v1.0.2a1 より以下が追加・拡張されている。

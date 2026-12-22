@@ -39,8 +39,8 @@ NAMED_AREAS = (
 )
 
 THRESHOLDS: dict[str, str] = {
-    "tests_with_changes": "同一コミットでのテスト更新比率 ≥ 30%（母数 ≥ 20）",
-    "tests_apart": "同一コミットでのテスト更新比率 ≤ 5%（母数 ≥ 20）",
+    "tests_with_changes": "本番コード変更に対する同一コミットでのテスト更新比率 ≥ 30%（本番変更 ≥ 20 件）",
+    "tests_apart": "本番コード変更に対する同一コミットでのテスト更新比率 ≤ 5%（本番変更 ≥ 20 件）",
     "fix_with_tests": "修正コミットのうちテスト併修比率 ≥ 50%（修正コミット ≥ 20 件）",
     "broad_areas": "構成比 ≥ 20% の作業領域が 3 区分以上（母数 ≥ 20）",
     "deep_area": "単一作業領域（画面・サーバー側の処理・データ・基盤・監視）の構成比 ≥ 70%（母数 ≥ 20）",
@@ -53,7 +53,7 @@ THRESHOLDS: dict[str, str] = {
 
 HYPOTHESES: dict[str, str] = {
     "tests_with_changes": "[単一観測] 同一コミットでのテスト更新（比率 ≥ 30%）",
-    "tests_apart": "[単一観測] テスト分離または別手段での検証（同一コミットでのテスト更新比率 ≤ 5%）",
+    "tests_apart": "[単一観測] 同一コミットでのテスト更新が低比率（比率 ≤ 5%：テスト分離更新または別手段での検証）",
     "fix_with_tests": "[単一観測] 不具合修正コミットでのテスト併修（比率 ≥ 50%）",
     "broad_areas": "[単一観測] 複数作業領域への横断変更（構成比 20% 以上が 3 区分以上）",
     "deep_area": "[単一観測] {area}領域への集中変更（単一区分構成比 ≥ 70%）",
@@ -115,19 +115,33 @@ def _tests(report: dict[str, Any]) -> list[str]:
     profile = report.get("verification_profile") or {}
     if profile.get("kind") != "observed":
         return []
-    touch = profile.get("test_touch_share") or {}
-    share, n = _value(touch), _int(touch.get("sample_size"))
-    test_only = _int((profile.get("test_only_commit_count") or {}).get("value"))
+    co = profile.get("production_test_cochange") or {}
+    prod_n = _int(co.get("population"))
+    if prod_n is None:
+        prod_n = _int(co.get("sample_size"))
+    co_count = _int(co.get("cochanged"))
+    test_only = _int(co.get("test_only"))
+    if test_only is None:
+        test_only = _int((profile.get("test_only_commit_count") or {}).get("value"))
     only_note = f" / 単独テスト変更 {test_only} 件" if test_only is not None else ""
     lines: list[str] = []
-    if share is not None and n is not None and n >= MIN_N:
-        basis = f"同一コミットでのテスト更新 {touch.get('test_touch')}/{n} 件（{_percent(share)}%）{only_note}"
-        if share >= Decimal("0.30"):
-            lines += _line("tests_with_changes", basis, n)
-        elif share <= Decimal("0.05"):
-            lines += _line("tests_apart", basis, n)
+    if co.get("kind") == "observed" and prod_n is not None and prod_n >= MIN_N:
+        share = Decimal(co_count) / Decimal(prod_n) if co_count is not None else _value(co)
+        if share is not None:
+            shown_co = co_count if co_count is not None else round(share * prod_n)
+            basis = (
+                f"同一コミットでのテスト更新 {shown_co}/{prod_n} 件（{_percent(share)}%）"
+                f"{only_note}"
+            )
+            if share >= Decimal("0.30"):
+                lines += _line("tests_with_changes", basis, prod_n)
+            elif share <= Decimal("0.05"):
+                lines += _line("tests_apart", basis, prod_n)
     pairing = profile.get("fix_with_test_pairing") or {}
-    fixes, with_test = _int(pairing.get("population")), _int(pairing.get("with_test"))
+    fixes = _int(pairing.get("sample_size"))
+    if fixes is None:
+        fixes = _int(pairing.get("population"))
+    with_test = _int(pairing.get("with_test"))
     if pairing.get("kind") == "observed" and fixes and fixes >= MIN_N and with_test is not None:
         share = Decimal(with_test) / Decimal(fixes)
         if share >= Decimal("0.5"):

@@ -8,7 +8,7 @@ from tep_core.activity import WINDOW_13W_DAYS
 from tep_core.gitutil import GitCommit
 from tep_core.observation import NotObserved
 from tep_core.origin import OriginResult
-from tep_core.paths import split_paths
+from tep_core.paths import classify_commit_test_role
 from tep_core.rhythm import commit_timestamp
 from tep_core.scope import DEFAULT_SCOPE, population_shas
 
@@ -92,14 +92,14 @@ def _window(
             continue
         if start is not None and _day(commit, utc=utc) < start:
             continue
-        prod, tests, docs = split_paths(commit.files)
-        if prod:
+        has_prod, has_test, is_docs_only = classify_commit_test_role(commit.files)
+        if has_prod:
             pop += 1
-            if tests:
+            if has_test:
                 co += 1
-        elif tests:
+        elif has_test:
             test_only += 1
-        elif docs:
+        elif is_docs_only:
             docs_only += 1
     return pop, co, test_only, docs_only
 

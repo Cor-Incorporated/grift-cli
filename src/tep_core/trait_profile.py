@@ -191,6 +191,15 @@ def rhythm_sentences(rhythm: dict[str, Any]) -> list[str]:
     return [SENTENCES[lead], detail] if lead else [detail]
 
 
+def percent_text(numerator: int, denominator: int) -> str:
+    """Whole percent (ROUND_HALF_UP), matching `person._percent` and `trait_hypotheses._percent`."""
+    return str(
+        (Decimal(numerator) * 100 / Decimal(denominator)).quantize(
+            Decimal(1), rounding=ROUND_HALF_UP
+        )
+    )
+
+
 def verify_sentences(profile: dict[str, Any]) -> list[str]:
     if profile.get("kind") != "observed":
         if profile.get("kind") == "not_observed":
@@ -199,10 +208,41 @@ def verify_sentences(profile: dict[str, Any]) -> list[str]:
             ]
         return []
     lines = []
+    co = profile.get("production_test_cochange") or {}
+    prod_n = as_int(co.get("population"))
+    if prod_n is None:
+        prod_n = as_int(co.get("sample_size"))
+    co_count = as_int(co.get("cochanged"))
+    test_only = as_int(co.get("test_only"))
+    if test_only is None:
+        test_only = as_int(profile.get("test_only_commit_count"))
+
+    if (
+        co.get("kind") == "observed"
+        and prod_n is not None
+        and prod_n >= _MIN
+        and co_count is not None
+    ):
+        lines.append(
+            SENTENCES["verify_lead"].format(
+                n=prod_n, c=co_count, pct=percent_text(co_count, prod_n)
+            )
+        )
+    elif prod_n is not None and 0 < prod_n < _MIN and co_count is not None:
+        lines.append(SENTENCES["verify_lead_few"].format(n=prod_n, c=co_count))
+    elif prod_n == 0 and co.get("reason") == "no_production_commits":
+        lines.append(SENTENCES["verify_lead_no_prod"])
+
     touch = profile.get("test_touch_share") or {}
-    n, c = as_int(touch.get("sample_size")), as_int(touch.get("test_touch"))
-    if touch.get("kind") == "observed" and n is not None and c is not None:
-        lines.append(SENTENCES["verify_lead"].format(n=n, c=c))
+    total_n, touch_c = as_int(touch.get("sample_size")), as_int(touch.get("test_touch"))
+    if test_only is not None:
+        if touch.get("kind") == "observed" and total_n is not None and touch_c is not None:
+            lines.append(
+                SENTENCES["verify_test_only"].format(only=test_only, total=total_n, touch=touch_c)
+            )
+        elif co:
+            lines.append(SENTENCES["verify_test_only_count"].format(only=test_only))
+
     types = (profile.get("test_type_distribution") or {}).get("values") or {}
     shown = [
         f"{TEST_TYPE_NAMES[name]}（{as_int(types.get(name))} 件）"

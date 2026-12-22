@@ -118,7 +118,11 @@ A reason that could not be measured is written with a `PLAIN_REASONS` row. A rea
 | `rhythm_detail` | Pace of change (change rhythm) | 20 gaps or more, with or without a lead sentence | 変更と変更の間隔は、真ん中の値が {median}、短い順に並べて 9 割のところが {p90}でした。間隔 {n} 回のうち、2 日以内が {burst} 回、30 日以上が {long} 回です。 |
 | `rhythm_few` | Pace of change (change rhythm) | Fewer than 20 gaps | 変更と変更の間隔が 20 回に届かないため、この観点の文は出していません（{n} 回）。 |
 | `rhythm_not_observed` | Pace of change (change rhythm) | The change rhythm is not_observed | 変更の間隔は、この記録からは測れませんでした。理由は、{reason}です。 |
-| `verify_lead` | How tests are added (verification profile) | The share of changes that touched a test file is observed (20 changes or more) | テストのファイルも一緒に変えた変更が、{n} 件のうち {c} 件あります。 |
+| `verify_lead` | How tests are added (verification profile) | Same-commit test co-change on production commits (`production_test_cochange`) is observed (20 production commits or more) | 本番コードの変更 {n} 件のうち、同一コミットでテストも更新した変更は {c} 件（{pct}%）です。 |
+| `verify_lead_few` | How tests are added (verification profile) | 1 to 19 production commits (rate withheld per ADR-0007; counts only) | 本番コードの変更は {n} 件（20 件未満のため割合は非表示）で、同一コミットでテストも更新した変更は {c} 件です。 |
+| `verify_lead_no_prod` | How tests are added (verification profile) | 0 production commits | 本番コードの変更は 0 件です。 |
+| `verify_test_only` | How tests are added (verification profile) | Standalone test commits without production code, alongside reference count of all commits touching test files (20 commits or more) | 本番コードを含まない単独テスト変更は {only} 件です（全変更 {total} 件のうち、テストファイルを含む変更は計 {touch} 件）。 |
+| `verify_test_only_count` | How tests are added (verification profile) | Standalone test commits without production code (total commits below 20, so reference share/count over all commits is withheld) | 本番コードを含まない単独テスト変更は {only} 件です。 |
 | `verify_types` | How tests are added (verification profile) | Test types above zero, in VERIFICATION_TYPES order | テストの種類は{types}です。 |
 | `verify_fix_paired` | How tests are added (verification profile) | 20 or more fix or revert changes | 直し（fix）の変更 {s} 件のうち {w} 件で、テストも一緒に変えています。 |
 | `verify_fix_few` | How tests are added (verification profile) | 1 to 19 fix or revert changes | 直し（fix）の変更は {s} 件で、20 件に届かないため、テストとの組み合わせは数えていません。 |
@@ -253,7 +257,7 @@ A reason that could not be measured is written with a `PLAIN_REASONS` row. A rea
 |---|---|
 | `places` | 場所はファイルの置き場所と拡張子の決まりで分けています。中身は読んでいません。1 件の変更が 2 つ以上の場所に入ることがあります。 |
 | `rhythm` | 間隔は小さく分けて毎日出せば短くなり、まとめて出せば長くなります。補正はしていません。 |
-| `tests` | テストはテストのファイルに 1 行足すだけでも「一緒に変えた」に数えます。変えた行の中身は見ていません。 |
+| `tests` | テストはテストのファイルに 1 行足すだけでも「テストも更新した変更」に数えます。変えた行の中身は見ていません。 |
 | `own_work` | 「多い」はこの記録の変更の中で多いという意味です。ほかの人やほかのリポジトリとは比べていません。 |
 | `overlap` | 「重なっている」は、要望の場所や種類の変更が記録に 1 件以上あるという意味です。どれだけ慣れているかは示しません。 |
 | `days` | 変更を出した日の数は小さく分けて毎日出せば増え、まとめて出せば減ります。要望の日数は量の線で、補正はしていません。 |
@@ -324,6 +328,7 @@ A reason that could not be measured is written with a `PLAIN_REASONS` row. A rea
 | `history_repo` | {end} までの履歴 |
 | `window` | {start}〜{end} |
 | `count_of` | {n} 件中 {c} 件 |
+| `count_of_pct` | {n} 件中 {c} 件（{pct}%） |
 | `gaps_of` | 間隔 {n} 回中 {c} 回 |
 | `days_with_gaps` | {days}（間隔 {n} 回） |
 | `count_list` | {n} 件中 {values} |
@@ -345,7 +350,9 @@ A reason that could not be measured is written with a `PLAIN_REASONS` row. A rea
 | `rhythm_median` | 変更と変更の間隔の真ん中の値 |
 | `rhythm_p90` | 間隔を短い順に並べて 9 割のところ |
 | `rhythm_long` | 30 日以上空いた間隔 |
-| `verify_touch` | テストのファイルも変えた変更 |
+| `verify_cochange` | 本番コード変更のうち、同一コミットでテストも更新した変更 |
+| `verify_test_only` | 本番コードを含まない単独テスト変更 |
+| `verify_touch` | テストファイルを含む変更（単独テスト変更を含む参考値） |
 | `verify_types` | {types}のファイルを変えた変更 |
 | `verify_fix` | 直し（fix・revert）の変更のうち、テストも変えたもの |
 | `work_modify_create` | 手を入れる変更 / 新しく作る変更 |
@@ -377,14 +384,14 @@ A reason that could not be measured is written with a `PLAIN_REASONS` row. A rea
 | `inputs` | 共有してほしい記録 |
 | `role_lens` | 表示の型（role_lens） |
 
-## Trait hypotheses (`trait_hypotheses.THRESHOLDS`, 1.0.2a1)
+## Trait hypotheses (`trait_hypotheses.THRESHOLDS`, 1.0.2a2)
 
 With a consent record, the person-facing summary emits structured observation items under "この記録から推定される特性（仮説）" ([ADR-0005](../adr/ADR-0005-trait-hypotheses.md), Japanese). Each item reads a single observation without person-typing suffixes or hedging prose, and prints four structured fields: observation label, evidence (numerator/denominator plus `test_only` count where applicable), statistical confidence (`低（n=..., n<100）` or `中（n=..., n>=100）`), fixed threshold condition, and a neutral confirmation viewpoint. Nothing is emitted when population is below 20. Thresholds are fixed reading aids, not criteria validated on people.
 
 | id | label | threshold |
 |---|---|---|
-| `tests_with_changes` | [単一観測] 同一コミットでのテスト更新（比率 ≥ 30%） | 同一コミットでのテスト更新比率 ≥ 30%（母数 ≥ 20） |
-| `tests_apart` | [単一観測] テスト分離または別手段での検証（同一コミットでのテスト更新比率 ≤ 5%） | 同一コミットでのテスト更新比率 ≤ 5%（母数 ≥ 20） |
+| `tests_with_changes` | [単一観測] 同一コミットでのテスト更新（比率 ≥ 30%） | 本番コード変更に対する同一コミットでのテスト更新比率 ≥ 30%（本番変更 ≥ 20 件） |
+| `tests_apart` | [単一観測] 同一コミットでのテスト更新が低比率（比率 ≤ 5%：テスト分離更新または別手段での検証） | 本番コード変更に対する同一コミットでのテスト更新比率 ≤ 5%（本番変更 ≥ 20 件） |
 | `fix_with_tests` | [単一観測] 不具合修正コミットでのテスト併修（比率 ≥ 50%） | 修正コミットのうちテスト併修比率 ≥ 50%（修正コミット ≥ 20 件） |
 | `broad_areas` | [単一観測] 複数作業領域への横断変更（構成比 20% 以上が 3 区分以上） | 構成比 ≥ 20% の作業領域が 3 区分以上（母数 ≥ 20） |
 | `deep_area` | [単一観測] {area}領域への集中変更（単一区分構成比 ≥ 70%） | 単一作業領域（画面・サーバー側の処理・データ・基盤・監視）の構成比 ≥ 70%（母数 ≥ 20） |

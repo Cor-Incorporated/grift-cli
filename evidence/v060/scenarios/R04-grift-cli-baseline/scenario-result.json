@@ -93,8 +93,8 @@
       "status": "PASS"
     },
     {
-      "actual": "1.0.2a1",
-      "expected": "1.0.2a1",
+      "actual": "1.0.2a2",
+      "expected": "1.0.2a2",
       "id": "runner-tool-version",
       "status": "PASS"
     },
@@ -207,7 +207,7 @@
     "report.merge": 54,
     "report.unresolved": 0
   },
-  "duration_ms": 1839,
+  "duration_ms": 1724,
   "exit_code": 0,
   "output_digests": {
     "artifacts/actor-index.json": {
@@ -236,11 +236,11 @@
     },
     "artifacts/collection-manifest.json": {
       "algorithm": "sha256",
-      "value": "03994daa4697bcc86fe9a08fb9bce3857cbd326c54d1dfbfa4609e926408d764"
+      "value": "04218b5cd5dc8192b1e82a71ac3e7f80d5485a3787e3e71d9d008612981c2cca"
     },
     "artifacts/repo-report.json": {
       "algorithm": "sha256",
-      "value": "e2d966e48c361db7c6adfd6abf7adbf3b06c5cf1b7f953729308372b3f3ec871"
+      "value": "a3d333d12c5592fd0bc72386b992e0d99f7e0651ead33b2034cf5a1c6c2c53e4"
     },
     "artifacts/repo-report.md": {
       "algorithm": "sha256",
@@ -260,16 +260,16 @@
     "source_binding": {
       "commit_oid": {
         "algorithm": "sha1",
-        "value": "d0be5153ef788d92ca635329da691ba003b6f7dc"
+        "value": "4c55a49c73ef66211ba86d098773827cedb7bb74"
       },
       "definition_version": "grift-tool-source-tree-v1",
       "file_count": 124,
       "source_tree_digest": {
         "algorithm": "sha256",
-        "value": "e2b60bf5dada6cfc1bd2e36c9780215149189dfcf9d38bba5e46ee51f0d572d8"
+        "value": "61895e97319daf423fe59626230fe1bd9ad059db90da3e80b8cbb128cbe05126"
       }
     },
-    "tool_version": "1.0.2a1"
+    "tool_version": "1.0.2a2"
   },
   "scenario_id": "R04-grift-cli-baseline",
   "schema_version": "tep-scenario-result-v1",

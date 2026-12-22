@@ -111,6 +111,15 @@ def test_place_sentences_need_twenty_changes() -> None:
 def test_verify_sentences_cover_pairing_and_not_observed() -> None:
     profile = {
         "kind": "observed",
+        "production_test_cochange": {
+            "kind": "observed",
+            "value": 0.5,
+            "sample_size": 30,
+            "population": 30,
+            "cochanged": 15,
+            "test_only": 5,
+        },
+        "test_only_commit_count": {"kind": "observed", "value": 5, "sample_size": 40},
         "test_touch_share": {"kind": "observed", "value": 0.5, "sample_size": 40, "test_touch": 20},
         "test_type_distribution": {"kind": "observed", "values": {"unit": 15, "e2e": 6}},
         "fix_with_test_pairing": {
@@ -121,7 +130,8 @@ def test_verify_sentences_cover_pairing_and_not_observed() -> None:
         },
     }
     assert verify_sentences(profile) == [
-        tables.SENTENCES["verify_lead"].format(n=40, c=20),
+        tables.SENTENCES["verify_lead"].format(n=30, c=15, pct="50"),
+        tables.SENTENCES["verify_test_only"].format(only=5, total=40, touch=20),
         tables.SENTENCES["verify_types"].format(
             types="部品ごとに確かめる単体テスト（15 件）と、画面から通しで動かす E2E テスト（6 件）"
         ),
@@ -529,6 +539,19 @@ def test_a_tests_only_actor_keeps_the_places_heading() -> None:
             lambda k: verify_sentences(
                 {
                     "kind": "observed",
+                    "production_test_cochange": {
+                        "kind": "observed",
+                        "value": 0.25,
+                        "sample_size": 32 * k,
+                        "population": 32 * k,
+                        "cochanged": 8 * k,
+                        "test_only": 2 * k,
+                    },
+                    "test_only_commit_count": {
+                        "kind": "observed",
+                        "value": 2 * k,
+                        "sample_size": 40 * k,
+                    },
                     "test_touch_share": {
                         "kind": "observed",
                         "value": 0.25,

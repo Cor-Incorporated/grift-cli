@@ -1228,6 +1228,7 @@
             "unit": {"const": "profile"},
             "definition_version": {"type": "string", "minLength": 1},
             "sample_size": {"type": "integer", "minimum": 0},
+            "production_test_cochange": {"$ref": "#/$defs/report_observation"},
             "test_only_commit_count": {"$ref": "#/$defs/report_observation"},
             "test_touch_share": {"$ref": "#/$defs/report_observation"},
             "test_type_distribution": {"$ref": "#/$defs/report_dynamic_map_observation"},
