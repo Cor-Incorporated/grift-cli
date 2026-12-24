@@ -16,10 +16,10 @@ The report text is currently in Japanese; the JSON output uses English keys.
 
 | You want to | Command | What you get |
 |---|---|---|
-| Look back on the work you have done, from the record | `grift me` | Your person-facing summary: the areas you worked in, how your changes came with tests, tendencies, and questions to confirm in an interview |
+| See tendencies across your career over a workspace folder | `grift me` (from a parent folder) / `grift me ~/Developer` | The record across projects (horizontal axis), how you worked in each project (vertical axis), and a self-review checklist |
+| Focus strictly on a single repository | `grift me --single` (inside a repo) | Your person-facing summary for one repository: areas worked in, test co-change, tendencies, and confirmation viewpoints |
 | Hand over a record with evidence for a résumé or an interview | `grift me --save-identity me-identity.toml --format both --out me` | `me.md` to read and `me.json` to recompute |
 | Check that a record you received matches the history | `grift verify` | `VERIFIED` (it matches) or `MISMATCH` (it does not) |
-| See tendencies across your career over several repositories | `grift me ~/src/app ~/src/lib`, `grift me --all ~/src` | The record across projects (horizontal axis) and how you worked in each project (vertical axis) |
 | See how a whole repository is run | `grift repo` | Work areas, pace of change, how tests are added, and the position among public repositories |
 | Place a project's requirements next to a candidate's record | `grift project` and `grift align` | An item-by-item comparison (no total score, no pass/fail) |
 
@@ -49,30 +49,40 @@ git config user.email
 - The second prints the email you commit with. grift looks for your changes by this email. If it prints nothing, add `--email` in step 3.
 - You do not need Python installed: uv, in the next step, provides it. Installing without uv needs Python 3.11 or newer.
 
-### 2. Install grift
+### 2. Install (or upgrade) grift
 
 The easiest way is [uv](https://docs.astral.sh/uv/), a tool that installs Python command-line tools. If you do not have uv yet, follow [uv's installation guide](https://docs.astral.sh/uv/getting-started/installation/) first.
 
 ```bash
-uv tool install grift-cli==1.0.2a2
+uv tool install grift-cli
 grift --version
 ```
 
-It is installed when this prints `grift 1.0.2a2`.
+It is installed when this prints `grift 1.0.2`.
 
-- 1.0.2a2 is a pre-release of the 1.0.0 line. Without `==1.0.2a2` you get the previous stable release (0.9.6).
-- Without uv, `pipx install grift-cli==1.0.2a2`, or `pip install grift-cli==1.0.2a2` inside a virtual environment, works the same.
+- **Upgrading from an older release (`0.9.x` or a pinned pre-release such as `1.0.0a1` / `1.0.2a1` / `1.0.2a2`)**: run `uv tool install --force --refresh grift-cli` to clear any version pin and refresh the package cache.
+- Without uv, `pipx install grift-cli`, or `pip install grift-cli` inside a virtual environment, works the same.
 - **`pip install grift` installs a different library.** This tool's package name is `grift-cli`.
 - If your shell cannot find `grift`, run `uv tool update-shell` (or `pipx ensurepath` with pipx) and open a new terminal.
 
-### 3. Run `grift me` in your repository
+### 3. Run `grift me` (workspace folder or single repository)
 
 ```bash
-cd ~/src/your-repo
+# Run across all repositories inside a workspace folder (no .git needed in the parent)
+cd ~/Developer
 grift me
+
+# Or pass the workspace folder explicitly
+grift me ~/Developer
+
+# Restrict strictly to one repository
+cd ~/Developer/your-repo
+grift me --single
 ```
 
-Replace `~/src/your-repo` with the location of a repository that holds your commits. grift first shows the emails and counts it will treat as yours, and asks whether to go on (the messages are in Japanese):
+When run inside or given a parent folder such as `~/Developer` (even when that folder itself has no `.git`), `grift me` automatically discovers git working trees underneath and aggregates every history containing your commits into one report (deduplicating clones and linked worktrees with preference for the main working tree). Running inside a repository subdirectory also resolves the repository root automatically.
+
+First, grift shows the emails and counts it will treat as yours, and asks whether to go on (the messages are in Japanese):
 
 ```text
 grift me は、次のメールで書かれた変更を、あなた（hanako-example）の変更として数えます。
@@ -171,9 +181,10 @@ You choose which repositories, and which part of their history, to count ([ADR-0
 
 | Scope | Example | Good for |
 |---|---|---|
-| This repository | `grift me` | Talking about one piece of work in detail |
+| Whole workspace folder (auto-discovery) | `grift me` (from parent) / `grift me ~/Developer` | Talking about your career (parent folder needs no `.git`) |
 | Repositories you name | `grift me ~/src/app ~/src/lib` | Showing a field or track record |
-| Everything on your machine | `grift me --all ~/src ~/work` | Talking about your career |
+| Single repository only | `grift me --single` (or `-s`) | Talking about one piece of work in detail |
+| Explicit multi-root scan | `grift me --all ~/src ~/work` | Scanning multiple workspace roots (compatibility flag) |
 
 | Period | Option | How it counts |
 |---|---|---|
@@ -182,8 +193,9 @@ You choose which repositories, and which part of their history, to count ([ADR-0
 | A period | `--since 2025-01-01` | Counts only changes from that day. A tendency the period is too short for is reported as undecidable |
 
 - With several repositories, the summary starts with the record across projects (横軸, the horizontal axis), followed by how you worked in each project (縦軸, the vertical axis).
-- `--all` reads only the git repositories under the folders that hold your commits, and skips folders such as `node_modules`. Leave one out with `--exclude PATH`. Clones of the same repository are counted once.
-- `--hide-names` replaces repository names with `project-1` and so on.
+- Markdown output appends the self-review feedback checklist by default. Pass `--no-feedback-sheet` to omit it (JSON output and `grift verify` are unaffected).
+- Parent-folder discovery (and `--all`) reads only the git repositories under the folders that hold your commits, and skips folders such as `node_modules`. Leave one out with `--exclude PATH`. Clones and linked worktrees of the same repository are counted once, preferring the main working tree.
+- `--anonymize` (or `--hide-names`) replaces repository names, remote URLs, and author names with deterministic anonymous IDs (`repo-01`, `actor-01`, etc.).
 - grift also shows cues for other people's changes that sit under your name (`--parent-repo DIR` compares with the original repository).
 
 Details are in the [usage guide](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/en/usage.md).
@@ -258,7 +270,7 @@ How the numbers may be used is set out in seven [usage norms](https://github.com
 
 ## Main commands
 
-- `grift me`: find your own commits, record your consent when you type `yes`, and write your person-facing summary. Choose the scope (this repository, the repositories you name, or `--all DIR` for everything on your machine) and the period (recent share, `--window all`, or `--since`).
+- `grift me`: find your own commits, record your consent when you type `yes`, and write your person-facing summary with the self-review checklist appended by default. Supports automatic parent-folder discovery (no `.git` required in the parent), explicit repositories, `--single` for one repository, `--no-feedback-sheet`, `--anonymize`, and period options (recent share, `--window all`, or `--since`).
 - `grift repo`: the record for the whole repository, with its position among public repositories.
 - `grift actor ID`: the record for one person (actor). The ID is a canonical_id from the identity file, or an actor id derived from history when there is no identity file.
 - `grift project`: observe how the repository is run, or read a project's declared requirements (`--requirements`). `--init --out FILE` writes an empty requirements template.
@@ -298,7 +310,7 @@ steps:
   - uses: actions/setup-python@v5
     with:
       python-version: "3.12"
-  - uses: Cor-Incorporated/grift-cli@v1.0.2a2
+  - uses: Cor-Incorporated/grift-cli@v1.0.2
     with:
       scope: repo
       comment: false
@@ -335,7 +347,7 @@ docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/repo" grift-cli repo . --fo
 - [What verify guarantees, and what it does not](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/en/verify-guarantees.md): the scope of `grift verify`, laid out as an attack tree
 - [Decision tables for tendencies and trait hypotheses](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/en/trait-profile.md): which numbers produce which sentence
 - Output formats: [report-v1](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/en/report-schema.md), [export](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/en/export-schema.md), [identity](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/en/identity-schema.md); in Japanese: [report-v2](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/report-v2.md), [alignment](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/alignment-schema.md), [project](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/project-schema.md)
-- [Changelog](https://github.com/Cor-Incorporated/grift-cli/blob/main/CHANGELOG.md) (in Japanese) and [1.0.2a2 migration notes](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/en/migration-v102a2.md)
+- [Changelog](https://github.com/Cor-Incorporated/grift-cli/blob/main/CHANGELOG.md) (in Japanese) and [1.0.2 migration notes](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/en/migration-v102.md)
 
 Product site: [griftai.org](https://griftai.org) (Japanese).
 
@@ -357,8 +369,8 @@ MIT. See [LICENSE](https://github.com/Cor-Incorporated/grift-cli/blob/main/LICEN
 grift は、エンジニアが自分の仕事を、git に残った記録から根拠つきで説明するための CLI です。どんなコードを、どれくらい、テストで確かめながら変えてきたかを件数つきで取り出し、経歴書に添える要約と面談で話す材料を手元の PC だけで作ります。複数のプロジェクトをまとめて渡すと、プロジェクトをまたいだ記録と、プロジェクトごとの関わり方も出します。受け取った人は、同じ記録から計算し直して確かめられます。
 
 ```bash
-uv tool install grift-cli==1.0.2a2
-cd your-repo
+uv tool install grift-cli
+cd ~/Developer   # .git が無い親フォルダでも配下を一括分析（単一リポは grift me --single）
 grift me
 ```
 

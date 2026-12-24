@@ -972,8 +972,17 @@ def _add_me_window_options(parser: argparse.ArgumentParser) -> None:
 
 
 def _add_me_scope_options(parser: argparse.ArgumentParser) -> None:
-    """--all, --exclude, --hide-names and --parent-repo of grift me (ADR-0008 R1/R5/R7)."""
+    """--single, --all, --exclude, --hide-names and --parent-repo of grift me (ADR-0008 R1/R5/R7)."""
 
+    parser.add_argument(
+        "-s",
+        "--single",
+        action="store_true",
+        help=(
+            "Analyze only a single git repository (disables automatic subdirectory scanning "
+            "for non-git parent folders)"
+        ),
+    )
     parser.add_argument(
         "--all",
         nargs="+",
@@ -992,7 +1001,7 @@ def _add_me_scope_options(parser: argparse.ArgumentParser) -> None:
         type=Path,
         default=None,
         metavar="PATH",
-        help="With --all, skip checkouts under this path; repeatable",
+        help="Skip checkouts under this path when scanning folders (with --all or a parent folder); repeatable",
     )
     parser.add_argument(
         "--hide-names",
@@ -1053,7 +1062,9 @@ def _add_me_parser(sub: argparse._SubParsersAction) -> None:
             "`grift actor` with an identity file that records only email digests and your\n"
             "consent. Nothing leaves this machine. Non-interactive runs need --yes.\n"
             "Examples:\n"
-            "  grift me\n"
+            "  grift me                          # auto-scans sub-repos if run in a parent folder\n"
+            "  grift me ~/Developer              # cross-project summary for all repos under a folder\n"
+            "  grift me --single .               # single repository only\n"
             "  grift me --save-identity .tep/identity.toml --format both --out me\n"
         ),
     )
@@ -1062,8 +1073,11 @@ def _add_me_parser(sub: argparse._SubParsersAction) -> None:
         type=Path,
         nargs="*",
         default=None,
-        metavar="REPO",
-        help="Your git working trees; several give the cross-project view (default: .)",
+        metavar="PATH",
+        help=(
+            "Git repository or parent folder containing repositories (default: .). "
+            "Non-git folders are scanned recursively for git checkouts unless --single is set"
+        ),
     )
     _add_me_identity_options(parser)
     add_format_out(parser, default_format="md")
@@ -1075,10 +1089,11 @@ def _add_me_parser(sub: argparse._SubParsersAction) -> None:
     add_detail(parser)
     parser.add_argument(
         "--feedback-sheet",
-        action="store_true",
+        action=argparse.BooleanOptionalAction,
+        default=True,
         help=(
-            "Append a structured Blind Pilot self-review feedback checklist to the end of "
-            "Markdown output (never written to JSON)"
+            "Include the structured self-review feedback checklist at the end of Markdown "
+            "output (default: enabled; use --no-feedback-sheet to omit; never written to JSON)"
         ),
     )
     parser.add_argument("--rev", default=None, help="Observe this revision instead of HEAD")

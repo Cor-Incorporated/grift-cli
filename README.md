@@ -14,10 +14,10 @@ grift は、エンジニアが自分の仕事を、git（コードの変更を 1
 
 | やりたいこと | コマンド | 出てくるもの |
 |---|---|---|
-| 自分がどんな仕事をしてきたかを、記録から振り返る | `grift me` | 本人向けの 1 枚（担った領域、テストの添え方、見られる傾向、面談で確認したいこと） |
+| 複数のリポジトリをまとめて、経歴全体の傾向を見る | `grift me`（親フォルダで実行） / `grift me ~/Developer` | プロジェクトをまたいだ記録（横軸）、プロジェクトごとの関わり方（縦軸）、自己点検チェックリスト |
+| 単一リポジトリだけを詳しく振り返る | `grift me --single`（リポジトリ内で実行） | 1 リポジトリ分の本人向けサマリー（担った領域、テスト併修、傾向、確認観点） |
 | 経歴書や面談のために、根拠つきの記録を渡す | `grift me --save-identity me-identity.toml --format both --out me` | 読むための `me.md` と、計算し直すための `me.json` |
 | 受け取った記録が、元の記録と合っているかを確かめる | `grift verify` | `VERIFIED`（一致）か `MISMATCH`（不一致） |
-| 複数のリポジトリをまとめて、経歴全体の傾向を見る | `grift me ~/src/app ~/src/lib`、`grift me --all ~/src` | プロジェクトをまたいだ記録（横軸）と、プロジェクトごとの関わり方（縦軸） |
 | リポジトリ全体の進め方を見る | `grift repo` | 作業領域、変更のペース、テストの付け方、公開リポジトリの中での位置 |
 | 案件の要求と、候補者の記録を並べる | `grift project` と `grift align` | 項目ごとの並び（合計点や合否は出しません） |
 
@@ -47,30 +47,43 @@ git config user.email
 - 2 行目には、commit に使っているメールが出ます。grift はこのメールで、あなたの変更を探します。何も出ないときは、手順 3 で `--email` を付けます
 - Python は入っていなくてもかまいません。次の手順の uv が用意します（uv を使わずに入れるときは、Python 3.11 以上が要ります）
 
-### 2. grift を入れる
+### 2. grift を入れる（または最新版へ更新する）
 
 [uv](https://docs.astral.sh/uv/)（Python で書かれたツールを入れる道具）で入れるのがいちばん簡単です。uv が無いときは、先に [uv の入れ方](https://docs.astral.sh/uv/getting-started/installation/)に沿って入れてください。
 
 ```bash
-uv tool install grift-cli==1.0.2a2
+uv tool install grift-cli
 grift --version
 ```
 
-`grift 1.0.2a2` と出れば入っています。
+`grift 1.0.2` と出れば入っています。
 
-- 1.0.2a2 は、1.0.0 系のプレリリース版です。`==1.0.2a2` のように版を付けないと、1 つ前の正式版（0.9.6）が入ります
-- uv を使わないときは、`pipx install grift-cli==1.0.2a2`、または仮想環境を作って `pip install grift-cli==1.0.2a2` でも同じです
+- **旧版（`0.9.x` や `1.0.0a1` / `1.0.2a1` / `1.0.2a2` 等のプレリリース固定版）から更新するとき**は、ピン固定やキャッシュを上書きするため次を実行してください:
+  ```bash
+  uv tool install --force --refresh grift-cli
+  ```
+- uv を使わないときは、`pipx install grift-cli`、または仮想環境を作って `pip install grift-cli` でも同じです
 - **`pip install grift` は別のライブラリです。** このツールのパッケージ名は `grift-cli` です
 - `grift` が見つからないと言われたら、`uv tool update-shell`（pipx の場合は `pipx ensurepath`）を実行してから、ターミナルを開き直してください
 
-### 3. 自分のリポジトリで `grift me` を実行する
+### 3. `grift me` を実行する（複数リポジトリ一括 / 単一リポジトリ）
 
 ```bash
-cd ~/src/your-repo
+# 複数リポジトリが入った作業フォルダ（.git が無くても可）で一括実行する場合
+cd ~/Developer
 grift me
+
+# またはフォルダを指定して実行する場合
+grift me ~/Developer
+
+# 特定のリポジトリ 1 つだけに絞って実行する場合
+cd ~/Developer/your-repo
+grift me --single
 ```
 
-`~/src/your-repo` は、自分の変更が入ったリポジトリの場所に置き換えてください。grift はまず、数えるメールと件数を見せて、続けてよいかを聞きます。
+`~/Developer` のように複数リポジトリ（または worktree）をまとめた親フォルダで実行すると、そのフォルダに `.git` が無くても配下の git 作業木を自動で探索し、あなたの変更がある履歴を 1 枚にまとめます（同一履歴の worktree や clone はメイン作業木を優先して 1 回だけ数えます）。リポジトリのサブディレクトリ内で実行した場合も自動でリポジトリルートを解決します。
+
+実行するとまず、数えるメールと件数を見せて、続けてよいかを聞きます。
 
 ```text
 grift me は、次のメールで書かれた変更を、あなた（hanako-example）の変更として数えます。
@@ -171,9 +184,10 @@ grift verify me/me.json --repo path/to/your-repo --identity me-identity.toml
 
 | 対象 | コマンドの例 | 向いている使い方 |
 |---|---|---|
-| このリポジトリだけ | `grift me` | 1 つの仕事を細かく話す |
-| 指定したリポジトリ | `grift me ~/src/app ~/src/lib` | 向いている分野や実績を示す |
-| 手元の全部 | `grift me --all ~/src ~/work` | 経歴をまとめて話す |
+| 作業フォルダ配下の全部（自動探索） | `grift me`（親フォルダで実行） / `grift me ~/Developer` | 経歴をまとめて話す（`.git` が無い親フォルダでも可） |
+| 指定した複数リポジトリ | `grift me ~/src/app ~/src/lib` | 向いている分野や実績を示す |
+| 単一リポジトリに固定 | `grift me --single`（または `-s`） | 1 つの仕事を細かく話す |
+| 明示的に複数フォルダを横断 | `grift me --all ~/src ~/work` | 複数ルート配下をまとめて探索する（互換フラグ） |
 
 | 期間 | 付けるもの | 数え方 |
 |---|---|---|
@@ -181,9 +195,10 @@ grift verify me/me.json --repo path/to/your-repo --identity me-identity.toml
 | 全期間 | `--window all` | 全期間で判定し、根拠の期間を添えます |
 | 期間 | `--since 2025-01-01` | その日からの変更だけで数えます。短すぎて判断できない傾向は、そう書きます |
 
-- 複数のリポジトリを渡すと、1 枚の先頭に「プロジェクトをまたいだ記録（横軸）」が、続けて「プロジェクトごとの関わり方（縦軸）」が出ます
-- `--all` は、フォルダの下にある git のリポジトリのうち、あなたの変更があるものだけを読みます。`node_modules` などは見ません。外したいものは `--exclude PATH` で外します。同じリポジトリの clone が何個あっても、1 回だけ数えます
-- `--hide-names` を付けると、リポジトリの名前を `project-1` のように伏せます
+- 複数のリポジトリが対象になると、1 枚の先頭に「プロジェクトをまたいだ記録（横軸）」が、続けて「プロジェクトごとの関わり方（縦軸）」が出ます
+- Markdown 出力の末尾には既定で自己評価用のチェックリスト（フィードバックシート）が付きます。不要なときは `--no-feedback-sheet` を付けてください（JSON および `grift verify` には影響しません）
+- 親フォルダ探索（および `--all`）は、フォルダの下にある git のリポジトリのうち、あなたの変更があるものだけを読みます。`node_modules` などは見ません。外したいものは `--exclude PATH` で外します。同じ履歴の clone や worktree が複数あっても、メイン作業木を優先して 1 回だけ数えます
+- `--anonymize`（または `--hide-names`）を付けると、リポジトリ名・remote URL・実作者名を匿名化（`repo-01` / `actor-01` 等）できます
 - ほかの人の変更が、あなたの名前で入っていないかの手がかりも出します（`--parent-repo DIR` で元のリポジトリと突き合わせられます）
 
 詳しくは [docs/usage.md](docs/usage.md) にあります。
@@ -258,7 +273,7 @@ TEP（Technical Evidence Pipeline）は、grift が使っている手法の名�
 
 ## 主なコマンド
 
-- `grift me`: 自分の変更を探し、`yes` の入力で同意を記録して、本人向けの 1 枚を出します。対象（このリポジトリ / 指定したリポジトリ / `--all DIR` で手元の全部）と期間（直近の割合 / `--window all` / `--since`）を選べます。
+- `grift me`: 自分の変更を探し、`yes` の入力で同意を記録して、本人向けの 1 枚と自己評価チェックリストを出します。親フォルダ（`.git` なし可）での自動横断探索、複数パス指定、`--single` による単一リポジトリ固定、`--no-feedback-sheet`、`--anonymize`、期間指定（直近の割合 / `--window all` / `--since`）に対応します。
 - `grift repo`: リポジトリ全体の記録を出します。公開リポジトリの中での位置も付きます。
 - `grift actor ID`: 1 人（actor）の記録を出します。ID は identity ファイルの canonical_id か、identity が無いときに履歴から作る actor id です。
 - `grift project`: リポジトリの運用の形を観測するか、案件側が宣言した要求（`--requirements`）を読み込みます。`--init --out FILE` で要求の書式のひな形を作れます。
@@ -298,7 +313,7 @@ steps:
   - uses: actions/setup-python@v5
     with:
       python-version: "3.12"
-  - uses: Cor-Incorporated/grift-cli@v1.0.2a2
+  - uses: Cor-Incorporated/grift-cli@v1.0.2
     with:
       scope: repo
       comment: false
@@ -335,7 +350,7 @@ docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/repo" grift-cli repo . --fo
 - [verify が保証すること、しないこと](docs/verify-guarantees.md)。`grift verify` の保証の範囲を、偽装の手口ごとに整理しています
 - [見られる傾向と推定される特性の決定表](docs/trait-profile.md)。どの数字から、どの文を出すかの目安です
 - 出力の形式: [report-v2](docs/report-v2.md)、[report-v1](docs/report-schema.md)、[alignment](docs/alignment-schema.md)、[project](docs/project-schema.md)、[identity](docs/identity-schema.md)、[export](docs/export-schema.md)、[ローカル export の入力](docs/input-export-schema.md)
-- [変更履歴（CHANGELOG）](CHANGELOG.md)と、1.0.2a2 への[移行の注意](docs/migration-v102a2.md)
+- [変更履歴（CHANGELOG）](CHANGELOG.md)と、1.0.2 への[移行の注意](docs/migration-v102.md)
 
 製品サイトは [griftai.org](https://griftai.org) です。
 
