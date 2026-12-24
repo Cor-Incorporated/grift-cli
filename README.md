@@ -56,7 +56,7 @@ uv tool install grift-cli
 grift --version
 ```
 
-`grift 1.0.2` と出れば入っています。
+`grift 1.0.3` と出れば入っています。
 
 - **旧版（`0.9.x` や `1.0.0a1` / `1.0.2a1` / `1.0.2a2` 等のプレリリース固定版）から更新するとき**は、ピン固定やキャッシュを上書きするため次を実行してください:
   ```bash
@@ -313,7 +313,7 @@ steps:
   - uses: actions/setup-python@v5
     with:
       python-version: "3.12"
-  - uses: Cor-Incorporated/grift-cli@v1.0.2
+  - uses: Cor-Incorporated/grift-cli@v1.0.3
     with:
       scope: repo
       comment: false
@@ -350,7 +350,7 @@ docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/repo" grift-cli repo . --fo
 - [verify が保証すること、しないこと](docs/verify-guarantees.md)。`grift verify` の保証の範囲を、偽装の手口ごとに整理しています
 - [見られる傾向と推定される特性の決定表](docs/trait-profile.md)。どの数字から、どの文を出すかの目安です
 - 出力の形式: [report-v2](docs/report-v2.md)、[report-v1](docs/report-schema.md)、[alignment](docs/alignment-schema.md)、[project](docs/project-schema.md)、[identity](docs/identity-schema.md)、[export](docs/export-schema.md)、[ローカル export の入力](docs/input-export-schema.md)
-- [変更履歴（CHANGELOG）](CHANGELOG.md)と、1.0.2 への[移行の注意](docs/migration-v102.md)
+- [変更履歴（CHANGELOG）](CHANGELOG.md)と、1.0.3 への[移行の注意](docs/migration-v103.md)
 
 製品サイトは [griftai.org](https://griftai.org) です。
 

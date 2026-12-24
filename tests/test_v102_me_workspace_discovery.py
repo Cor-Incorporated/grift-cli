@@ -143,8 +143,7 @@ def test_me_positional_parent_folder_and_exclude(tmp_path: Path) -> None:
 def test_me_prefers_primary_working_tree_over_linked_worktree(tmp_path: Path) -> None:
     workspace = tmp_path / "Developer"
     primary = _make_repo(workspace / "my-service", 3)
-    wt_dir = primary / ".worktrees" / "cursor" / "feat-extra"
-    wt_dir.parent.mkdir(parents=True)
+    wt_dir = workspace / "feat-extra"
     subprocess.run(
         ["git", "-C", str(primary), "worktree", "add", "-b", "feat/extra", str(wt_dir)],
         check=True,

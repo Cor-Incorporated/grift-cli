@@ -4,6 +4,28 @@
 
 タグ・PyPI・リポ public 化は本ファイルの記載対象外（人間ゲート）。
 
+## [1.0.3] — 2026-12-25
+
+1.0.3（パッチリリース）。大規模ワークスペース（複数リポジトリ・worktree・partial clone 混在環境）で `grift me` を実行した際のクラッシュおよびボトルネックを根本解消。`DEFINITION_VERSION` を `tep-v1.0.2-2026-12-24` → `tep-v1.0.3-2026-12-25` に更新。移行は [docs/migration-v103.md](docs/migration-v103.md)（英語: `docs/en/migration-v103.md`）。
+
+### Fixed
+
+- partial clone（promisor remote）混在環境での `fatal: could not fetch <oid> from promisor remote` クラッシュを解消:
+  - `checkouts.is_promisor_repo` と `checkouts.has_hidden_relative_segment` を追加し、同一履歴の代表選定（`_one_per_history`）で「完全クローン > partial clone」「メイン作業木 > linked worktree」「非隠しパス > `.dsh_work` 等のドット始まり一時ディレクトリ」を優先するよう修正。重複排除後の最終代表リストで `_project_names` を採番するため、隠しディレクトリ配下の同名コピーにプロジェクト名を奪われる問題（`cor-os-2` 等）も解消
+  - フォルダ横断探索時に単独の partial clone や破損オブジェクトを持つ作業木が残った場合、全体実行を止めずに個別スキップして件数・リポ名を stderr へ明示するよう耐障害性を強化（`grift verify` / `recompute_person` の厳密検算契約は変更なし）
+- リポジトリ内部 `.worktrees` の過剰スキャンと重複通知の端末溢れを解消:
+  - `find_checkouts` が既に発見済みの git 作業木内部の `.worktrees` へ再帰降下しないよう修正（探索対象数・時間を大幅に削減）。一方、`.worktrees` フォルダ自体を直接指定した場合は従来どおり配下の worktree を発見
+  - 同一履歴の重複通知が 6 件以上のときは先頭 3 件＋`ほか N 件` で要約表示するよう改善（5 件以下は従来どおり全件表示）
+  - 5 リポジトリ以上の横断分析時に進捗（`[i/N] 分析中: <name>`）を stderr へ表示するよう改善
+
+### Performance
+
+- `experience_collect.collect_dependency_introductions` のマニフェスト読み取りを個別 `git show` サブプロセス起動から単一 `git cat-file --batch` 呼び出しへバッチ化。数万コミット級の大規模モノレポ（package.json 変更数千件）で 15 分以上かかっていた `run_actor` が約 1 分へ劇的に高速化（出力値は完全同一）
+
+### Unchanged Contracts (from 0.6.0–1.0.2)
+
+- provider-neutral Forge証跡（GitHub/GitLab/self-managed、PARTIAL/resume 対応）、attest / portfolio、contribution-v2、暗黙 PyPI update check なし、構造化ファクトシート・`--anonymize`・`--disclosure-level` JSON 連動・`change_granularity`・`production_test_cochange`・フィードバックシート既定 ON の各契約は引き続き維持
+
 ## [1.0.2] — 2026-12-24
 
 1.0.2（安定版正式リリース）。1.0.0a1 / 1.0.2a1 / 1.0.2a2 の全機能・修正を含め、PyPI の安定版（`uv tool install grift-cli` / `pip install grift-cli`）として公開するリリース。`DEFINITION_VERSION` を `tep-v1.0.2a2-2026-12-22` → `tep-v1.0.2-2026-12-24` に更新。移行は [docs/migration-v102.md](docs/migration-v102.md)（英語: `docs/en/migration-v102.md`）。

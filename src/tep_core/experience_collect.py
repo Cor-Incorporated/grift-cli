@@ -517,13 +517,74 @@ class DependencyIntroductions:
     ecosystems: dict[str, frozenset[str]] = field(default_factory=dict)
 
 
-def _declared_at(repo: Path, revision: str, path: str) -> set[str] | None:
-    """Declared names at one revision, or None when the manifest is unreadable."""
+def _read_blobs_batch(
+    repo: Path,
+    specs: Sequence[str],
+) -> dict[str, bytes | None]:
+    """Read many `<rev>:<path>` blobs in a single `git cat-file --batch` call.
+
+    Returns `{spec: bytes}` for existing blobs, `{spec: b""}` for missing entries
+    (matching `git show` exit 128), and `{spec: None}` for non-blob objects or
+    specs containing control characters that cannot be sent line-by-line.
+    """
+    unique_specs = list(dict.fromkeys(specs))
+    results: dict[str, bytes | None] = {}
+    batchable: list[str] = []
+    for spec in unique_specs:
+        if "\n" in spec or "\r" in spec:
+            try:
+                results[spec] = _git_bytes(repo, "show", spec, allowed_returncodes=(0, 128))
+            except ExperienceCollectionError:
+                results[spec] = None
+        else:
+            batchable.append(spec)
+    if not batchable:
+        return results
+
+    raw = _git_bytes(
+        repo,
+        "cat-file",
+        "--batch",
+        input_bytes=("\n".join(batchable) + "\n").encode("utf-8"),
+    )
+    pos = 0
+    total = len(raw)
+    for spec in batchable:
+        nl = raw.find(b"\n", pos)
+        if nl == -1:
+            results[spec] = None
+            break
+        header = raw[pos:nl].decode("utf-8", errors="replace")
+        pos = nl + 1
+        if header.endswith(" missing") or header.endswith(" ambiguous"):
+            results[spec] = b""
+            continue
+        parts = header.rsplit(" ", 2)
+        if len(parts) != 3:
+            results[spec] = None
+            continue
+        _oid, obj_type, size_text = parts
+        try:
+            size = int(size_text)
+        except ValueError:
+            results[spec] = None
+            continue
+        if pos + size > total:
+            results[spec] = None
+            break
+        payload = raw[pos : pos + size]
+        pos += size
+        if pos < total and raw[pos : pos + 1] == b"\n":
+            pos += 1
+        results[spec] = payload if obj_type == "blob" else None
+    return results
+
+
+def _parse_declared_bytes(path: str, body: bytes | None) -> set[str] | None:
+    """Parse declared dependency names from raw manifest bytes."""
     from tep_core.dependency_manifest import ManifestParseError, declared_dependencies
 
-    try:
-        body = _git_bytes(repo, "show", f"{revision}:{path}", allowed_returncodes=(0, 128))
-    except ExperienceCollectionError:
+    if body is None:
         return None
     if not body:
         return set()
@@ -535,6 +596,15 @@ def _declared_at(repo: Path, revision: str, path: str) -> set[str] | None:
         return declared_dependencies(PurePosixPath(path).name, text)
     except ManifestParseError:
         return None
+
+
+def _declared_at(repo: Path, revision: str, path: str) -> set[str] | None:
+    """Declared names at one revision, or None when the manifest is unreadable."""
+    try:
+        body = _git_bytes(repo, "show", f"{revision}:{path}", allowed_returncodes=(0, 128))
+    except ExperienceCollectionError:
+        return None
+    return _parse_declared_bytes(path, body)
 
 
 def collect_dependency_introductions(
@@ -570,11 +640,8 @@ def collect_dependency_introductions(
         "--",
         *pathspecs,
     )
-    introduced: dict[str, frozenset[str]] = {}
-    removed: dict[str, frozenset[str]] = {}
-    ecosystems: dict[str, set[str]] = {}
-    manifest_commits = 0
-    unparseable = 0
+    entries: list[tuple[str, list[str]]] = []
+    specs: list[str] = []
     for block in listing.split("\x1e"):
         block = block.strip("\n")
         if not block:
@@ -588,15 +655,26 @@ def collect_dependency_introductions(
         paths = [p for p in paths if PurePosixPath(p).name.casefold() in SUPPORTED_MANIFESTS]
         if not paths:
             continue
-        manifest_commits += 1
+        entries.append((oid, paths))
+        for path in paths:
+            specs.append(f"{oid}:{path}")
+            specs.append(f"{oid}^:{path}")
+
+    blobs = _read_blobs_batch(repository, specs) if specs else {}
+    introduced: dict[str, frozenset[str]] = {}
+    removed: dict[str, frozenset[str]] = {}
+    ecosystems: dict[str, set[str]] = {}
+    manifest_commits = len(entries)
+    unparseable = 0
+    for oid, paths in entries:
         gained: set[str] = set()
         lost: set[str] = set()
         for path in paths:
-            child = _declared_at(repository, oid, path)
+            child = _parse_declared_bytes(path, blobs.get(f"{oid}:{path}"))
             if child is None:
                 unparseable += 1
                 continue
-            parent = _declared_at(repository, f"{oid}^", path)
+            parent = _parse_declared_bytes(path, blobs.get(f"{oid}^:{path}"))
             if parent is None:
                 parent = set()
             registry = ecosystem_for(PurePosixPath(path).name)

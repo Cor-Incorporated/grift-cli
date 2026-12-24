@@ -59,6 +59,40 @@ def is_linked_worktree(repo: Path) -> bool:
     return (repo / ".git").is_file() or ".worktrees" in repo.parts
 
 
+def is_promisor_repo(repo: Path) -> bool:
+    """True when the checkout is a partial clone backed by a promisor remote."""
+
+    try:
+        output = _run_git(repo, ["config", "--get-regexp", r"^remote\..*\.promisor$"])
+    except GitError:
+        output = ""
+    if any(
+        line.strip().lower().endswith(" true")
+        for line in output.splitlines()
+        if line.strip()
+    ):
+        return True
+    try:
+        ext = _run_git(repo, ["config", "--get", "extensions.partialclone"]).strip()
+    except GitError:
+        ext = ""
+    return bool(ext)
+
+
+def has_hidden_relative_segment(repo: Path, roots: Iterable[Path]) -> bool:
+    """True when `repo` sits under a dot-prefixed directory relative to any search root."""
+
+    resolved = repo.resolve()
+    for root in roots:
+        try:
+            rel = resolved.relative_to(root.expanduser().resolve())
+        except ValueError:
+            continue
+        if any(part.startswith(".") for part in rel.parts):
+            return True
+    return False
+
+
 def resolve_git_root(path: Path) -> Path | None:
     """Return the git repository root containing `path`, or None outside any git repo."""
 
@@ -79,6 +113,9 @@ def find_checkouts(
     """Git checkouts (a `.git` folder or file) under the folders, sorted by path.
 
     Skips dependency and build folders and anything under an excluded path.
+    Inside an already-discovered git checkout, `.worktrees` is not descended into
+    (its entries are linked worktrees of the parent checkout); when a `.worktrees`
+    directory itself is passed as a search root, its worktrees are still discovered.
     """
 
     excluded = [path.resolve() for path in exclude]
@@ -90,13 +127,16 @@ def find_checkouts(
             if any(here == item or item in here.parents for item in excluded):
                 dirnames[:] = []
                 continue
-            if (here / ".git").exists():
+            is_repo = (here / ".git").exists()
+            if is_repo:
                 found.add(here)
             depth = len(here.relative_to(base).parts)
             dirnames[:] = [
                 name
                 for name in dirnames
-                if name not in SKIP_DIRS and depth < max_depth
+                if name not in SKIP_DIRS
+                and depth < max_depth
+                and not (is_repo and name == ".worktrees")
             ]
     return sorted(found)
 
@@ -105,7 +145,9 @@ __all__ = [
     "SKIP_DIRS",
     "find_checkouts",
     "group_by_history",
+    "has_hidden_relative_segment",
     "is_linked_worktree",
+    "is_promisor_repo",
     "resolve_git_root",
     "root_commits",
 ]
