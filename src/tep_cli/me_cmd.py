@@ -24,6 +24,12 @@ import tempfile
 from argparse import Namespace
 from pathlib import Path
 
+from tep_core.checkouts import (
+    find_checkouts,
+    group_by_history,
+    is_linked_worktree,
+    resolve_git_root,
+)
 from tep_core.gitutil import GitError, _run_git
 from tep_core.person_window import Window
 from tep_core.identity import (
@@ -483,7 +489,7 @@ def _compose(
     summaries: list[tuple[str, str]],
     *,
     actor_reports: list[tuple[str, dict]] | None = None,
-    feedback_sheet: bool = False,
+    feedback_sheet: bool = True,
 ) -> str:
     from tep_core.feedback_sheet import render_feedback_sheet
     from tep_core.person import cross_lines, vertical_lines
@@ -543,16 +549,22 @@ def _one_per_history(
     counted: list[tuple[str, list[tuple[str, int]]]],
     rev: str | None,
 ) -> tuple[list[Path], list[str], list[tuple[str, list[tuple[str, int]]]], list[str]]:
-    """Keep one checkout per history (ADR-0008 R2): the one holding the most of the
-    person's commits, the first given on a tie. Commits that only another checkout of
-    the same history holds (another branch) are not counted; the note says so."""
-
-    from tep_core.checkouts import group_by_history
+    """Keep one checkout per history (ADR-0008 R2): prefer primary working trees over
+    linked worktrees, then the checkout holding the most of the person's commits (first
+    given on a tie). Commits that only another checkout of the same history holds are
+    not counted; the note says so."""
 
     kept: list[int] = []
     notes: list[str] = []
     for members in group_by_history(repos, rev):
-        best = max(members, key=lambda i: (sum(count for _e, count in counted[i][1]), -i))
+        best = max(
+            members,
+            key=lambda i: (
+                0 if is_linked_worktree(repos[i]) else 1,
+                sum(count for _e, count in counted[i][1]),
+                -i,
+            ),
+        )
         kept.append(best)
         others = [names[i] for i in members if i != best]
         if others:
@@ -570,35 +582,79 @@ def _one_per_history(
     )
 
 
-def _given_repos(args: Namespace) -> list[Path]:
-    """The checkouts to read: the ones named, the current one, or with `--all` every
-    checkout found under the folders (ADR-0008 R1). ValueError explains a bad mix."""
+def _given_repos(args: Namespace) -> tuple[list[Path], bool]:
+    """The checkouts to read and whether folder discovery ran (ADR-0008 R1).
+
+    When a non-git folder (such as ~/Developer or a parent directory holding multiple
+    repositories/worktrees) is passed or used as `.`, subdirectories are scanned
+    automatically unless `--single` is set.
+    """
 
     folders = getattr(args, "all_dirs", None)
     named = list(getattr(args, "repos", None) or [])
-    if getattr(args, "exclude", None) and not folders:
-        raise ValueError("--exclude は --all と一緒に使います")
-    if not folders:
-        return named or [Path(".")]
-    if named:
-        raise ValueError("--all と REPO は一緒に使えません")
-    if getattr(args, "rev", None):
-        raise ValueError("--rev は、プロジェクトを 1 つだけ渡したときに使えます")
-    from tep_core.checkouts import find_checkouts
+    single = bool(getattr(args, "single", False))
+    exclude = list(getattr(args, "exclude", None) or [])
 
-    found = find_checkouts(folders, getattr(args, "exclude", None) or [])
-    if not found:
-        raise ValueError("指定したフォルダの下に git の作業木が見つかりません")
-    sys.stderr.write(
-        f"{len(found)} 個の git の作業木を見つけました。あなたの変更がある履歴を数えます。\n"
-    )
-    return found
+    if single and folders:
+        raise ValueError("--single と --all は一緒に使えません")
+    if single and exclude:
+        raise ValueError("--exclude は --all またはフォルダ横断探索と一緒に使います")
+    if single and len(named) >= 2:
+        raise ValueError("--single は 1 つのリポジトリにだけ使えます")
+
+    if folders:
+        if named:
+            raise ValueError("--all と REPO は一緒に使えません")
+        if getattr(args, "rev", None):
+            raise ValueError("--rev は、プロジェクトを 1 つだけ渡したときに使えます")
+        found = find_checkouts(folders, exclude)
+        if not found:
+            raise ValueError("指定したフォルダの下に git の作業木が見つかりません")
+        sys.stderr.write(
+            f"{len(found)} 個の git の作業木を見つけました。あなたの変更がある履歴を数えます。\n"
+        )
+        return found, True
+
+    if single:
+        target = named[0] if named else Path(".")
+        root = resolve_git_root(target)
+        if root is None:
+            raise _Stop(f"not a git repository: {target}")
+        return [root], False
+
+    targets = named or [Path(".")]
+    collected: list[Path] = []
+    discovered = False
+    for target in targets:
+        if not target.exists():
+            raise _Stop(f"not a git repository: {target}")
+        root = resolve_git_root(target)
+        if root is not None:
+            collected.append(root)
+            continue
+        if getattr(args, "rev", None):
+            raise ValueError("--rev は、プロジェクトを 1 つだけ渡したときに使えます")
+        sub = find_checkouts([target], exclude)
+        if not sub:
+            raise ValueError("指定したフォルダの下に git の作業木が見つかりません")
+        discovered = True
+        collected.extend(sub)
+
+    if exclude and not discovered:
+        raise ValueError("--exclude は --all またはフォルダ横断探索と一緒に使います")
+
+    unique = list(dict.fromkeys(collected))
+    if discovered:
+        sys.stderr.write(
+            f"{len(unique)} 個の git の作業木を見つけました。あなたの変更がある履歴を数えます。\n"
+        )
+    return unique, discovered
 
 
-def _scope(args: Namespace, found: int, counted: int) -> dict:
+def _scope(args: Namespace, found: int, counted: int, *, discovered: bool = False) -> dict:
     """How the projects were chosen (ADR-0008 R1/R7); recorded as declared, not recomputed."""
 
-    if getattr(args, "all_dirs", None):
+    if discovered or getattr(args, "all_dirs", None):
         mode = "all"
     elif getattr(args, "repos", None):
         mode = "chosen"
@@ -627,8 +683,8 @@ Counted = list[tuple[str, list[tuple[str, int]]]]
 def _counts(
     repos: list[Path], names: list[str], emails: list[str], *, skip_broken: bool
 ) -> tuple[list[Path], list[str], Counted, int]:
-    """Commits per given email in each checkout. With `--all`, a checkout git cannot
-    read (no commits yet, a pruned worktree) is skipped and counted, not fatal."""
+    """Commits per given email in each checkout. With folder discovery, a checkout git
+    cannot read (no commits yet, a pruned worktree) is skipped and counted, not fatal."""
 
     kept, kept_names, counted, skipped = [], [], [], 0
     for name, repo in zip(names, repos):
@@ -645,26 +701,27 @@ def _counts(
     return kept, kept_names, counted, skipped
 
 
-def _select(args: Namespace) -> tuple[list[Path], list[str], Counted, int, list[str]]:
+def _select(args: Namespace) -> tuple[list[Path], list[str], Counted, int, list[str], bool]:
     """The checkouts to count, their names and counts, how many were found, the emails."""
 
-    repos = _given_repos(args)
-    found, every = len(repos), bool(getattr(args, "all_dirs", None))
-    for repo in repos:
-        if not (repo / ".git").exists() and not repo.joinpath("HEAD").exists():
-            raise _Stop(f"not a git repository: {repo}")
+    repos, discovered = _given_repos(args)
+    found = len(repos)
     if len(repos) >= 2 and getattr(args, "rev", None):
         raise _Stop("--rev は、プロジェクトを 1 つだけ渡したときに使えます")
     emails = dedupe_emails(getattr(args, "emails", None) or [])
     if not emails:
-        config_repos = [Path(".")] if every else repos
+        config_repos = [Path(".")] if discovered else repos
         emails = dedupe_emails([address for repo in config_repos for address in _emails(args, repo)])
+        if not emails and discovered:
+            emails = dedupe_emails([address for repo in repos for address in _emails(args, repo)])
     if not emails:
         raise _Stop("git config user.email が空です。--email で自分のメールを指定してください")
-    repos, names, counted, skipped = _counts(repos, _project_names(repos), emails, skip_broken=every)
+    repos, names, counted, skipped = _counts(
+        repos, _project_names(repos), emails, skip_broken=discovered
+    )
     if skipped:
         sys.stderr.write(f"読めない作業木（変更が無い・壊れている）が {skipped} 個あったので、外しました。\n")
-    if every:
+    if discovered:
         mine = [i for i, (_n, rows) in enumerate(counted) if any(c for _e, c in rows)]
         repos, names, counted = [repos[i] for i in mine], [names[i] for i in mine], [counted[i] for i in mine]
     repos, names, counted, merged = _one_per_history(repos, names, counted, getattr(args, "rev", None))
@@ -675,7 +732,7 @@ def _select(args: Namespace) -> tuple[list[Path], list[str], Counted, int, list[
             "このメールで書かれた変更が見つかりません。`grift identity --list` で"
             "メールを確かめ、--email で指定してください"
         )
-    return repos, names, counted, found, emails
+    return repos, names, counted, found, emails, discovered
 
 
 def _identity_id(args: Namespace, repos: list[Path], emails: list[str]) -> str:
@@ -723,7 +780,7 @@ def _keep_identity(saved: Path | None, text: str) -> None:
 
 def run_me(args: Namespace) -> int:
     try:
-        repos, names, counted, found, emails = _select(args)
+        repos, names, counted, found, emails, discovered = _select(args)
         canonical_id = _identity_id(args, repos, emails)
         window = _window(args, repos)
     except (_Stop, ValueError, GitError) as exc:
@@ -748,7 +805,7 @@ def run_me(args: Namespace) -> int:
             if saved is None:
                 identity.write_text(text, encoding="utf-8")
                 identity.chmod(0o600)
-            scope = _scope(args, found, len(repos))
+            scope = _scope(args, found, len(repos), discovered=discovered)
             person, summaries, actor_reports = _assemble(
                 shown, repos, identity, canonical_id, args, window, scope=scope
             )
@@ -761,7 +818,7 @@ def run_me(args: Namespace) -> int:
         person,
         summaries,
         actor_reports=actor_reports,
-        feedback_sheet=bool(getattr(args, "feedback_sheet", False)),
+        feedback_sheet=bool(getattr(args, "feedback_sheet", True)),
     )
     code = _write(args, markdown, document, actor_reports)
     sys.stderr.write(

@@ -43,10 +43,10 @@
       "sha256": "e88b4f460033227756e831b605e4f87d8f2796990a8d42bbfabb793adf6873f1"
     },
     {
-      "bytes": 8390,
+      "bytes": 8384,
       "media_type": "application/json",
       "path": "repo-report.json",
-      "sha256": "6f87d06916aca74b018fe516ed94dba92ed6c6670bf3db3e6bd9604257b3dabf"
+      "sha256": "543f93d1faf492625496c214680f4d268b1b5e950909e120e2d61b7e1f5b7c8b"
     },
     {
       "bytes": 1068,

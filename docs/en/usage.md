@@ -6,17 +6,20 @@ How to read the numbers: [metrics-guide.md](metrics-guide.md). The report-v2 lay
 
 ## Your own record in one command (`grift me`)
 
-Run this in your own repository to get the person-facing summary (sentences on how you work, questions for an interview, the evidence table). If you are new to grift, the [getting-started steps in the README](../../README.en.md#getting-started-from-install-to-your-own-record) go from installing to reading the output.
+Run this inside a workspace folder holding multiple repositories (even when the parent folder has no `.git`) or inside a single repository to get the person-facing summary (sentences on how you work, confirmation viewpoints, the evidence table, and the self-review checklist). If you are new to grift, the [getting-started steps in the README](../../README.en.md#getting-started-from-install-to-your-own-record) go from installing to reading the output.
 
 ```bash
-grift me                                                        # the repository you are in
+grift me                                                        # auto-discovers child repos from a parent folder, or analyzes the current repo
+grift me ~/Developer                                            # auto-discovers all git repos under ~/Developer
+grift me --single                                               # restrict strictly to one repository (-s)
 grift me --save-identity .tep/identity.toml --format both --out me   # keep it to hand over
 ```
 
-1. It finds your commits by `git config user.email` (or `--email`)
+1. It finds your commits by `git config user.email` (or `--email`; under parent-folder auto-discovery, falls back to local `user.email` found in discovered repositories if global `user.email` is unset)
 2. It shows which emails and how many commits it will count, and asks you to type `yes`. Non-interactive runs need `--yes`
 3. It runs `grift actor` with an identity that holds only email digests and your consent (`consent = "recorded-explicit-consent"`, `authority = "subject-authorization"`)
 
+- Markdown output appends the self-review feedback checklist by default. Pass `--no-feedback-sheet` to omit it (JSON output and `grift verify` are unaffected)
 - If the same author name also wrote commits under other emails, it shows those emails and counts. Add yours with `--email`: grift groups a person by email, so commits under an address you leave out are not counted
 - `--out DIR` writes the summary to `DIR/me.md` (and `me.json` with `--format both`)
 - Everything is computed locally; nothing is sent anywhere
@@ -24,9 +27,10 @@ grift me --save-identity .tep/identity.toml --format both --out me   # keep it t
 - To let a receiver recompute the JSON, keep the identity with `--save-identity FILE` and hand it over too (it holds no raw email). They run `grift verify me.json --repo REPO --identity FILE` (`--repo .` works inside the checkout)
 - Only you can consent for yourself. `grift me` cannot consent for someone else's commits ([norms](norms.md), section 4)
 
-### Several projects at once (both axes, 1.0.0 alpha)
+### Several projects at once (both axes, 1.0.2)
 
 ```bash
+grift me ~/Developer --save-identity me.toml --format both --out me
 grift me ~/src/flask ~/src/click ~/work/api --save-identity me.toml --format both --out me
 grift verify me --identity me.toml --repos ~/src/flask ~/src/click ~/work/api
 ```
@@ -37,19 +41,21 @@ grift verify me --identity me.toml --repos ~/src/flask ~/src/click ~/work/api
 - `grift verify` recomputes every project record and the combined values when you pass the repositories with `--repos` in the recorded order
 - Only local repositories are read. grift never fetches a URL or looks for someone's repositories from an email ([ADR-0006](../adr/ADR-0006-person-across-repositories.md), Japanese)
 
-### Choosing the scope and the period (1.0.0 alpha)
+### Choosing the scope and the period (1.0.2)
 
 The choices are described in [ADR-0008](../adr/ADR-0008-person-scope-and-window.md) (Japanese).
 
 | Scope | Command | Use |
 |---|---|---|
-| This repository | `grift me` | Talk about details |
-| Repositories you name | `grift me A B C` | Show the areas you work in and what you did |
-| Everything local | `grift me --all ~/Developer ~/work` | Tell your career |
+| Whole workspace folder (auto-discovery) | `grift me` (from parent) / `grift me ~/Developer` | Tell your career (parent folder needs no `.git`) |
+| Repositories you name | `grift me A B C` | Show the areas you work in and what you did (mixing repos and parent folders is supported) |
+| Single repository only | `grift me --single` (`-s`) | Talk about details of one repo (rejects non-git folders or multiple paths) |
+| Explicit multi-root scan | `grift me --all ~/Developer ~/work` | Compatibility flag for scanning multiple roots |
 
-- `--all DIR...` reads only the git checkouts under the folders that have your commits. It skips `node_modules`, `.venv`, `vendor`, `dist`, `build` and similar folders; `--exclude PATH` skips more
-- Checkouts that share a root commit (clones, worktrees, backups, forks that kept their upstream) count once, as one project; the checkout holding most of your commits is read
-- `--hide-names` shows the projects as `project-1` and so on. Only person-v1 (`me.json`) is written then, not `repos/`
+- Parent-folder discovery and `--all DIR...` read only the git checkouts under the folders that have your commits. They skip `node_modules`, `.venv`, `vendor`, `dist`, `build` and similar folders; `--exclude PATH` skips more
+- Checkouts that share a root commit (clones, worktrees, backups, forks that kept their upstream) count once, as one project; main working trees are preferred over linked worktrees (`.git` file or under `.worktrees`), and among regular clones the checkout holding most of your commits is read
+- Running inside a subdirectory of a repository (e.g., `repo/src`) resolves the repository root automatically
+- `--anonymize` (or `--hide-names`) anonymizes project names, remote URLs, and author names. With `--hide-names`, only person-v1 (`me.json`) is written, not `repos/`
 - A repository that republishes the same work as a new history (a snapshot, or squashed again) looks like another project to grift. Leave one of them out with `--exclude`
 
 | Period | Option | Counting |
@@ -67,7 +73,7 @@ The choices are described in [ADR-0008](../adr/ADR-0008-person-scope-and-window.
 ## One person's record next to a project's requirements
 
 ```bash
-uv tool install grift-cli==1.0.0a1
+uv tool install grift-cli
 cd your-repo
 grift repo                  # this repository's record (report-v2)
 grift actor candidate_001 --identity .tep/identity.toml --format both --out actor-report.json
@@ -518,6 +524,14 @@ grift update          # upgrade the running environment and show its resulting v
 ```
 
 `update` uses pipx only when the running environment is managed by pipx; otherwise it uses the running Python's `-P -m pip`. It does not select another environment's pip from PATH. It passes on neither `PYTHONPATH` nor `PIP_TARGET`, `PIP_PREFIX` or `PIP_ROOT`, and it does not start in the repository you are analysing (the working directory). There is no automatic upgrade or version-check request from measurement commands. Read the diagnostic if the network is unavailable or the upgrade fails.
+
+## Upgrading to 1.0.2 (from 0.9.x or 1.0.x pre-releases)
+
+See [migration-v102.md](migration-v102.md) and the [CHANGELOG](../../CHANGELOG.md) (Japanese).
+
+- 1.0.2 is a stable release. Fresh install: `uv tool install grift-cli`. Upgrading from an older version (`0.9.x` or pinned pre-releases such as `1.0.0a1` / `1.0.2a1` / `1.0.2a2`): `uv tool install --force --refresh grift-cli`
+- A report saved by `1.0.2a2` or earlier gives CANNOT_VERIFY (exit code 2) under 1.0.2 `grift verify` because `DEFINITION_VERSION` changed. Regenerate it with 1.0.2, or verify it with the CLI version that made it
+- `grift me` now auto-discovers child repositories under parent folders without `.git` (such as `~/Developer`) and appends the self-review feedback checklist by default (use `--single` for one repo and `--no-feedback-sheet` to omit the checklist)
 
 ## Upgrading from 0.9.6
 

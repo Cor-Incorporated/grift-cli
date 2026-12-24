@@ -4,6 +4,26 @@
 
 タグ・PyPI・リポ public 化は本ファイルの記載対象外（人間ゲート）。
 
+## [1.0.2] — 2026-12-24
+
+1.0.2（安定版正式リリース）。1.0.0a1 / 1.0.2a1 / 1.0.2a2 の全機能・修正を含め、PyPI の安定版（`uv tool install grift-cli` / `pip install grift-cli`）として公開するリリース。`DEFINITION_VERSION` を `tep-v1.0.2a2-2026-12-22` → `tep-v1.0.2-2026-12-24` に更新。移行は [docs/migration-v102.md](docs/migration-v102.md)（英語: `docs/en/migration-v102.md`）。
+
+### Changed
+
+- `grift me` の親フォルダ自動横断探索（`.git` が無いディレクトリ対応）: 引数なし（`.`）または位置引数に `.git` を持たない作業フォルダ（例: `~/Developer` や複数リポ・worktree をまとめたフォルダ）を渡した場合、エラーにせず配下の git 作業木を再帰探索して自分のコミットがある履歴をまとめて横断分析するよう刷新。リポジトリのサブディレクトリ（例: `repo/src`）から実行しても `git rev-parse --show-toplevel` でルートを自動解決する。従来の `--all` フラグも完全後方互換で維持
+- `grift me` の自己評価チェックリスト（フィードバックシート）既定有効化: 従来 `--feedback-sheet` でオプトインだった Markdown 末尾の自己点検チェックシートを既定で出力するよう変更（不要時は `--no-feedback-sheet` で省略可能、`--feedback-sheet` も互換維持）。JSON 出力および `grift verify` への非影響契約は維持
+- 同一履歴の代表選定でメイン作業木を linked worktree より優先: `checkouts.is_linked_worktree` を追加し、同一ルートコミットを持つ作業木群から代表を選ぶ際、linked worktree（`.git` がファイルまたは `.worktrees` 配下）よりメイン作業木を優先するよう改善（独立クローン同士は従来どおり自分のコミット数最多→先頭優先）
+- 親フォルダ探索時のローカル `user.email` フォールバック: 親フォルダで `grift me` を実行した際にグローバル `git config user.email` が未設定でも、発見した配下リポジトリのローカル `user.email` を収集して本人候補を提示するよう改善
+
+### Added
+
+- `grift me --single`（`-s`）: 単一リポジトリの分析に厳格に固定するオプションを追加（非 git フォルダや複数パス指定時は終了コード 2 で拒否）（tests/test_v102_me_workspace_discovery.py）
+- PyPI 安定版導線と旧版（`0.9.x` / `1.0.x-a*`）からのアップグレード手順（`uv tool install --force --refresh grift-cli`）を `README.md` / `README.en.md` / `docs/usage.md` / `docs/en/usage.md` / `docs/migration-v102.md` / `docs/en/migration-v102.md` に整備
+
+### Unchanged Contracts (from 0.6.0–1.0.2a2)
+
+- provider-neutral Forge証跡（GitHub/GitLab/self-managed、PARTIAL/resume 対応）、attest / portfolio、contribution-v2、暗黙 PyPI update check なし、構造化ファクトシート・`--anonymize`・`--disclosure-level` JSON 連動・`change_granularity`・`production_test_cochange` 定義統一の各契約は引き続き維持
+
 ## [1.0.2a2] — 2026-12-22
 
 1.0.2a2（プレリリース）。`DEFINITION_VERSION` を `tep-v1.0.2a1-2026-12-22` → `tep-v1.0.2a2-2026-12-22`、`VERIFICATION_DEFINITION_VERSION` を `verification-v1-2026-08-29` → `verification-v1.1-2026-12-22` に更新。移行は [docs/migration-v102a2.md](docs/migration-v102a2.md)（英語: `docs/en/migration-v102a2.md`）。

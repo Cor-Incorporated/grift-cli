@@ -6,17 +6,20 @@
 
 ## 自分の記録を 1 コマンドでまとめる（`grift me`）
 
-自分のリポジトリで次を実行すると、本人向けの 1 枚（進め方の文・面談で確認したいこと・根拠の表）が出ます。初めて使うときは、[README の「はじめての方へ」](../README.md#はじめての方へ-自分の記録を見るまで)に、入れ方から出力の読み方までの手順があります。
+複数のリポジトリが入った作業フォルダ（`.git` が無い親フォルダでも可）、または特定のリポジトリ内で次を実行すると、本人向けの 1 枚（進め方の文・面談で確認したいこと・根拠の表・自己評価チェックリスト）が出ます。初めて使うときは、[README の「はじめての方へ」](../README.md#はじめての方へ-自分の記録を見るまで)に、入れ方から出力の読み方までの手順があります。
 
 ```bash
-grift me                                                        # 今いるリポジトリ
+grift me                                                        # 親フォルダなら配下の全リポジトリを自動探索、リポジトリ内ならそのリポジトリ
+grift me ~/Developer                                            # 指定した親フォルダ配下の全リポジトリをまとめて探索
+grift me --single                                               # 単一リポジトリに固定（-s でも可）
 grift me --save-identity .tep/identity.toml --format both --out me   # 渡すために保存する
 ```
 
-1. `git config user.email`（または `--email`）で、あなたの変更を探します
+1. `git config user.email`（または `--email`。親フォルダ自動探索時はグローバル設定が空でも配下リポジトリのローカル `user.email` へフォールバック）で、あなたの変更を探します
 2. 数えるメールと件数を画面に出し、`yes` の入力を求めます。非対話の環境では `--yes` が要ります
 3. メールの digest と同意の記録（`consent = "recorded-explicit-consent"`、`authority = "subject-authorization"`）だけを書いた identity で、`grift actor` を実行します
 
+- Markdown 出力の末尾には既定で自己評価用のチェックリスト（フィードバックシート）が付きます。不要なときは `--no-feedback-sheet` を付けてください（JSON および `grift verify` には影響しません）
 - 同じ著者名で、ほかのメールでも変更が書かれていれば、そのメールと件数を画面に出します。あなたのものなら `--email` で足してください。grift はメールで人をまとめるので、足さないとその変更は数えません
 - `--out DIR` は `DIR/me.md`（`--format both` なら `me.json` も）に本人向けの 1 枚を書きます
 - 計算は手元だけで行い、どこにも送りません
@@ -24,9 +27,10 @@ grift me --save-identity .tep/identity.toml --format both --out me   # 渡すた
 - 受け取った人に JSON を検算してもらうときは、`--save-identity FILE` で identity を保存して一緒に渡します（生のメールは含みません）。`grift verify me.json --repo REPO --identity FILE` で計算し直せます（リポジトリの中なら `--repo .` でもかまいません）
 - 同意できるのは本人だけです。ほかの人の変更に `grift me` で同意することはできません（[利用規範](norms.md) 4 条）
 
-### 複数のプロジェクトをまとめる（縦軸と横軸・1.0.0 alpha）
+### 複数のプロジェクトをまとめる（縦軸と横軸・1.0.2）
 
 ```bash
+grift me ~/Developer --save-identity me.toml --format both --out me
 grift me ~/src/flask ~/src/click ~/work/api --save-identity me.toml --format both --out me
 grift verify me --identity me.toml --repos ~/src/flask ~/src/click ~/work/api
 ```
@@ -37,19 +41,21 @@ grift verify me --identity me.toml --repos ~/src/flask ~/src/click ~/work/api
 - `grift verify` は、`--repos` に記録した順で repo を渡すと、プロジェクトごとの記録と束ねた値を全部計算し直します
 - 手元にある repo だけを読みます。URL から取りに行くことや、メールから他人の repo を探すことはしません（[ADR-0006](adr/ADR-0006-person-across-repositories.md)）
 
-### 対象と期間を選ぶ（1.0.0 alpha）
+### 対象と期間を選ぶ（1.0.2）
 
 対象と期間の選び方は [ADR-0008](adr/ADR-0008-person-scope-and-window.md) にあります。
 
 | 対象 | コマンド | 何に使うか |
 |---|---|---|
-| この repo だけ | `grift me` | 細かいことを話す |
-| 指定して足す | `grift me A B C` | 向いている分野や実績を主張する |
-| 全部 | `grift me --all ~/Developer ~/work` | 経歴を語る |
+| 作業フォルダ配下の全部（自動探索） | `grift me`（親フォルダで実行） / `grift me ~/Developer` | 経歴を語る（`.git` が無い親フォルダでも可） |
+| 指定して足す | `grift me A B C` | 向いている分野や実績を主張する（親フォルダとリポジトリの混在も可） |
+| 単一リポジトリに固定 | `grift me --single`（`-s`） | 1 つの仕事の細かいことを話す（非 git フォルダや複数指定はエラー） |
+| 明示的に複数フォルダを横断 | `grift me --all ~/Developer ~/work` | 互換フラグ（複数ルート配下を探索） |
 
-- `--all DIR...` は、フォルダの下の git の作業木から、あなたの変更があるものだけを読みます。`node_modules`・`.venv`・`vendor`・`dist`・`build` などは見ません。`--exclude PATH` で外せます
-- 根元の commit が同じ作業木（clone・worktree・バックアップ・履歴を残した fork）は、1 つのプロジェクトとして 1 回だけ数えます。数えるのは、あなたの変更をいちばん多く持つ作業木です
-- `--hide-names` は、プロジェクトを `project-1` のように伏せます。このときは person-v1（`me.json`）だけを書き、`repos/` は書きません
+- 親フォルダ自動探索および `--all DIR...` は、フォルダの下の git の作業木から、あなたの変更があるものだけを読みます。`node_modules`・`.venv`・`vendor`・`dist`・`build` などは見ません。`--exclude PATH` で外せます
+- 根元の commit が同じ作業木（clone・worktree・バックアップ・履歴を残した fork）は、1 つのプロジェクトとして 1 回だけ数えます。linked worktree（`.git` がファイルまたは `.worktrees` 配下）よりもメイン作業木を優先し、同条件の clone 同士はあなたの変更をいちばん多く持つ作業木を読みます
+- リポジトリのサブディレクトリ（例: `repo/src`）で実行した場合は、自動でリポジトリルートへ解決します
+- `--anonymize`（または `--hide-names`）は、プロジェクト名・remote URL・実作者名を匿名化します。`--hide-names` のときは person-v1（`me.json`）だけを書き、`repos/` は書きません
 - 同じ仕事を別の履歴に作り直した repo（スナップショットや squash で公開し直したもの）は、grift には別のプロジェクトに見えます。片方を `--exclude` で外してください
 
 | 期間 | 指定 | 数え方 |
@@ -67,7 +73,7 @@ grift verify me --identity me.toml --repos ~/src/flask ~/src/click ~/work/api
 ## 1 人の記録と案件の要求を並べる
 
 ```bash
-uv tool install grift-cli==1.0.0a1
+uv tool install grift-cli
 cd your-repo
 grift repo                  # このリポジトリの記録（report-v2）
 grift actor candidate_001 --identity .tep/identity.toml --format both --out actor-report.json
@@ -460,6 +466,14 @@ grift update          # 実行中の環境を更新し、更新後の版を表�
 ```
 
 `update` は実行中の環境がpipx管理ならその環境をpipxで、それ以外は実行中のPythonの `-P -m pip` で更新します。PATHにある別環境のpipは使いません。`PYTHONPATH`、`PIP_TARGET`、`PIP_PREFIX`、`PIP_ROOT` は引き継がず、解析中のリポジトリ（作業ディレクトリ）では起動しません。自動更新・通常の測定コマンドからの版確認通信はありません。通信できない場合や更新に失敗した場合はメッセージを確認してください。
+
+## 1.0.2 への更新（0.9.x / 1.0.x プレリリースから）
+
+詳しくは [migration-v102.md](migration-v102.md) と [CHANGELOG](../CHANGELOG.md) にあります。
+
+- 1.0.2 は安定版リリースです。新規導入は `uv tool install grift-cli`、旧版（`0.9.x` や `1.0.0a1` / `1.0.2a1` / `1.0.2a2` 等のプレリリース固定版）からの更新は `uv tool install --force --refresh grift-cli` で最新版へ更新してください
+- 1.0.2a2 以前に保存した report は、1.0.2 の `grift verify` で CANNOT_VERIFY（終了コード 2）になります（`DEFINITION_VERSION` を上げたため）。1.0.2 で作り直すか、記録した版の CLI で検算してください
+- `grift me` は `.git` を持たない親フォルダ（`~/Developer` など）でも配下の全 git 作業木を自動で再帰探索し、末尾に自己評価チェックリストを既定で付けます（単一リポ固定は `--single`、チェックリスト除外は `--no-feedback-sheet`）
 
 ## 0.9.6 からの更新
 

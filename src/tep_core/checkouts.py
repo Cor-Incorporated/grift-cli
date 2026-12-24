@@ -53,6 +53,26 @@ def group_by_history(repos: Iterable[Path], rev: str | None = None) -> list[list
     return [sorted(members) for _roots, members in groups]
 
 
+def is_linked_worktree(repo: Path) -> bool:
+    """True when the checkout is a linked worktree (`.git` file or under `.worktrees`)."""
+
+    return (repo / ".git").is_file() or ".worktrees" in repo.parts
+
+
+def resolve_git_root(path: Path) -> Path | None:
+    """Return the git repository root containing `path`, or None outside any git repo."""
+
+    if not path.is_dir():
+        return None
+    if (path / ".git").exists() or (path / "HEAD").is_file():
+        return path.resolve()
+    try:
+        top = _run_git(path, ["rev-parse", "--show-toplevel"]).strip()
+    except GitError:
+        return None
+    return Path(top).resolve() if top else None
+
+
 def find_checkouts(
     folders: Iterable[Path], exclude: Iterable[Path] = (), max_depth: int = 6
 ) -> list[Path]:
@@ -81,4 +101,11 @@ def find_checkouts(
     return sorted(found)
 
 
-__all__ = ["SKIP_DIRS", "find_checkouts", "group_by_history", "root_commits"]
+__all__ = [
+    "SKIP_DIRS",
+    "find_checkouts",
+    "group_by_history",
+    "is_linked_worktree",
+    "resolve_git_root",
+    "root_commits",
+]
