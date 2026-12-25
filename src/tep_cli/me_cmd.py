@@ -27,7 +27,9 @@ from pathlib import Path
 from tep_core.checkouts import (
     find_checkouts,
     group_by_history,
+    has_hidden_relative_segment,
     is_linked_worktree,
+    is_promisor_repo,
     resolve_git_root,
 )
 from tep_core.gitutil import GitError, _run_git
@@ -262,6 +264,8 @@ def _copy_matches(
     rev: str | None,
     mine: list[set[str]],
     parent: tuple[Path | None, str | None],
+    *,
+    skip_failed: bool = False,
 ) -> list[set[str]]:
     """Per project, the person's commits whose patch equals another author's commit in
     another project of the run or in the parent repository (ADR-0008 R5)."""
@@ -270,10 +274,26 @@ def _copy_matches(
 
     if len(repos) < 2 and parent[0] is None:
         return [set() for _repo in repos]
-    ids = [patch_ids(repo, rev) for repo in repos]
+    ids: list[dict[str, str]] = []
+    for repo in repos:
+        try:
+            ids.append(patch_ids(repo, rev))
+        except GitError:
+            if not skip_failed:
+                raise
+            ids.append({})
     others = []
     for repo, table in zip(repos, ids):
-        own = author_shas(repo, digests, rev)
+        if not table:
+            others.append({})
+            continue
+        try:
+            own = author_shas(repo, digests, rev)
+        except GitError:
+            if not skip_failed:
+                raise
+            others.append({})
+            continue
         others.append({sha: patch for sha, patch in table.items() if sha not in own})
     upstream = others_table(parent[0], digests, parent[1]) if parent[0] else {}
     return [
@@ -291,38 +311,86 @@ def _assemble(
     window: Window,
     *,
     scope: dict | None = None,
+    skip_failed: bool = False,
 ) -> tuple[dict, list[tuple[str, str]], list[tuple[str, dict]]]:
     """Analyse every repository and build person-v1; `grift me` and `grift verify` share it."""
 
     from tep_core.copycheck import root_cues
     from tep_core.report import render_markdown
-
     from tep_core.timeline import resolve_revision
 
     digests, rev = _digests(identity), getattr(args, "rev", None)
     parent = _parent(args)
     resolved = resolve_revision(repos[0], rev) if rev else None
+    kept_names: list[str] = []
+    kept_repos: list[Path] = []
     seen = []
-    for repo in repos:
-        actor_report, repo_report = _analyze(repo, canonical_id, identity, args)
-        seen.append((actor_report, repo_report, *_timelines(repo, digests, rev, window)))
+    failed_names: list[str] = []
+    total = len(repos)
+    show_progress = total >= 5 and skip_failed
+    for index, (name, repo) in enumerate(zip(names, repos), 1):
+        if show_progress:
+            sys.stderr.write(f"[{index}/{total}] 分析中: {name}\n")
+            sys.stderr.flush()
+        try:
+            actor_report, repo_report = _analyze(repo, canonical_id, identity, args)
+            tl = _timelines(repo, digests, rev, window)
+        except (GitError, RuntimeError) as exc:
+            if not skip_failed:
+                raise
+            failed_names.append(name)
+            sys.stderr.write(
+                f"警告: {name} の履歴を読み取れなかったためスキップしました（{str(exc).splitlines()[0][:120]}）。\n"
+            )
+            continue
+        kept_names.append(name)
+        kept_repos.append(repo)
+        seen.append((actor_report, repo_report, *tl))
+    if not seen:
+        raise _Stop("読み取れるリポジトリがありませんでした（すべて履歴不完全または読み取り失敗）。")
+    if failed_names and scope is not None:
+        scope = {**scope, "projects_counted": len(kept_repos)}
+    if show_progress and len(kept_repos) >= 2:
+        sys.stderr.write(f"プロジェクト間の重複差分を照合中（{len(kept_repos)} リポジトリ）...\n")
+        sys.stderr.flush()
     matches = _copy_matches(
-        repos, digests, rev, [{row["sha"] for row in item[2]} for item in seen], parent
+        kept_repos,
+        digests,
+        rev,
+        [{row["sha"] for row in item[2]} for item in seen],
+        parent,
+        skip_failed=skip_failed,
     )
-    cues = [
-        {
-            "same_patch_as_others": len(found),
-            "compared_with_projects": len(repos) - 1,
-            "compared_with_parent": parent[0] is not None,
-            **root_cues(repo, item[2], rev),
-        }
-        for repo, item, found in zip(repos, seen, matches)
-    ]
+    cues = []
+    for repo, item, found in zip(kept_repos, seen, matches):
+        try:
+            rc = root_cues(repo, item[2], rev)
+        except GitError:
+            if not skip_failed:
+                raise
+            rc = {"authored_before_root": 0, "first_root_day": None, "bulk_root_files": None}
+        cues.append(
+            {
+                "same_patch_as_others": len(found),
+                "compared_with_projects": len(kept_repos) - 1,
+                "compared_with_parent": parent[0] is not None,
+                **rc,
+            }
+        )
     detail = bool(getattr(args, "detail", False))
-    summaries = [(name, render_markdown(item[0], detail=detail)) for name, item in zip(names, seen)]
-    actor_reports = [(name, item[0]) for name, item in zip(names, seen)]
+    summaries = [(name, render_markdown(item[0], detail=detail)) for name, item in zip(kept_names, seen)]
+    actor_reports = [(name, item[0]) for name, item in zip(kept_names, seen)]
     document = _person_document(
-        names, repos, seen, matches, cues, canonical_id, args, window, scope, (parent[1], resolved)
+        kept_names,
+        kept_repos,
+        seen,
+        matches,
+        cues,
+        canonical_id,
+        args,
+        window,
+        scope,
+        (parent[1], resolved),
     )
     return document, summaries, actor_reports
 
@@ -543,47 +611,71 @@ def _write(args: Namespace, markdown: str, document: dict, actor_reports: list[t
     return 0
 
 
+def _format_merged_others(others: list[str]) -> str:
+    if len(others) <= 5:
+        return "、".join(others)
+    return f"{'、'.join(others[:3])} ほか {len(others) - 3} 件"
+
+
 def _one_per_history(
     repos: list[Path],
     names: list[str],
     counted: list[tuple[str, list[tuple[str, int]]]],
     rev: str | None,
+    *,
+    discovery_roots: tuple[Path, ...] = (),
 ) -> tuple[list[Path], list[str], list[tuple[str, list[tuple[str, int]]]], list[str]]:
-    """Keep one checkout per history (ADR-0008 R2): prefer primary working trees over
-    linked worktrees, then the checkout holding the most of the person's commits (first
-    given on a tie). Commits that only another checkout of the same history holds are
-    not counted; the note says so."""
+    """Keep one checkout per history (ADR-0008 R2): prefer complete clones over
+    promisor/partial clones, primary working trees over linked worktrees, non-hidden
+    paths over dot-prefixed scratch directories, then the checkout holding the most of
+    the person's commits (first given on a tie). Commits that only another checkout of
+    the same history holds are not counted; the note says so."""
 
     kept: list[int] = []
-    notes: list[str] = []
+    group_others: list[tuple[int, list[int]]] = []
+    promisor_cache: dict[int, bool] = {}
     for members in group_by_history(repos, rev):
+        if len(members) > 1:
+            for i in members:
+                if i not in promisor_cache:
+                    promisor_cache[i] = is_promisor_repo(repos[i])
         best = max(
             members,
             key=lambda i: (
+                0 if promisor_cache.get(i, False) else 1,
                 0 if is_linked_worktree(repos[i]) else 1,
+                0 if has_hidden_relative_segment(repos[i], discovery_roots) else 1,
                 sum(count for _e, count in counted[i][1]),
                 -i,
             ),
         )
         kept.append(best)
-        others = [names[i] for i in members if i != best]
-        if others:
-            notes.append(
-                f"{names[best]} と {'、'.join(others)} は根元の変更が同じ履歴なので、1 つの"
-                f"プロジェクトとして数えます（数えるのは {names[best]}。ほかの作業木にだけある"
-                "変更は数えません）。"
-            )
+        other_indices = [i for i in members if i != best]
+        if other_indices:
+            group_others.append((best, other_indices))
     kept.sort()
+    kept_repos = [repos[i] for i in kept]
+    kept_names = _project_names(kept_repos)
+    final_name_by_index = {orig_i: final_name for orig_i, final_name in zip(kept, kept_names)}
+    notes: list[str] = []
+    for best, other_indices in group_others:
+        best_name = final_name_by_index[best]
+        others = [names[i] for i in other_indices]
+        notes.append(
+            f"{best_name} と {_format_merged_others(others)} は根元の変更が同じ履歴なので、"
+            f"1 つのプロジェクトとして数えます（数えるのは {best_name}。ほかの作業木にだけある"
+            "変更は数えません）。"
+        )
     return (
-        [repos[i] for i in kept],
-        [names[i] for i in kept],
-        [counted[i] for i in kept],
+        kept_repos,
+        kept_names,
+        [(name, counted[i][1]) for name, i in zip(kept_names, kept)],
         notes,
     )
 
 
-def _given_repos(args: Namespace) -> tuple[list[Path], bool]:
-    """The checkouts to read and whether folder discovery ran (ADR-0008 R1).
+def _given_repos(args: Namespace) -> tuple[list[Path], bool, tuple[Path, ...]]:
+    """The checkouts to read, whether folder discovery ran, and discovery roots (ADR-0008 R1).
 
     When a non-git folder (such as ~/Developer or a parent directory holding multiple
     repositories/worktrees) is passed or used as `.`, subdirectories are scanned
@@ -613,18 +705,19 @@ def _given_repos(args: Namespace) -> tuple[list[Path], bool]:
         sys.stderr.write(
             f"{len(found)} 個の git の作業木を見つけました。あなたの変更がある履歴を数えます。\n"
         )
-        return found, True
+        return found, True, tuple(folders)
 
     if single:
         target = named[0] if named else Path(".")
         root = resolve_git_root(target)
         if root is None:
             raise _Stop(f"not a git repository: {target}")
-        return [root], False
+        return [root], False, ()
 
     targets = named or [Path(".")]
     collected: list[Path] = []
     discovered = False
+    roots: list[Path] = []
     for target in targets:
         if not target.exists():
             raise _Stop(f"not a git repository: {target}")
@@ -638,6 +731,7 @@ def _given_repos(args: Namespace) -> tuple[list[Path], bool]:
         if not sub:
             raise ValueError("指定したフォルダの下に git の作業木が見つかりません")
         discovered = True
+        roots.append(target)
         collected.extend(sub)
 
     if exclude and not discovered:
@@ -648,7 +742,7 @@ def _given_repos(args: Namespace) -> tuple[list[Path], bool]:
         sys.stderr.write(
             f"{len(unique)} 個の git の作業木を見つけました。あなたの変更がある履歴を数えます。\n"
         )
-    return unique, discovered
+    return unique, discovered, tuple(roots)
 
 
 def _scope(args: Namespace, found: int, counted: int, *, discovered: bool = False) -> dict:
@@ -704,7 +798,7 @@ def _counts(
 def _select(args: Namespace) -> tuple[list[Path], list[str], Counted, int, list[str], bool]:
     """The checkouts to count, their names and counts, how many were found, the emails."""
 
-    repos, discovered = _given_repos(args)
+    repos, discovered, discovery_roots = _given_repos(args)
     found = len(repos)
     if len(repos) >= 2 and getattr(args, "rev", None):
         raise _Stop("--rev は、プロジェクトを 1 つだけ渡したときに使えます")
@@ -724,9 +818,34 @@ def _select(args: Namespace) -> tuple[list[Path], list[str], Counted, int, list[
     if discovered:
         mine = [i for i, (_n, rows) in enumerate(counted) if any(c for _e, c in rows)]
         repos, names, counted = [repos[i] for i in mine], [names[i] for i in mine], [counted[i] for i in mine]
-    repos, names, counted, merged = _one_per_history(repos, names, counted, getattr(args, "rev", None))
+    repos, names, counted, merged = _one_per_history(
+        repos, names, counted, getattr(args, "rev", None), discovery_roots=discovery_roots
+    )
     for note in merged:
         sys.stderr.write(note + "\n")
+    if discovered:
+        promisor_skipped: list[str] = []
+        complete_indices: list[int] = []
+        for index, repo in enumerate(repos):
+            if is_promisor_repo(repo):
+                promisor_skipped.append(names[index])
+            else:
+                complete_indices.append(index)
+        if promisor_skipped:
+            sys.stderr.write(
+                f"履歴が不完全（partial clone / promisor）な作業木が {len(promisor_skipped)} 個"
+                f"あったので、外しました（{_format_merged_others(promisor_skipped)}）。\n"
+            )
+            repos = [repos[i] for i in complete_indices]
+            names = [names[i] for i in complete_indices]
+            counted = [counted[i] for i in complete_indices]
+            if not repos:
+                raise _Stop(
+                    "見つかった作業木はすべて partial clone（promisor）のためオフラインで集計できません。"
+                    "完全なクローンで実行してください"
+                )
+    names = _project_names(repos)
+    counted = [(name, rows) for name, (_old, rows) in zip(names, counted)]
     if not any(count for _name, rows in counted for _email, count in rows):
         raise _Stop(
             "このメールで書かれた変更が見つかりません。`grift identity --list` で"
@@ -807,11 +926,24 @@ def run_me(args: Namespace) -> int:
                 identity.chmod(0o600)
             scope = _scope(args, found, len(repos), discovered=discovered)
             person, summaries, actor_reports = _assemble(
-                shown, repos, identity, canonical_id, args, window, scope=scope
+                shown,
+                repos,
+                identity,
+                canonical_id,
+                args,
+                window,
+                scope=scope,
+                skip_failed=discovered,
             )
     except (_Stop, RuntimeError, GitError) as exc:
-        return _fail(str(exc))
-    document = actor_reports[0][1] if len(repos) == 1 and not hidden else person
+        message = str(exc)
+        if "promisor remote" in message or "lazy fetching disabled" in message:
+            message = (
+                "このリポジトリは partial clone（promisor）のため、ローカルに無い履歴をオフラインで"
+                f"読み取れません。通常の完全なクローンで再実行してください（詳細: {message.splitlines()[-1]}）"
+            )
+        return _fail(message)
+    document = actor_reports[0][1] if len(actor_reports) == 1 and not hidden else person
     display_id = "actor-01" if anonymized else canonical_id
     markdown = _compose(
         display_id,

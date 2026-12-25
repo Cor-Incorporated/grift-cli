@@ -123,7 +123,7 @@
   ],
   "metrics": {
     "human_nonmerge_commit_share": {
-      "definition_version": "tep-v1.0.2-2026-12-24",
+      "definition_version": "tep-v1.0.3-2026-12-25",
       "denominator": 164,
       "kind": "observed",
       "limitations": [
@@ -161,9 +161,9 @@
   },
   "provenance": {
     "analysis_scope": "repo",
-    "analyzed_at": "2026-12-24T13:25:30Z",
+    "analyzed_at": "2026-12-24T16:28:06Z",
     "analyzed_commit_sha": "fa9bc317cc0ac1953ed09cbab11d3de2232c2fb0",
-    "definition_version": "tep-v1.0.2-2026-12-24",
+    "definition_version": "tep-v1.0.3-2026-12-25",
     "input_digests": {
       "benchmark_manifest": null,
       "forge": null,
@@ -189,7 +189,7 @@
       "value": "fa9bc317cc0ac1953ed09cbab11d3de2232c2fb0"
     },
     "tool_name": "grift",
-    "tool_version": "1.0.2",
+    "tool_version": "1.0.3",
     "window_basis": "legacy_head_date"
   },
   "report_kind": "evidence",
