@@ -207,7 +207,7 @@
     "report.merge": 54,
     "report.unresolved": 0
   },
-  "duration_ms": 1101,
+  "duration_ms": 1634,
   "exit_code": 0,
   "output_digests": {
     "artifacts/actor-index.json": {
@@ -236,11 +236,11 @@
     },
     "artifacts/collection-manifest.json": {
       "algorithm": "sha256",
-      "value": "c2c5df944cbb0b5c92c3c188f349977414c1e10143177b8356c9ddc27b6bf9a6"
+      "value": "cb13be6497ac90e9036450851d03a25f5f2a4d601f96494a7c95237f9bb42a15"
     },
     "artifacts/repo-report.json": {
       "algorithm": "sha256",
-      "value": "01cc10ffedd6baf5c08a568fd20191efa78fb16c963e5483c609f1de1a20b060"
+      "value": "63666c986b90b3c505cedd9d6fd9fe5bac7607131d371060523d5e7c54d9fa34"
     },
     "artifacts/repo-report.md": {
       "algorithm": "sha256",
@@ -258,7 +258,10 @@
   },
   "runner": {
     "source_binding": {
-      "commit_oid": null,
+      "commit_oid": {
+        "algorithm": "sha1",
+        "value": "61846c6d542f51072b3e2557f758576143b70e57"
+      },
       "definition_version": "grift-tool-source-tree-v1",
       "file_count": 129,
       "source_tree_digest": {
