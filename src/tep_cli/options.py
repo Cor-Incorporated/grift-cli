@@ -1103,6 +1103,65 @@ def _add_privacy_group(parser: argparse.ArgumentParser) -> None:
     add_anonymize(privacy)  # type: ignore[arg-type]
 
 
+def _add_person_common_groups(
+    parser: argparse.ArgumentParser, *, with_from: bool = False
+) -> argparse._ArgumentGroup:
+    """Attach the shared target-selection, identity/window, and privacy groups."""
+    selection = parser.add_argument_group("対象選択・除外 / Target selection & exclusion")
+    _add_target_selection_options(selection)
+    if with_from:
+        selection.add_argument(
+            "--from",
+            type=Path,
+            default=None,
+            dest="from_json",
+            metavar="FILE",
+            help="Reformat an existing person-v1 or report-v2 JSON (or folder with me.json) without re-scanning",
+        )
+
+    identity = parser.add_argument_group("本人・期間 / Identity & time window")
+    _add_me_identity_options(identity)
+    add_as_of(identity)  # type: ignore[arg-type]
+    _add_me_window_options(identity)
+
+    _add_privacy_group(parser)
+    return parser.add_argument_group("出力形式 / Output & formatting")
+
+
+def _add_person_shared_output_options(
+    output_grp: argparse._ArgumentGroup, *, include_detail_flag: bool
+) -> None:
+    """Shared excerpt / small-detail / feedback-sheet options for `me` and `output`."""
+    output_grp.add_argument(
+        "--top",
+        type=_positive_int,
+        default=5,
+        metavar="N",
+        help="Number of top projects to show in the compact summary excerpt (default: 5)",
+    )
+    if include_detail_flag:
+        add_detail(output_grp)  # type: ignore[arg-type]
+    output_grp.add_argument(
+        "--include-small-details",
+        action="store_true",
+        help="In detail mode, also expand repositories with fewer than 20 commits individually",
+    )
+    output_grp.add_argument(
+        "--feedback-sheet",
+        action=argparse.BooleanOptionalAction,
+        default=False,
+        help=(
+            "Append the structured self-review feedback checklist (capped at 15 items; "
+            "default: off; never written to JSON)"
+        ),
+    )
+    output_grp.add_argument(
+        "--feedback-all",
+        action="store_true",
+        help="Emit all feedback checklist items without the 15-item cap (implies --feedback-sheet)",
+    )
+
+
 def _add_me_parser(sub: argparse._SubParsersAction) -> None:
     parser = sub.add_parser(
         "me",
@@ -1120,17 +1179,7 @@ def _add_me_parser(sub: argparse._SubParsersAction) -> None:
             "and prints a concise one-screen summary. Nothing leaves this machine."
         ),
     )
-    selection = parser.add_argument_group("対象選択・除外 / Target selection & exclusion")
-    _add_target_selection_options(selection)
-
-    identity = parser.add_argument_group("本人・期間 / Identity & time window")
-    _add_me_identity_options(identity)
-    add_as_of(identity)  # type: ignore[arg-type]
-    _add_me_window_options(identity)
-
-    _add_privacy_group(parser)
-
-    output_grp = parser.add_argument_group("出力形式 / Output & formatting")
+    output_grp = _add_person_common_groups(parser, with_from=False)
     output_grp.add_argument(
         "--format",
         choices=_FORMATS,
@@ -1145,33 +1194,7 @@ def _add_me_parser(sub: argparse._SubParsersAction) -> None:
         metavar="PATH",
         help="Write artifact to this file or directory (does not create .grift/)",
     )
-    output_grp.add_argument(
-        "--top",
-        type=_positive_int,
-        default=5,
-        metavar="N",
-        help="Number of top projects to show in the compact summary excerpt (default: 5)",
-    )
-    add_detail(output_grp)  # type: ignore[arg-type]
-    output_grp.add_argument(
-        "--include-small-details",
-        action="store_true",
-        help="In --detail mode, also expand repositories with fewer than 20 commits individually",
-    )
-    output_grp.add_argument(
-        "--feedback-sheet",
-        action=argparse.BooleanOptionalAction,
-        default=False,
-        help=(
-            "Append the structured self-review feedback checklist (capped at 15 items; "
-            "default: off on compact summary; never written to JSON)"
-        ),
-    )
-    output_grp.add_argument(
-        "--feedback-all",
-        action="store_true",
-        help="Emit all feedback checklist items without the 15-item cap (implies --feedback-sheet)",
-    )
+    _add_person_shared_output_options(output_grp, include_detail_flag=True)
 
 
 def _add_output_parser(sub: argparse._SubParsersAction) -> None:
@@ -1189,25 +1212,7 @@ def _add_output_parser(sub: argparse._SubParsersAction) -> None:
             "  grift output --from out-dir/me.json --format csv -o projects.csv\n"
         ),
     )
-    selection = parser.add_argument_group("対象選択・除外 / Target selection & exclusion")
-    _add_target_selection_options(selection)
-    selection.add_argument(
-        "--from",
-        type=Path,
-        default=None,
-        dest="from_json",
-        metavar="FILE",
-        help="Reformat an existing person-v1 or report-v2 JSON (or folder with me.json) without re-scanning",
-    )
-
-    identity = parser.add_argument_group("本人・期間 / Identity & time window")
-    _add_me_identity_options(identity)
-    add_as_of(identity)  # type: ignore[arg-type]
-    _add_me_window_options(identity)
-
-    _add_privacy_group(parser)
-
-    output_grp = parser.add_argument_group("出力形式 / Output & formatting")
+    output_grp = _add_person_common_groups(parser, with_from=True)
     output_grp.add_argument(
         "--style",
         choices=("table", "summary", "detail"),
@@ -1231,29 +1236,7 @@ def _add_output_parser(sub: argparse._SubParsersAction) -> None:
         metavar="FILE_OR_DIR",
         help="Write output to this file or directory (default: stdout)",
     )
-    output_grp.add_argument(
-        "--top",
-        type=_positive_int,
-        default=5,
-        metavar="N",
-        help="Number of top projects to show when --style summary (default: 5)",
-    )
-    output_grp.add_argument(
-        "--include-small-details",
-        action="store_true",
-        help="When --style detail, expand repositories with fewer than 20 commits individually",
-    )
-    output_grp.add_argument(
-        "--feedback-sheet",
-        action=argparse.BooleanOptionalAction,
-        default=False,
-        help="Append the capped (<=15 items) self-review feedback checklist to Markdown output",
-    )
-    output_grp.add_argument(
-        "--feedback-all",
-        action="store_true",
-        help="Emit all feedback checklist items without the 15-item cap (implies --feedback-sheet)",
-    )
+    _add_person_shared_output_options(output_grp, include_detail_flag=False)
 
 
 def _add_help_parser(sub: argparse._SubParsersAction) -> None:

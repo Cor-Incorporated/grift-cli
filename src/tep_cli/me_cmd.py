@@ -24,15 +24,16 @@ import tempfile
 from argparse import Namespace
 from pathlib import Path
 
-from tep_core.checkouts import (
-    find_checkouts,
-    group_by_history,
-    has_hidden_relative_segment,
-    is_linked_worktree,
-    is_promisor_repo,
-    resolve_git_root,
+from tep_cli.me_select import (
+    Counted,
+    SelectionStop as _Stop,
+    format_merged_others as _format_merged_others,
+    select_repositories,
 )
+from tep_cli.output import encode_json
 from tep_core.gitutil import GitError, _run_git
+from tep_core.person_detail import render_person_detail
+from tep_core.person_render import render_person_summary
 from tep_core.person_window import Window
 from tep_core.identity import (
     CANONICAL_ID_PATTERN,
@@ -41,7 +42,6 @@ from tep_core.identity import (
     RESERVED_ACTOR_HASH_RE,
 )
 from tep_core.identity_init import (
-    author_email_counts,
     author_name_for_emails,
     dedupe_emails,
     derive_canonical_id,
@@ -534,21 +534,22 @@ def _analyze(repo: Path, canonical_id: str, identity: Path, args: Namespace) -> 
         )
 
 
-def _project_names(repos: list[Path]) -> list[str]:
-    names: list[str] = []
-    for repo in repos:
-        base = repo.resolve().name or "repo"
-        name, index = base, 2
-        while name in names:
-            name, index = f"{base}-{index}", index + 1
-        names.append(name)
-    return names
-
-
-def _demoted(summary: str, project: str) -> list[str]:
-    lines = summary.splitlines()
-    body = lines[1:] if lines and lines[0].startswith("# ") else lines
-    return [f"## {project}", *[("#" + line if line.startswith("#") else line) for line in body]]
+def write_repo_json_dir(
+    target_dir: Path,
+    actor_reports: list[tuple[str, dict]],
+    *,
+    hide_names: bool,
+    anonymized: bool,
+) -> None:
+    """Write per-repository `report-v2` JSON files into `<target_dir>/repos/` when appropriate."""
+    # Each report-v2 names its repository and remote; with --hide-names or --anonymize
+    # only the person-v1 record is written, and grift verify recomputes that.
+    if len(actor_reports) < 2 or hide_names or anonymized:
+        return
+    folder = target_dir / "repos"
+    folder.mkdir(exist_ok=True)
+    for project, report in actor_reports:
+        (folder / f"{project}.json").write_text(encode_json(report), encoding="utf-8")
 
 
 def _compose(
@@ -564,8 +565,6 @@ def _compose(
     top_n: int = 5,
     skipped_count: int = 0,
 ) -> str:
-    from tep_core.person_render import render_person_detail, render_person_summary
-
     if detail:
         return render_person_detail(
             canonical_id,
@@ -587,8 +586,6 @@ def _compose(
 
 
 def _write(args: Namespace, markdown: str, document: dict, actor_reports: list[tuple[str, dict]]) -> int:
-    from tep_cli.output import encode_json
-
     fmt = getattr(args, "format", None) or "md"
     out: Path | None = getattr(args, "out", None)
     many = len(actor_reports) >= 2
@@ -610,150 +607,13 @@ def _write(args: Namespace, markdown: str, document: dict, actor_reports: list[t
     if fmt in {"json", "both"}:
         target_json.parent.mkdir(parents=True, exist_ok=True)
         target_json.write_text(encode_json(document), encoding="utf-8")
-        # Each report-v2 names its repository and remote; with --hide-names or --anonymize
-        # only the person-v1 record is written, and grift verify recomputes that.
-        if many and not getattr(args, "hide_names", False) and not getattr(args, "anonymize", False):
-            folder = target_json.parent / "repos"
-            folder.mkdir(exist_ok=True)
-            for project, report in actor_reports:
-                (folder / f"{project}.json").write_text(encode_json(report), encoding="utf-8")
+        write_repo_json_dir(
+            target_json.parent,
+            actor_reports,
+            hide_names=bool(getattr(args, "hide_names", False)),
+            anonymized=bool(getattr(args, "anonymize", False)),
+        )
     return 0
-
-
-def _format_merged_others(others: list[str]) -> str:
-    if len(others) <= 5:
-        return "、".join(others)
-    return f"{'、'.join(others[:3])} ほか {len(others) - 3} 件"
-
-
-def _one_per_history(
-    repos: list[Path],
-    names: list[str],
-    counted: list[tuple[str, list[tuple[str, int]]]],
-    rev: str | None,
-    *,
-    discovery_roots: tuple[Path, ...] = (),
-) -> tuple[list[Path], list[str], list[tuple[str, list[tuple[str, int]]]], list[str]]:
-    """Keep one checkout per history (ADR-0008 R2): prefer complete clones over
-    promisor/partial clones, primary working trees over linked worktrees, non-hidden
-    paths over dot-prefixed scratch directories, then the checkout holding the most of
-    the person's commits (first given on a tie). Commits that only another checkout of
-    the same history holds are not counted; the note says so."""
-
-    kept: list[int] = []
-    group_others: list[tuple[int, list[int]]] = []
-    promisor_cache: dict[int, bool] = {}
-    for members in group_by_history(repos, rev):
-        if len(members) > 1:
-            for i in members:
-                if i not in promisor_cache:
-                    promisor_cache[i] = is_promisor_repo(repos[i])
-        best = max(
-            members,
-            key=lambda i: (
-                0 if promisor_cache.get(i, False) else 1,
-                0 if is_linked_worktree(repos[i]) else 1,
-                0 if has_hidden_relative_segment(repos[i], discovery_roots) else 1,
-                sum(count for _e, count in counted[i][1]),
-                -i,
-            ),
-        )
-        kept.append(best)
-        other_indices = [i for i in members if i != best]
-        if other_indices:
-            group_others.append((best, other_indices))
-    kept.sort()
-    kept_repos = [repos[i] for i in kept]
-    kept_names = _project_names(kept_repos)
-    final_name_by_index = {orig_i: final_name for orig_i, final_name in zip(kept, kept_names)}
-    notes: list[str] = []
-    for best, other_indices in group_others:
-        best_name = final_name_by_index[best]
-        others = [names[i] for i in other_indices]
-        notes.append(
-            f"{best_name} と {_format_merged_others(others)} は根元の変更が同じ履歴なので、"
-            f"1 つのプロジェクトとして数えます（数えるのは {best_name}。ほかの作業木にだけある"
-            "変更は数えません）。"
-        )
-    return (
-        kept_repos,
-        kept_names,
-        [(name, counted[i][1]) for name, i in zip(kept_names, kept)],
-        notes,
-    )
-
-
-def _given_repos(args: Namespace) -> tuple[list[Path], bool, tuple[Path, ...]]:
-    """The checkouts to read, whether folder discovery ran, and discovery roots (ADR-0008 R1).
-
-    When a non-git folder (such as ~/Developer or a parent directory holding multiple
-    repositories/worktrees) is passed or used as `.`, subdirectories are scanned
-    automatically unless `--single` is set. Linked worktrees are excluded by default
-    during folder discovery unless `--include-worktrees` is specified.
-    """
-
-    folders = getattr(args, "all_dirs", None)
-    named = list(getattr(args, "repos", None) or [])
-    single = bool(getattr(args, "single", False))
-    exclude = list(getattr(args, "exclude", None) or [])
-    include_worktrees = bool(getattr(args, "include_worktrees", False))
-
-    if single and folders:
-        raise ValueError("--single と --all は一緒に使えません")
-    if single and exclude:
-        raise ValueError("--exclude は --all またはフォルダ横断探索と一緒に使います")
-    if single and len(named) >= 2:
-        raise ValueError("--single は 1 つのリポジトリにだけ使えます")
-
-    if folders:
-        if named:
-            raise ValueError("--all と REPO は一緒に使えません")
-        if getattr(args, "rev", None):
-            raise ValueError("--rev は、プロジェクトを 1 つだけ渡したときに使えます")
-        found = find_checkouts(folders, exclude, include_worktrees=include_worktrees)
-        if not found:
-            raise ValueError("指定したフォルダの下に git の作業木が見つかりません")
-        sys.stderr.write(
-            f"{len(found)} 個の git の作業木を見つけました。あなたの変更がある履歴を数えます。\n"
-        )
-        return found, True, tuple(folders)
-
-    if single:
-        target = named[0] if named else Path(".")
-        root = resolve_git_root(target)
-        if root is None:
-            raise _Stop(f"not a git repository: {target}")
-        return [root], False, ()
-
-    targets = named or [Path(".")]
-    collected: list[Path] = []
-    discovered = False
-    roots: list[Path] = []
-    for target in targets:
-        if not target.exists():
-            raise _Stop(f"not a git repository: {target}")
-        root = resolve_git_root(target)
-        if root is not None:
-            collected.append(root)
-            continue
-        if getattr(args, "rev", None):
-            raise ValueError("--rev は、プロジェクトを 1 つだけ渡したときに使えます")
-        sub = find_checkouts([target], exclude, include_worktrees=include_worktrees)
-        if not sub:
-            raise ValueError("指定したフォルダの下に git の作業木が見つかりません")
-        discovered = True
-        roots.append(target)
-        collected.extend(sub)
-
-    if exclude and not discovered:
-        raise ValueError("--exclude は --all またはフォルダ横断探索と一緒に使います")
-
-    unique = list(dict.fromkeys(collected))
-    if discovered:
-        sys.stderr.write(
-            f"{len(unique)} 個の git の作業木を見つけました。あなたの変更がある履歴を数えます。\n"
-        )
-    return unique, discovered, tuple(roots)
 
 
 def _scope(args: Namespace, found: int, counted: int, *, discovered: bool = False) -> dict:
@@ -776,111 +636,6 @@ def _scope(args: Namespace, found: int, counted: int, *, discovered: bool = Fals
             else {}
         ),
     }
-
-
-class _Stop(Exception):
-    """A reason to stop before anything is written; run_me prints it and exits 2."""
-
-
-Counted = list[tuple[str, list[tuple[str, int]]]]
-
-
-def _counts(
-    repos: list[Path], names: list[str], emails: list[str], *, skip_broken: bool
-) -> tuple[list[Path], list[str], Counted, int]:
-    """Commits per given email in each checkout. With folder discovery, a checkout git
-    cannot read (no commits yet, a pruned worktree) is skipped and counted, not fatal."""
-
-    kept, kept_names, counted, skipped = [], [], [], 0
-    for name, repo in zip(names, repos):
-        try:
-            counts = dict(author_email_counts(repo))
-        except GitError:
-            if not skip_broken:
-                raise
-            skipped += 1
-            continue
-        kept.append(repo)
-        kept_names.append(name)
-        counted.append((name, [(email, counts.get(email, 0)) for email in emails]))
-    return kept, kept_names, counted, skipped
-
-
-def _select(args: Namespace) -> tuple[list[Path], list[str], Counted, int, list[str], bool, int]:
-    """The checkouts to count, their names and counts, how many were found, emails, discovered, skipped."""
-
-    repos, discovered, discovery_roots = _given_repos(args)
-    found = len(repos)
-    if len(repos) >= 2 and getattr(args, "rev", None):
-        raise _Stop("--rev は、プロジェクトを 1 つだけ渡したときに使えます")
-    emails = dedupe_emails(getattr(args, "emails", None) or [])
-    if not emails:
-        config_repos = [Path(".")] if discovered else repos
-        emails = dedupe_emails([address for repo in config_repos for address in _emails(args, repo)])
-        if not emails and discovered:
-            emails = dedupe_emails([address for repo in repos for address in _emails(args, repo)])
-    if not emails:
-        raise _Stop("git config user.email が空です。--email で自分のメールを指定してください")
-    repos, names, counted, skipped = _counts(
-        repos, _project_names(repos), emails, skip_broken=discovered
-    )
-    skipped_total = skipped
-    if skipped:
-        sys.stderr.write(f"読めない作業木（変更が無い・壊れている）が {skipped} 個あったので、外しました。\n")
-    if discovered:
-        mine = [i for i, (_n, rows) in enumerate(counted) if any(c for _e, c in rows)]
-        repos, names, counted = [repos[i] for i in mine], [names[i] for i in mine], [counted[i] for i in mine]
-    repos, names, counted, merged = _one_per_history(
-        repos, names, counted, getattr(args, "rev", None), discovery_roots=discovery_roots
-    )
-    for note in merged:
-        sys.stderr.write(note + "\n")
-    if discovered:
-        promisor_skipped: list[str] = []
-        complete_indices: list[int] = []
-        for index, repo in enumerate(repos):
-            if is_promisor_repo(repo):
-                promisor_skipped.append(names[index])
-            else:
-                complete_indices.append(index)
-        if promisor_skipped:
-            skipped_total += len(promisor_skipped)
-            sys.stderr.write(
-                f"履歴が不完全（partial clone / promisor）な作業木が {len(promisor_skipped)} 個"
-                f"あったので、外しました（{_format_merged_others(promisor_skipped)}）。\n"
-            )
-            repos = [repos[i] for i in complete_indices]
-            names = [names[i] for i in complete_indices]
-            counted = [counted[i] for i in complete_indices]
-            if not repos:
-                raise _Stop(
-                    "見つかった作業木はすべて partial clone（promisor）のためオフラインで集計できません。"
-                    "完全なクローンで実行してください"
-                )
-    min_commits = int(getattr(args, "min_commits", 0) or 0)
-    if min_commits > 0:
-        kept_indices = [
-            i for i, (_name, rows) in enumerate(counted) if sum(c for _e, c in rows) >= min_commits
-        ]
-        dropped = len(repos) - len(kept_indices)
-        if dropped:
-            skipped_total += dropped
-            sys.stderr.write(
-                f"変更が {min_commits} 件未満のリポジトリが {dropped} 個あったので、外しました（--min-commits {min_commits}）。\n"
-            )
-        repos = [repos[i] for i in kept_indices]
-        names = [names[i] for i in kept_indices]
-        counted = [counted[i] for i in kept_indices]
-        if not repos:
-            raise _Stop(f"変更が {min_commits} 件以上のリポジトリが見つかりません（--min-commits {min_commits}）")
-    names = _project_names(repos)
-    counted = [(name, rows) for name, (_old, rows) in zip(names, counted)]
-    if not any(count for _name, rows in counted for _email, count in rows):
-        raise _Stop(
-            "このメールで書かれた変更が見つかりません。`grift identity --list` で"
-            "メールを確かめ、--email で指定してください"
-        )
-    return repos, names, counted, found, emails, discovered, skipped_total
 
 
 def _identity_id(args: Namespace, repos: list[Path], emails: list[str]) -> str:
@@ -934,7 +689,9 @@ def collect_person_data(
     Returns ``(0, bundle_dict)`` on success or ``(exit_code, None)`` on stop/refusal.
     """
     try:
-        repos, names, counted, found, emails, discovered, skipped_total = _select(args)
+        repos, names, counted, found, emails, discovered, skipped_total = select_repositories(
+            args, read_emails=_emails
+        )
         canonical_id = _identity_id(args, repos, emails)
         window = _window(args, repos)
     except (_Stop, ValueError, GitError) as exc:
@@ -1023,10 +780,12 @@ def run_me(args: Namespace) -> int:
 
 
 __all__ = [
+    "_format_merged_others",
     "collect_person_data",
     "consented_identity",
     "disclosure",
     "other_emails",
     "recompute_person",
     "run_me",
+    "write_repo_json_dir",
 ]

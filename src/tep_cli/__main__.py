@@ -10,15 +10,15 @@ from datetime import datetime
 from pathlib import Path
 
 from tep_cli.benchmark_cmd import run_benchmark
+from tep_cli.contribute_resolve import load_contribute_report
 from tep_cli.identity_cmd import run_identity
 from tep_cli.me_cmd import run_me
 from tep_cli.options import build_parser
 from tep_cli.output_cmd import run_output
 from tep_cli.subject import run_actor, run_align, run_project, run_repo
 from tep_core.analyze import analyze_repository
-from tep_core.checkouts import find_checkouts, resolve_git_root
 from tep_core.export import build_export, write_export
-from tep_core.identity import IdentityValidationError, discover_legacy_identity, empty_identity
+from tep_core.identity import IdentityValidationError, discover_legacy_identity
 from tep_core.lineage import Lineage
 from tep_core.report import render_markdown
 from tep_core.verify import CANNOT_VERIFY, MISMATCH, VERIFIED, verify_report
@@ -768,101 +768,6 @@ def _run_update(args: argparse.Namespace) -> int:
     return run_update(args, installed_version=__version__)
 
 
-def _load_contribute_report(
-    explicit: Path | None, *, dry_run: bool
-) -> tuple[dict[str, object] | None, str | None]:
-    """Resolve a repo-scope report for `grift contribute`, with helpful next-step guidance.
-
-    Supports:
-    - explicit report.json file (existing contract)
-    - explicit git repository directory: uses `<repo>/.grift/report.json` if present,
-      or analyzes the repo in memory when ``--dry-run`` is set (zero disk writes)
-    - bare invocation in a git repo with ``--dry-run``: analyzes `.` in memory if no
-      report.json exists yet
-    - bare invocation in a parent folder containing multiple git repos: emits concrete
-      copy-paste commands naming sample repositories
-    """
-
-    def _analyze_repo_in_memory(repo_dir: Path) -> tuple[dict[str, object] | None, str | None]:
-        try:
-            report = analyze_repository(repo_dir, empty_identity(), Lineage(), scope="repo")
-        except Exception as exc:  # noqa: BLE001
-            return None, f"contribute: failed to analyze {repo_dir}: {exc}\n"
-        return report, None
-
-    if explicit is not None and explicit.is_dir():
-        git_root = resolve_git_root(explicit)
-        if git_root is not None:
-            for rel in (Path(".grift/report.json"), Path("out/report.json"), Path("report.json")):
-                cand = explicit / rel
-                if cand.is_file():
-                    try:
-                        return json.loads(cand.read_text(encoding="utf-8")), None
-                    except (OSError, json.JSONDecodeError) as exc:
-                        return None, f"report unreadable ({cand}): {exc}\n"
-            if dry_run:
-                return _analyze_repo_in_memory(git_root)
-            return None, (
-                f"contribute: no report.json found inside {explicit}.\n"
-                f"先にプレビューする場合: grift contribute {explicit} --dry-run\n"
-                f"レポートを保存して提供する場合: (cd {explicit} && grift report && grift contribute)\n"
-            )
-        # Non-git directory passed explicitly (e.g., parent folder of multiple repos)
-        found = find_checkouts([explicit], include_worktrees=False)
-        sample = found[0] if found else None
-        sample_cmd = (
-            f"grift contribute {sample} --dry-run"
-            if sample is not None
-            else "grift contribute ./<repo> --dry-run"
-        )
-        return None, (
-            f"contribute: {explicit} は複数リポジトリの親フォルダ（非 Git ディレクトリ）です。\n"
-            "grift contribute は 1 リポジトリ単位の統計（repo スコープ）を受け付けます。\n"
-            f"  1. 対象リポジトリを直接プレビュー（送信なし）: {sample_cmd}\n"
-            "  2. 対象リポジトリ内で作成して提供: cd <repo> && grift report && grift contribute --dry-run\n"
-        )
-
-    report_path, _guidance = _resolve_report_path(explicit)
-    if report_path is None:
-        cwd = Path.cwd()
-        cwd_root = resolve_git_root(cwd)
-        if explicit is None and cwd_root is not None:
-            if dry_run:
-                return _analyze_repo_in_memory(cwd_root)
-            return None, (
-                "contribute: no report.json found (searched .grift/report.json, then legacy ./out, .grift-out, ./). "
-                "Run `grift report` first — it will analyze the repo and write .grift/report.json.\n"
-                "（送信内容を先に確認するだけなら `grift contribute --dry-run` でも試せます）\n"
-            )
-        if explicit is None:
-            found = find_checkouts([cwd], include_worktrees=False)
-            if found:
-                samples = [f"./{p.relative_to(cwd)}" for p in found[:3]]
-                sample_lines = "\n".join(f"    grift contribute {s} --dry-run" for s in samples)
-                return None, (
-                    "contribute: no report.json found — 現在のフォルダは複数リポジトリを含む親フォルダです。\n"
-                    "grift contribute は 1 リポジトリ単位の統計（repo スコープ）を受け付けます。次の例から試せます:\n"
-                    f"{sample_lines}\n"
-                    "または対象リポジトリへ移動して `grift report` のあとに `grift contribute` を実行してください。\n"
-                )
-        return None, (
-            "contribute: no report.json found (searched .grift/report.json, then legacy ./out, .grift-out, ./). "
-            "Run `grift report` first — it will analyze the repo and write .grift/report.json.\n"
-            "対象リポジトリを指定して事前確認する場合: grift contribute ./<repo> --dry-run\n"
-        )
-    try:
-        loaded = json.loads(report_path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
-        return None, f"report unreadable ({report_path}): {exc}\n"
-    if isinstance(loaded, dict) and loaded.get("schema_version") == "person-v1":
-        return None, (
-            f"contribute: {report_path} は個人まとめレポート（person-v1）のため提供対象にできません。\n"
-            "grift contribute はリポジトリ統計（repo スコープ）のみ受け付けます。\n"
-            "対象リポジトリで `grift contribute ./<repo> --dry-run` または `grift report` を実行してください。\n"
-        )
-    return loaded, None
-
-
 def _run_contribute(args: argparse.Namespace) -> int:
     import hashlib
 
@@ -875,8 +780,10 @@ def _run_contribute(args: argparse.Namespace) -> int:
         write_controlled_contribution_atomic,
     )
 
-    report, err = _load_contribute_report(
-        args.report_json, dry_run=bool(getattr(args, "dry_run", False))
+    report, err = load_contribute_report(
+        args.report_json,
+        dry_run=bool(getattr(args, "dry_run", False)),
+        resolve_report_path=_resolve_report_path,
     )
     if report is None:
         sys.stderr.write(err or "contribute: no report.json found.\n")

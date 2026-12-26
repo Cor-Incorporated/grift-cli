@@ -13,12 +13,11 @@ from argparse import Namespace
 from pathlib import Path
 from typing import Any
 
-from tep_cli.me_cmd import collect_person_data
+from tep_cli.me_cmd import collect_person_data, write_repo_json_dir
 from tep_cli.output import encode_json
+from tep_core.person_detail import person_from_actor_report, render_person_detail
 from tep_core.person_render import (
-    person_from_actor_report,
     render_person_csv,
-    render_person_detail,
     render_person_summary,
     render_person_table,
 )
@@ -108,11 +107,12 @@ def _write_output(
             out.mkdir(parents=True, exist_ok=True)
             (out / "me.json").write_text(rendered_text, encoding="utf-8")
             target_dir = out
-        if len(actor_reports) >= 2 and not hide_names and not anonymized:
-            folder = target_dir / "repos"
-            folder.mkdir(exist_ok=True)
-            for project, report in actor_reports:
-                (folder / f"{project}.json").write_text(encode_json(report), encoding="utf-8")
+        write_repo_json_dir(
+            target_dir,
+            actor_reports,
+            hide_names=hide_names,
+            anonymized=anonymized,
+        )
         return 0
 
     if fmt == "csv":
