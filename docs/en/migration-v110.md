@@ -39,7 +39,16 @@ grift --version   # grift 1.1.0
   - Added `grift help [COMMAND]` and grouped options with leading `Examples:` on `grift me --help` and `grift output --help`.
   - `grift contribute <repo> --dry-run` previews anonymous stats on the fly without writing `.grift/`, and running in a parent directory or passing a `person-v1` file prints concrete copy-paste next commands.
 
-## Unchanged Contracts
+## Unchanged From Previous Releases
 
-- `report-v2` / `person-v1` JSON schema and `grift verify` independent recomputation
-- Provider-neutral Forge evidence, `attest` / `portfolio`, `contribution-v2`, no implicit PyPI update check, `--anonymize`, `--disclosure-level`, `production_test_cochange`
+### Fixed Revision and Public Forge Evidence
+
+`--fetch-public` records GitHub/GitLab evidence in a provider-neutral format. Resume `PARTIAL` (exit 3) runs with `--resume-public-evidence`, and verify saved bundles offline with `--public-evidence`. Under shallow CI clones (`fetch-depth: 1`), `history_incomplete` indicates truncated history.
+
+### contribution-v2
+
+`report-v1` allows only the default `reference-distributions` `--purpose`; use `report-v2` for other declared purposes. Privacy profiles are `aggregate`, `named-public`, `masked`, and `raw`; doors are `local`, `controlled`, and `public-pr`.
+
+### attest / portfolio
+
+`grift attest` supports `ssh|cosign`. `grift portfolio` prints eligible/included counts without scoring or ranking individuals. See [usage](usage.md) for `library_context`, `outcome`, and `align --team`.

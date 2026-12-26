@@ -549,6 +549,17 @@ def _shared_detail_boilerplate(
     ]
     if isinstance(first_report, dict):
         lines.extend(usage_terms_lines(first_report))
+        level = str((first_report.get("usage_terms") or {}).get("disclosure_level") or "full")
+        if level == "full":
+            lines.append(
+                "- 開示レベルが `full` のため、JSON（`--format json`）には全観測が残ります。"
+            )
+        else:
+            lines.append(
+                f"- 開示レベルが `{level}` のため、非開示の観測は JSON でも "
+                "`not_observed`（`withheld_by_disclosure_level`）へ置換されます。"
+            )
+        lines.append("")
     lines += [
         "## 再現情報（全体共通）",
         f"- 定義版: {prov.get('definition_version') or '—'}",

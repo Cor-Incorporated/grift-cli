@@ -170,7 +170,7 @@ def test_separated_test_commits_case_matches_vertical_table_and_hypotheses(
         expected_test_only=23,
     )
 
-    me_code, me_md, me_err = _run_cli(["me", str(repo), "--email", EMAIL, "--yes"])
+    me_code, me_md, me_err = _run_cli(["me", str(repo), "--email", EMAIL, "--yes", "--detail"])
     assert me_code == 0, me_err
     assert "0%（0/28 件）" in me_md
     assert "23 件" in me_md
@@ -279,7 +279,7 @@ def test_same_commit_cochange_case_matches_across_all_views(tmp_path: Path) -> N
         expected_test_only=2,
     )
 
-    me_code, me_md, me_err = _run_cli(["me", str(repo), "--email", EMAIL, "--yes"])
+    me_code, me_md, me_err = _run_cli(["me", str(repo), "--email", EMAIL, "--yes", "--detail"])
     assert me_code == 0, me_err
     assert "94%（32/34 件）" in me_md
     assert hyp.HYPOTHESES["tests_with_changes"] in me_md
@@ -424,6 +424,7 @@ def test_boundary_doc_plus_test_small_sample_fix_pairing_and_anonymize_verify(
             "--email",
             EMAIL,
             "--yes",
+            "--detail",
             "--anonymize",
             "--save-identity",
             str(saved_identity),

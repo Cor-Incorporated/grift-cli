@@ -104,7 +104,7 @@ def _own(path: Path) -> Path:
 
 def _me(repos: list[Path], out: Path, identity: Path, *extra: str) -> dict:
     code, _out, err = _run(
-        ["me", *map(str, repos), "--yes", "--email", EMAIL, "--save-identity", str(identity)]
+        ["me", *map(str, repos), "--yes", "--detail", "--email", EMAIL, "--save-identity", str(identity)]
         + ["--format", "both", "--out", str(out), *extra]
     )
     assert code == 0, err

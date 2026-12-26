@@ -39,7 +39,14 @@ grift --version   # grift 1.1.0
   - `grift help [COMMAND]` を追加し、`grift me --help` / `grift output --help` を Examples 先頭＋4 グループ（対象選択・除外 / 本人・期間 / プライバシー・開示 / 出力形式）へ整理しました。
   - `grift contribute <repo> --dry-run` で `.grift/report.json` 未作成でもディスク無副作用で送信内容を確認でき、親フォルダでの誤実行や `person-v1` 指定時にも具体的な次コマンド例を案内します。
 
-## 変わらない契約（0.6.0〜1.0.3 から継続）
+## 固定revisionと公開Forge証跡
 
-- `report-v2` / `person-v1` JSON スキーマ契約および `grift verify` 独立検算の互換性
-- provider-neutral Forge 証跡、`attest` / `portfolio`、`contribution-v2`、暗黙 PyPI update check なし、`--anonymize`、`--disclosure-level`、`production_test_cochange` 定義
+GitHub・GitLabの公開履歴を取得する `--fetch-public` はprovider-neutral形式で記録します。PARTIAL（exit 3）の場合は `--resume-public-evidence` で再開し、保存済み証拠を `--public-evidence` で検証します。CIで `fetch-depth: 1` の場合、計測できる履歴は取得済みの範囲です。出力に `history_incomplete` があれば、全履歴を取り直して比較してください。
+
+## contribution-v2
+
+report-v1に許される `--purpose` は既定の `reference-distributions` です。別用途にはreport-v2を使用します。report-v1で `outcome-linkage` を指定すると、投稿・ファイル出力の前に終了コード2を返します。contribution-v2で選べる情報量はaggregate / named-public / masked / raw、送付先はlocal / controlled / public-prです。共有前に `--dry-run` 等で出力を確認してください。
+
+## attest / portfolio
+
+`grift attest` の署名方式は `ssh|cosign` です。受領時はsignature・report hash・repository recomputationの結果を個別に確認します。`grift portfolio` はeligibleとincludedの件数を表示し、個人のemail/handleによるscoreやrankを作りません。`library_context`、`outcome`、`align --team` の利用条件は[使い方](usage.md)を参照してください。

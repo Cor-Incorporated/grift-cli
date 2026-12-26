@@ -28,11 +28,12 @@ _EPILOG = """サブコマンド早見表 / Quick command guide:
   grift output ~/Developer --format csv -o projects.csv
   grift output ~/Developer --style detail -o report.md
   grift contribute --dry-run                          # 匿名統計の送信内容を事前確認（送信なし）
+  grift report --scope tenant                         # tenant スコープのレポートを .grift/ に記録
 
 norms: TEP is evidence, not a verdict. Actor basis may be public, claimed,
 admin-authorized, nonconsenting, or unknown; the CLI proves neither consent nor personhood.
 Experience/role requires consent=recorded-explicit-consent; state or authority alone is insufficient.
-詳細: docs/norms.md / README"""
+詳細: README（利用規範: docs/norms.md）"""
 
 _FORMATS = ("md", "json", "both")
 

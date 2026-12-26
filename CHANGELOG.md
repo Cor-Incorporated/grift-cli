@@ -32,7 +32,7 @@
 
 ### Unchanged Contracts (from 0.6.0–1.0.3)
 
-- `report-v2` / `person-v1` JSON スキーマ契約および `grift verify` 独立検算互換性、provider-neutral Forge 証跡、`attest` / `portfolio`、`contribution-v2`、暗黙 PyPI update check なし、`--anonymize`、`--disclosure-level`、`change_granularity`、`production_test_cochange` 定義は引き続き維持
+- provider-neutral Forge証跡（GitHub/GitLab/self-managed、PARTIAL/resume 対応）、attest / portfolio、contribution-v2、暗黙 PyPI update check なし、`report-v2` / `person-v1` JSON スキーマ契約および `grift verify` 独立検算互換性、構造化ファクトシート・`--anonymize`・`--disclosure-level` JSON 連動・`change_granularity`・`production_test_cochange` 定義は引き続き維持
 
 ## [1.0.3] — 2026-12-25
 

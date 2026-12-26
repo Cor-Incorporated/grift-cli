@@ -66,7 +66,16 @@ def projects(tmp_path: Path) -> tuple[Path, Path]:
 
 def _me(projects: tuple[Path, Path], out: Path, identity: Path) -> None:
     code, _out, err = _run(
-        ["me", *map(str, projects), "--yes", "--email", EMAIL, "--save-identity", str(identity)]
+        [
+            "me",
+            *map(str, projects),
+            "--yes",
+            "--detail",
+            "--email",
+            EMAIL,
+            "--save-identity",
+            str(identity),
+        ]
         + ["--format", "both", "--out", str(out), "--as-of", "2025-04-01"]
     )
     assert code == 0, err
@@ -89,7 +98,7 @@ def test_person_document_matches_the_project_reports(
     text = "\n".join(path.read_text(encoding="utf-8") for path in out.rglob("*") if path.is_file())
     assert OTHER not in text and "Someone Else" not in text and EMAIL not in text
     markdown = (out / "me.md").read_text(encoding="utf-8")
-    assert markdown.startswith("# `hanako-example` の記録（2 つのプロジェクト）")
+    assert markdown.startswith("# `hanako-example` の詳細記録（2 つのプロジェクト）")
     assert "## プロジェクトをまたいだ記録（横軸）" in markdown
     assert "| alpha | py | 24 / 29 |" in markdown
 
