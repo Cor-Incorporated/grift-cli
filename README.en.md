@@ -58,7 +58,7 @@ uv tool install grift-cli
 grift --version
 ```
 
-It is installed when this prints `grift 1.1.0`.
+It is installed when this prints `grift 1.1.1`.
 
 - **Upgrading from an older release (`0.9.x` or a pinned pre-release such as `1.0.0a1` / `1.0.2a1` / `1.0.2a2`)**: run `uv tool install --force --refresh grift-cli` to clear any version pin and refresh the package cache.
 - Without uv, `pipx install grift-cli`, or `pip install grift-cli` inside a virtual environment, works the same.
@@ -312,7 +312,7 @@ steps:
   - uses: actions/setup-python@v5
     with:
       python-version: "3.12"
-  - uses: Cor-Incorporated/grift-cli@v1.1.0
+  - uses: Cor-Incorporated/grift-cli@v1.1.1
     with:
       scope: repo
       comment: false
@@ -349,7 +349,7 @@ docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/repo" grift-cli repo . --fo
 - [What verify guarantees, and what it does not](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/en/verify-guarantees.md): the scope of `grift verify`, laid out as an attack tree
 - [Decision tables for tendencies and trait hypotheses](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/en/trait-profile.md): which numbers produce which sentence
 - Output formats: [report-v1](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/en/report-schema.md), [export](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/en/export-schema.md), [identity](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/en/identity-schema.md); in Japanese: [report-v2](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/report-v2.md), [alignment](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/alignment-schema.md), [project](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/project-schema.md)
-- [Changelog](https://github.com/Cor-Incorporated/grift-cli/blob/main/CHANGELOG.md) (in Japanese) and [1.1.0 migration notes](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/en/migration-v110.md)
+- [Changelog](https://github.com/Cor-Incorporated/grift-cli/blob/main/CHANGELOG.md) (in Japanese) and [1.1.1 migration notes](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/en/migration-v111.md)
 
 Product site: [griftai.org](https://griftai.org) (Japanese).
 

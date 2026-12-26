@@ -35,6 +35,9 @@ from tep_core.gitutil import GitError, _run_git
 from tep_core.person_detail import render_person_detail
 from tep_core.person_render import render_person_summary
 from tep_core.person_window import Window
+from tep_core.trait_evidence import recorded_shallow
+from tep_core.trait_profile import not_shown_reason
+from tep_core.usage_terms import NORMS_URL
 from tep_core.identity import (
     CANONICAL_ID_PATTERN,
     CANONICAL_ID_RE,
@@ -119,10 +122,29 @@ def other_emails(repo: Path, emails: list[str]) -> list[tuple[str, int]]:
     return sorted(counts.items(), key=lambda item: (-item[1], item[0]))
 
 
+_DISCLOSURE_COMPACT_THRESHOLD = 10
+_DISCLOSURE_COMPACT_LIMIT = 5
+
+
 def disclosure(
-    canonical_id: str, counted: list[tuple[str, int]], others: list[tuple[str, int]] | None = None
+    canonical_id: str,
+    counted: list[tuple[str, int]],
+    others: list[tuple[str, int]] | None = None,
+    *,
+    verbose: bool = False,
 ) -> str:
-    rows = "\n".join(f"  - {email}: {count} 件" for email, count in counted)
+    if len(counted) > _DISCLOSURE_COMPACT_THRESHOLD and not verbose:
+        ordered = sorted(counted, key=lambda item: (-item[1], item[0]))
+        head = ordered[:_DISCLOSURE_COMPACT_LIMIT]
+        rest = ordered[_DISCLOSURE_COMPACT_LIMIT:]
+        rest_commits = sum(count for _label, count in rest)
+        lines = [f"  - {email}: {count:,} 件" for email, count in head]
+        lines.append(
+            f"  - ... ほか {len(rest)} 件（計 {rest_commits:,} 件 / 全件表示は --verbose）"
+        )
+        rows = "\n".join(lines)
+    else:
+        rows = "\n".join(f"  - {email}: {count} 件" for email, count in counted)
     extra = ""
     if others:
         listed = "\n".join(f"  - {email}: {count} 件" for email, count in others)
@@ -135,12 +157,12 @@ def disclosure(
         f"grift me は、次のメールで書かれた変更を、あなた（{canonical_id}）の変更として数えます。\n"
         f"{rows}\n"
         f"{extra}"
-        "数えた結果から、本人向けの 1 枚（進め方の文・面談で確認したいこと・根拠の表）を作ります。\n"
+        "数えた結果から、観測サマリ（集計内訳・行動特性と根拠・主要プロジェクト表・確認観点）を作ります。\n"
         "計算はこの PC の中だけで行い、どこにも送りません。\n"
         "続けると、この実行に本人の同意の記録"
         f"（consent = {RECORDED_EXPLICIT_CONSENT}、authority = {SUBJECT_AUTHORITY}）を付けます。\n"
         "あなた自身の変更であることを確かめてから続けてください。"
-        "ほかの人の記録に代わりに同意することはできません（docs/norms.md 4 条）。\n"
+        f"ほかの人の記録に代わりに同意することはできません（利用規範 4 条: {NORMS_URL}）。\n"
     )
 
 
@@ -218,9 +240,9 @@ def _digests(identity: Path) -> set[str]:
 
 def _timelines(
     repo: Path, digests: set[str], rev: str | None, window: Window
-) -> tuple[list[dict], list[str], list[dict]]:
-    """The person's changes, the days of their merges, and every human's changes in the
-    project, all cut to the run's window (ADR-0008 R3).
+) -> tuple[list[dict], list[str], list[dict], dict[str, int]]:
+    """The person's changes, the days of their merges, every human's changes in the
+    project, and per-repo deterministic funnel counters, all cut to the run's window.
 
     Commits reachable from `--rev` (default HEAD), from `--since` and up to `--as-of`
     when given; without `--as-of` every reachable commit counts, as in the actor report.
@@ -228,9 +250,14 @@ def _timelines(
 
     from tep_core.identity import email_identity_sha256
     from tep_core.origin import is_bot_email
-    from tep_core.timeline import merge_days, records_by_email
+    from tep_core.timeline import (
+        merge_days_and_counts_by_email,
+        records_and_funnel_by_email,
+    )
 
-    by_email = records_by_email(repo, rev, until=window.as_of, since=window.since)
+    by_email, nonmerge_funnel = records_and_funnel_by_email(
+        repo, rev, until=window.as_of, since=window.since
+    )
     person: list[dict] = []
     project: list[dict] = []
     for email, rows in by_email.items():
@@ -239,11 +266,39 @@ def _timelines(
             person.extend(rows)
         if mine or not is_bot_email(email):
             project.extend(rows)
-    merges = merge_days(repo, digests, rev, until=window.as_of, since=window.since)
+    merge_by_email, merge_funnel = merge_days_and_counts_by_email(
+        repo, rev, until=window.as_of, since=window.since
+    )
+    merges = sorted(
+        day
+        for email, values in merge_by_email.items()
+        if email_identity_sha256(email) in digests
+        for day in values
+    )
+    nonmerge_total = 0
+    empty_no_files = 0
+    out_of_window = 0
+    for email, counters in nonmerge_funnel.items():
+        if email_identity_sha256(email) in digests:
+            nonmerge_total += counters["nonmerge_total"]
+            empty_no_files += counters["empty_no_files"]
+            out_of_window += counters["out_of_window"]
+    merges_total = sum(
+        counters["merges_total"]
+        for email, counters in merge_funnel.items()
+        if email_identity_sha256(email) in digests
+    )
+    repo_funnel = {
+        "raw_commits": nonmerge_total + merges_total,
+        "merge_commits": merges_total,
+        "empty_no_files": empty_no_files,
+        "out_of_window": out_of_window,
+    }
     return (
         sorted(person, key=lambda row: row["day"]),
         merges,
         sorted(project, key=lambda row: row["day"]),
+        repo_funnel,
     )
 
 
@@ -266,14 +321,19 @@ def _copy_matches(
     parent: tuple[Path | None, str | None],
     *,
     skip_failed: bool = False,
-) -> list[set[str]]:
+) -> tuple[list[set[str]], list[set[str]]]:
     """Per project, the person's commits whose patch equals another author's commit in
-    another project of the run or in the parent repository (ADR-0008 R5)."""
+    another project of the run or in the parent repository (ADR-0008 R5).
+
+    Returns ``(all_matches, parent_only_matches)`` so the funnel distinguishes
+    cross-repo duplicate patches from parent/fork-inherited patches without extra git calls.
+    """
 
     from tep_core.copycheck import author_shas, others_table, patch_ids, same_patch
 
     if len(repos) < 2 and parent[0] is None:
-        return [set() for _repo in repos]
+        empty = [set() for _repo in repos]
+        return empty, [set() for _repo in repos]
     ids: list[dict[str, str]] = []
     for repo in repos:
         try:
@@ -296,10 +356,25 @@ def _copy_matches(
             continue
         others.append({sha: patch for sha, patch in table.items() if sha not in own})
     upstream = others_table(parent[0], digests, parent[1]) if parent[0] else {}
-    return [
+    parent_hits = [
+        same_patch(mine[i], ids[i], [upstream]) if upstream else set()
+        for i in range(len(repos))
+    ]
+    all_hits = [
         same_patch(mine[i], ids[i], [t for j, t in enumerate(others) if j != i] + [upstream])
         for i in range(len(repos))
     ]
+    return all_hits, parent_hits
+
+
+def _is_shallow_actor_report(report: dict) -> bool:
+
+    prov = report.get("provenance")
+    view = report.get("self_view")
+    return bool(
+        (isinstance(prov, dict) and recorded_shallow(prov))
+        or (isinstance(view, dict) and not_shown_reason(view) == "shallow_history")
+    )
 
 
 def _assemble(
@@ -327,10 +402,15 @@ def _assemble(
     seen = []
     failed_names: list[str] = []
     total = len(repos)
+    verbose = bool(getattr(args, "verbose", False))
     show_progress = total >= 5 and skip_failed
+    inline_progress = show_progress and sys.stderr.isatty() and not verbose
     for index, (name, repo) in enumerate(zip(names, repos), 1):
         if show_progress:
-            sys.stderr.write(f"[{index}/{total}] 分析中: {name}\n")
+            if inline_progress:
+                sys.stderr.write(f"\r\033[K[{index}/{total}] 分析中: {name}")
+            else:
+                sys.stderr.write(f"[{index}/{total}] 分析中: {name}\n")
             sys.stderr.flush()
         try:
             actor_report, repo_report = _analyze(repo, canonical_id, identity, args)
@@ -339,6 +419,8 @@ def _assemble(
             if not skip_failed:
                 raise
             failed_names.append(name)
+            if inline_progress:
+                sys.stderr.write("\r\033[K")
             sys.stderr.write(
                 f"警告: {name} の履歴を読み取れなかったためスキップしました（{str(exc).splitlines()[0][:120]}）。\n"
             )
@@ -346,14 +428,20 @@ def _assemble(
         kept_names.append(name)
         kept_repos.append(repo)
         seen.append((actor_report, repo_report, *tl))
+    if inline_progress:
+        sys.stderr.write("\r\033[K")
+        sys.stderr.flush()
     if not seen:
         raise _Stop("読み取れるリポジトリがありませんでした（すべて履歴不完全または読み取り失敗）。")
     if failed_names and scope is not None:
         scope = {**scope, "projects_counted": len(kept_repos)}
     if show_progress and len(kept_repos) >= 2:
-        sys.stderr.write(f"プロジェクト間の重複差分を照合中（{len(kept_repos)} リポジトリ）...\n")
+        if inline_progress:
+            sys.stderr.write(f"\r\033[Kプロジェクト間の重複差分を照合中（{len(kept_repos)} リポジトリ）...")
+        else:
+            sys.stderr.write(f"プロジェクト間の重複差分を照合中（{len(kept_repos)} リポジトリ）...\n")
         sys.stderr.flush()
-    matches = _copy_matches(
+    matches, parent_matches = _copy_matches(
         kept_repos,
         digests,
         rev,
@@ -361,6 +449,9 @@ def _assemble(
         parent,
         skip_failed=skip_failed,
     )
+    if inline_progress and len(kept_repos) >= 2:
+        sys.stderr.write("\r\033[K")
+        sys.stderr.flush()
     cues = []
     for repo, item, found in zip(kept_repos, seen, matches):
         try:
@@ -385,6 +476,7 @@ def _assemble(
         kept_repos,
         seen,
         matches,
+        parent_matches,
         cues,
         canonical_id,
         args,
@@ -400,6 +492,7 @@ def _person_document(
     repos: list[Path],
     seen: list[tuple],
     matches: list[set[str]],
+    parent_matches: list[set[str]],
     cues: list[dict],
     canonical_id: str,
     args: Namespace,
@@ -414,9 +507,57 @@ def _person_document(
 
     rev = getattr(args, "rev", None)
     rows, pooled, pooled_merges = [], [], []
-    for name, repo, item, found, cue in zip(names, repos, seen, matches, cues):
-        actor_report, repo_report, person_records, merges, project_records = item
+    funnel = {
+        "raw_commits": 0,
+        "net_commits": 0,
+        "merge_commits": 0,
+        "dup_patches": 0,
+        "fork_or_template": 0,
+        "bot_commits": 0,
+        "vendor_generated": 0,
+        "out_of_window": 0,
+        "empty_no_files": 0,
+        "shallow_excluded": 0,
+    }
+    rework_pooled = {
+        "population": 0,
+        "corrective_commits": 0,
+        "retouch_commits": 0,
+    }
+    for name, repo, item, found, parent_found, cue in zip(
+        names, repos, seen, matches, parent_matches, cues
+    ):
+        actor_report, repo_report, person_records, merges, project_records, repo_funnel = item
         kept = [row for row in person_records if row["sha"] not in found]
+        is_shallow = _is_shallow_actor_report(actor_report)
+        funnel["raw_commits"] += repo_funnel["raw_commits"]
+        funnel["merge_commits"] += repo_funnel["merge_commits"]
+        funnel["empty_no_files"] += repo_funnel["empty_no_files"]
+        funnel["out_of_window"] += repo_funnel["out_of_window"]
+        funnel["fork_or_template"] += len(parent_found)
+        funnel["dup_patches"] += len(found - parent_found)
+        if is_shallow:
+            funnel["shallow_excluded"] += len(kept)
+        else:
+            funnel["net_commits"] += len(kept)
+            rw = actor_report.get("rework")
+            if isinstance(rw, dict) and rw.get("kind") == "observed":
+                corr = rw.get("corrective_rework_rate") or {}
+                ret = rw.get("path_retouch_rate") or {}
+                pop = corr.get("population")
+                c_cnt = corr.get("corrective_commits")
+                r_cnt = ret.get("retouch_commits")
+                if (
+                    isinstance(pop, int)
+                    and not isinstance(pop, bool)
+                    and isinstance(c_cnt, int)
+                    and not isinstance(c_cnt, bool)
+                    and isinstance(r_cnt, int)
+                    and not isinstance(r_cnt, bool)
+                ):
+                    rework_pooled["population"] += pop
+                    rework_pooled["corrective_commits"] += c_cnt
+                    rework_pooled["retouch_commits"] += r_cnt
         pooled += kept
         pooled_merges += merges
         person = summarize(kept, merge_days=merges, recent=window.recent)
@@ -440,6 +581,8 @@ def _person_document(
         ),
         window=window.record(),
         scope=scope,
+        funnel=funnel,
+        rework_pooled=rework_pooled,
     )
     if getattr(args, "anonymize", False):
         from tep_core.sanitize import sanitize_person_v1
@@ -665,7 +808,8 @@ def _consent(args: Namespace, repos: list[Path], counted: Counted, emails: list[
         else [(f"{name}: {email}", count) for name, rows in counted for email, count in rows]
     )
     ordered = sorted(others.items(), key=lambda item: (-item[1], item[0]))
-    return _confirmed(args, disclosure(canonical_id, listed, ordered))
+    verbose = bool(getattr(args, "verbose", False))
+    return _confirmed(args, disclosure(canonical_id, listed, ordered, verbose=verbose))
 
 
 def _keep_identity(saved: Path | None, text: str) -> None:

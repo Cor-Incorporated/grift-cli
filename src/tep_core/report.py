@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from tep_core.cochange import MIN_POPULATION_FOR_RATE
+from tep_core.usage_terms import NORMS_URL
 
 # P0-d-2: first-party merges are not narrated as upstream_sync.
 _ORIGIN_ORDER = (
@@ -81,8 +82,8 @@ def shared_block(report: dict[str, Any]) -> list[str]:
     tenant = activity.get("tenant_commits") or {}
     if tenant.get("kind") == "observed" and scope == "tenant":
         lines.append(f"- tenant commits: {tenant['value']} commits")
-    lines.append("- 読み方: 本レポートは証拠であり判定ではない（docs/norms.md 参照）")
-    lines.append("- Reading: this report is evidence, not a verdict (see docs/norms.md)")
+    lines.append(f"- 読み方: 本レポートは証拠であり判定ではない（利用規範: {NORMS_URL}）")
+    lines.append(f"- Reading: this report is evidence, not a verdict (see {NORMS_URL})")
     return lines
 
 
@@ -327,7 +328,7 @@ def readers_guide_lines() -> list[str]:
         "## この数値でしてはいけない判断 / Decisions these numbers must NOT be used for",
         "- このレポートは「観測できた証拠」であり、書かれていないことは「無かったこと」を意味しません / This report is observed evidence; what is not written does not mean it did not happen",
         "- 分布位置は同スコープ・同文脈の repo 間の位置であり、優劣の等級ではありません / Distribution positions are locations among same-scope, same-context repositories — not grades",
-        "- 単独の数値での合否判断・他者との比較表の作成は TEP 非準拠です（docs/norms.md 参照） / Standalone pass/fail decisions and person-to-person comparison tables are non-compliant with the TEP norms (see docs/norms.md)",
+        f"- 単独の数値での合否判断・他者との比較表の作成は TEP 非準拠です（利用規範: {NORMS_URL}） / Standalone pass/fail decisions and person-to-person comparison tables are non-compliant with the TEP norms (see {NORMS_URL})",
         "- 観測には限界があります（各指標の limit 欄を参照してください） / Observations have limits (see each metric's limit notes)",
     ]
 

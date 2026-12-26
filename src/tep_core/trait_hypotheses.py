@@ -102,16 +102,27 @@ def _strength(n: int) -> str:
     return f"中（n={n}, n>=100）" if n >= MEDIUM_N else f"低（n={n}, n<100）"
 
 
-def _line(key: str, basis: str, n: int, **names: str) -> list[str]:
+def _item(key: str, basis: str, n: int, **names: str) -> dict[str, Any]:
+    return {
+        "key": key,
+        "label": HYPOTHESES[key].format(**names),
+        "basis": basis,
+        "n": n,
+        "threshold": THRESHOLDS[key],
+        "question": QUESTIONS[key].format(**names),
+    }
+
+
+def _line_from_item(item: dict[str, Any]) -> list[str]:
     return [
-        f"- {HYPOTHESES[key].format(**names)}",
-        f"  - 根拠: {basis}",
-        f"  - 統計確度: {_strength(n)} / 判定条件: {THRESHOLDS[key]}",
-        f"  - 確認観点: {QUESTIONS[key].format(**names)}",
+        f"- {item['label']}",
+        f"  - 根拠: {item['basis']}",
+        f"  - 統計確度: {_strength(int(item['n']))} / 判定条件: {item['threshold']}",
+        f"  - 確認観点: {item['question']}",
     ]
 
 
-def _tests(report: dict[str, Any]) -> list[str]:
+def _tests_items(report: dict[str, Any]) -> list[dict[str, Any]]:
     profile = report.get("verification_profile") or {}
     if profile.get("kind") != "observed":
         return []
@@ -124,7 +135,7 @@ def _tests(report: dict[str, Any]) -> list[str]:
     if test_only is None:
         test_only = _int((profile.get("test_only_commit_count") or {}).get("value"))
     only_note = f" / 単独テスト変更 {test_only} 件" if test_only is not None else ""
-    lines: list[str] = []
+    items: list[dict[str, Any]] = []
     if co.get("kind") == "observed" and prod_n is not None and prod_n >= MIN_N:
         share = Decimal(co_count) / Decimal(prod_n) if co_count is not None else _value(co)
         if share is not None:
@@ -134,9 +145,9 @@ def _tests(report: dict[str, Any]) -> list[str]:
                 f"{only_note}"
             )
             if share >= Decimal("0.30"):
-                lines += _line("tests_with_changes", basis, prod_n)
+                items.append(_item("tests_with_changes", basis, prod_n))
             elif share <= Decimal("0.05"):
-                lines += _line("tests_apart", basis, prod_n)
+                items.append(_item("tests_apart", basis, prod_n))
     pairing = profile.get("fix_with_test_pairing") or {}
     fixes = _int(pairing.get("sample_size"))
     if fixes is None:
@@ -146,11 +157,11 @@ def _tests(report: dict[str, Any]) -> list[str]:
         share = Decimal(with_test) / Decimal(fixes)
         if share >= Decimal("0.5"):
             basis = f"修正コミットのうちテスト併修 {with_test}/{fixes} 件（{_percent(share)}%）"
-            lines += _line("fix_with_tests", basis, fixes)
-    return lines
+            items.append(_item("fix_with_tests", basis, fixes))
+    return items
 
 
-def _areas(report: dict[str, Any]) -> list[str]:
+def _areas_items(report: dict[str, Any]) -> list[dict[str, Any]]:
     profile = report.get("surface_profile") or {}
     shares = (profile.get("surface_commit_share") or {}).get("values") or {}
     n = _int((profile.get("surface_commit_share") or {}).get("sample_size")) or _int(
@@ -163,15 +174,15 @@ def _areas(report: dict[str, Any]) -> list[str]:
     if deep:
         area = deep[0]
         basis = f"{PLACE_NAMES[area]}に触れた変更 {_percent(values[area])}%（n={n} 件）"
-        return _line("deep_area", basis, n, area=PLACE_NAMES[area])
+        return [_item("deep_area", basis, n, area=PLACE_NAMES[area])]
     broad = [area for area in NAMED_AREAS if values[area] >= Decimal("0.20")]
     if len(broad) >= 3:
         names = "・".join(f"{PLACE_NAMES[area]} {_percent(values[area])}%" for area in broad)
-        return _line("broad_areas", f"{names}（n={n} 件）", n)
+        return [_item("broad_areas", f"{names}（n={n} 件）", n)]
     return []
 
 
-def _rhythm(report: dict[str, Any]) -> list[str]:
+def _rhythm_items(report: dict[str, Any]) -> list[dict[str, Any]]:
     rhythm = report.get("change_rhythm") or {}
     burst, long = rhythm.get("burst_share_le_2d") or {}, rhythm.get("long_gap_share_ge_30d") or {}
     b, g, n = _value(burst), _value(long), _int(burst.get("sample_size"))
@@ -179,13 +190,13 @@ def _rhythm(report: dict[str, Any]) -> list[str]:
         return []
     basis = f"間隔 {n} 回のうち 2 日以内 {_percent(b)}%、30 日以上 {_percent(g)}%"
     if b >= Decimal("0.80") and g <= Decimal("0.02"):
-        return _line("steady_flow", basis, n)
+        return [_item("steady_flow", basis, n)]
     if b >= Decimal("0.60") and g >= Decimal("0.05"):
-        return _line("focus_and_pause", basis, n)
+        return [_item("focus_and_pause", basis, n)]
     return []
 
 
-def _work(report: dict[str, Any]) -> list[str]:
+def _work_items(report: dict[str, Any]) -> list[dict[str, Any]]:
     work = (((report.get("role_profile") or {}).get("dimensions") or {}).get("work_type")) or {}
     modify, create = work.get("modify") or {}, work.get("create") or {}
     n = _int(modify.get("denominator"))
@@ -194,14 +205,14 @@ def _work(report: dict[str, Any]) -> list[str]:
     m, c = _value(modify), _value(create)
     if m is not None and m >= Decimal("0.70"):
         basis = f"既存ファイル改修 {modify.get('numerator')}/{n} 件（{_percent(m)}%）"
-        return _line("maintainer", basis, n)
+        return [_item("maintainer", basis, n)]
     if c is not None and c >= Decimal("0.40"):
         basis = f"新規ファイル追加 {create.get('numerator')}/{n} 件（{_percent(c)}%）"
-        return _line("builder", basis, n)
+        return [_item("builder", basis, n)]
     return []
 
 
-def _integration(report: dict[str, Any]) -> list[str]:
+def _integration_items(report: dict[str, Any]) -> list[dict[str, Any]]:
     """A share of the person's own commits, not a count.
 
     A count of 20 merges fired for 11 of 15 sampled OSS contributors (2026-12-06),
@@ -214,15 +225,38 @@ def _integration(report: dict[str, Any]) -> list[str]:
     if merges is None or n is None or merges < 20 or merges * 3 < n:
         return []
     basis = f"マージコミット {merges}/{n} 件（{_percent(Decimal(merges) / Decimal(n))}%）"
-    return _line("integrator", basis, n)
+    return [_item("integrator", basis, n)]
+
+
+def extract_hypotheses(report: dict[str, Any]) -> list[dict[str, Any]]:
+    """Structured hypotheses for one person's report, in a fixed axis order (not by merit)."""
+
+    return [
+        *_tests_items(report),
+        *_areas_items(report),
+        *_rhythm_items(report),
+        *_work_items(report),
+        *_integration_items(report),
+    ]
 
 
 def hypothesis_lines(report: dict[str, Any]) -> list[str]:
     """The hypotheses for one person's report, in a fixed axis order (not by merit)."""
 
-    lines = [*_tests(report), *_areas(report), *_rhythm(report), *_work(report)]
-    lines += _integration(report)
-    return [HEADING, "", INTRO, "", *lines, ""] if lines else []
+    items = extract_hypotheses(report)
+    if not items:
+        return []
+    lines: list[str] = []
+    for item in items:
+        lines.extend(_line_from_item(item))
+    return [HEADING, "", INTRO, "", *lines, ""]
 
 
-__all__ = ["HEADING", "HYPOTHESES", "QUESTIONS", "THRESHOLDS", "hypothesis_lines"]
+__all__ = [
+    "HEADING",
+    "HYPOTHESES",
+    "QUESTIONS",
+    "THRESHOLDS",
+    "extract_hypotheses",
+    "hypothesis_lines",
+]
