@@ -217,10 +217,12 @@ def build_person(
     pooled_timeline: dict[str, Any] | None = None,
     window: dict[str, Any] | None = None,
     scope: dict[str, Any] | None = None,
+    funnel: dict[str, Any] | None = None,
+    rework_pooled: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     summary = cross_repo(rows)
     pooled = dict(pooled_timeline or {})
-    return {
+    doc: dict[str, Any] = {
         "schema_version": PERSON_SCHEMA_VERSION,
         "subject": {"canonical_id": canonical_id},
         "provenance": {
@@ -243,6 +245,11 @@ def build_person(
         if len(rows) >= 2
         else [],
     }
+    if funnel is not None:
+        doc["funnel"] = dict(funnel)
+    if rework_pooled is not None:
+        doc["rework_pooled"] = dict(rework_pooled)
+    return doc
 
 
 def _area_text(row: dict[str, Any]) -> str:
@@ -516,6 +523,7 @@ __all__ = [
     "CROSS_QUESTIONS",
     "CROSS_THRESHOLDS",
     "PERSON_SCHEMA_VERSION",
+    "_cross_basis",
     "build_person",
     "cue_lines",
     "cross_hypotheses",

@@ -31,6 +31,7 @@ from tep_core.contribution_v2 import (
     resolve_purpose,
     validate_v2_payload,
 )
+from tep_core.usage_terms import NORMS_URL
 
 CONTRIBUTE_PURPOSE = PURPOSE
 
@@ -534,18 +535,19 @@ def _assert_no_private_shape(payload: dict[str, Any]) -> None:
             raise ValueError(f"payload contains forbidden key {key!r}")
 
 
+
 INTAKE_REPO = "https://github.com/Cor-Incorporated/tep-contributions"
 
 CONFIRMATION_TEXT = """この提出について（必読）/ About this submission (read first):
 1. 上記の payload 全文が提出内容のすべてです / The payload above is the entirety of the submission
 2. public-prの場合、この提出は公開コーパスに載ります（Git履歴にも残ります）。local/controlledは自動提出されません / With public-pr, this submission enters the public corpus and Git history; local/controlled payloads are not auto-submitted
 3. aggregate に repo 名は含まれません。named-public は明示権限のあるproject/accountだけを含みます。特徴の組合せから推測されるリスクはゼロではありません / Aggregate contains no repo name; named-public contains only explicitly authorized project/account data. Re-identification risk from feature combinations is not zero
-4. 用途は「{purpose}」に限定され、それ以外（SaaS 等への転用を含む）には使われません（docs/norms.md 保持・削除条項）/ Use is restricted to "{purpose}" — nothing else, including SaaS reuse (see the norms retention section)
+4. 用途は「{purpose}」に限定され、それ以外（SaaS 等への転用を含む）には使われません（利用規範 保持・削除条項: {norms}）/ Use is restricted to "{purpose}" — nothing else, including SaaS reuse (see norms retention section: {norms})
 5. analyze/report はofflineです。repo/actorの公開取得、update --check、contribute --open、cosign keylessだけが明示network経路です。verifyは保存証跡を再生し再接続しません / analyze/report are offline. Only explicit repo/actor public fetch, update --check, contribute --open, and cosign keyless use the network; verify replays saved evidence without reconnecting
 6. door は local / controlled / public-pr です。公開受け口は {intake}。代理PR経路は提出者identityを非公開にしてもpayload自体は公開されます。「private payload door」ではありません / Doors are local, controlled, and public-pr; public intake is {intake}. A proxy PR may hide submitter identity, but the payload itself becomes public; it is not a private-payload door
 7. public-pr は削除PRを出しても既存clone/forkを含むGit履歴から完全撤回できません / A public-pr cannot be fully withdrawn from existing Git history, clones, or forks
 8. --open を使う場合 / If you use --open: **この方法は公開ドアです。あなたの GitHub アカウント名が PR に表示されます / this is the PUBLIC door; your GitHub account name will appear on the PR**。fork がまだ無い場合は自動作成されます / a fork under your account will be auto-created if you do not have one
-""".format(purpose=CONTRIBUTE_PURPOSE, intake=INTAKE_REPO)
+""".format(purpose=CONTRIBUTE_PURPOSE, intake=INTAKE_REPO, norms=NORMS_URL)
 
 
 def render_confirmation(payload: dict[str, Any]) -> str:

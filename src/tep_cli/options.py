@@ -7,12 +7,12 @@ from pathlib import Path
 
 from tep_core.contribution_v2 import PURPOSES
 
-from tep_core.usage_terms import DISCLOSURE_LEVELS
+from tep_core.usage_terms import DISCLOSURE_LEVELS, NORMS_URL
 from tep_core.v2_constants import ROLE_LENSES
 from tep_core.version import __version__
 
-_EPILOG = """サブコマンド早見表 / Quick command guide:
-  grift me [PATH ...]       自分の観測サマリを 1 画面で表示（既定: 40〜70行）
+_EPILOG = f"""サブコマンド早見表 / Quick command guide:
+  grift me [PATH ...]       自分の観測サマリを 1 画面で表示（既定: 40〜60行）
   grift output [PATH ...]   全プロジェクト比較表・CSV・JSON・詳細MDを出力
   grift contribute          機密を除いた統計を研究分布へ確認・提供（--dry-run で事前確認）
   grift verify FILE         JSON とリポジトリから結果を独立検算
@@ -33,7 +33,7 @@ _EPILOG = """サブコマンド早見表 / Quick command guide:
 norms: TEP is evidence, not a verdict. Actor basis may be public, claimed,
 admin-authorized, nonconsenting, or unknown; the CLI proves neither consent nor personhood.
 Experience/role requires consent=recorded-explicit-consent; state or authority alone is insufficient.
-詳細: README（利用規範: docs/norms.md）"""
+詳細: README（利用規範: {NORMS_URL}）"""
 
 _FORMATS = ("md", "json", "both")
 
@@ -764,7 +764,7 @@ def _add_contribute_parser(sub: argparse._SubParsersAction) -> None:
         default=None,
         help=(
             "Purpose this submission is bound to; recorded in the payload and "
-            "the only use the recipient is permitted (docs/norms.md). "
+            f"the only use the recipient is permitted ({NORMS_URL}). "
             "Default: reference-distributions, the v0.6 meaning."
         ),
     )
@@ -1159,6 +1159,11 @@ def _add_person_shared_output_options(
         "--feedback-all",
         action="store_true",
         help="Emit all feedback checklist items without the 15-item cap (implies --feedback-sheet)",
+    )
+    output_grp.add_argument(
+        "--verbose",
+        action="store_true",
+        help="Show all repositories in consent disclosure, duplicate-history notices, and line-by-line progress",
     )
 
 

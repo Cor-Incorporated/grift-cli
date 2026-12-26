@@ -4,6 +4,35 @@
 
 タグ・PyPI・リポ public 化は本ファイルの記載対象外（人間ゲート）。
 
+## [1.1.1] — 2026-12-26
+
+1.1.1（パッチリリース）。`grift me` 既定出力の 1 画面（40〜60 行）を「1 枚で読んで納得・共有できる高密度ファクトシート」へ磨き上げ、同一履歴の代表作業木選定、多数リポジトリ走査時のログノイズ削減、正確な集計ファネル（bot 誤認防止）、公開規範 URL 化を実装。`DEFINITION_VERSION` を `tep-v1.1.0-2026-12-26` → `tep-v1.1.1-2026-12-26` に更新。移行は [docs/migration-v111.md](docs/migration-v111.md)（英語: `docs/en/migration-v111.md`）。
+
+### Added
+
+- `grift me` / `grift output` に `--verbose` オプションを追加（多数リポジトリ走査時の同意前リスト全件展開・重複履歴統合ログ全件出力・行単位進捗表示）
+- ヘッダー直下に「集計内訳（データ衛生・除外ファネル）」を追加（`src/tep_core/timeline.py`, `src/tep_cli/me_cmd.py`, `src/tep_core/person.py`, `src/tep_core/person_render.py`）:
+  - 検出総コミット数 → 本人実変更数と、1 件以上該当した除外区分（`merge` / `生成物・vendor` / `fork・テンプレート由来` / `bot` / `リポ間重複差分` / `期間外` / `ファイル変更なし等` / `浅い clone 対象外`）のみを厳密な恒等式で表示（未該当の区分は表示せず、`bot` 誤認を防止）
+- `src/tep_core/trait_hypotheses.py` に構造化抽出ヘルパー `extract_hypotheses()` を追加し、単一リポジトリ実行時でも `[単一観測]` の根拠・統計確度・判定基準を 1 枚サマリへ直接表示
+- `src/tep_core/usage_terms.py` に公開規範定数 `NORMS_URL = "https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/norms.md"` を定義し、CLI 出力・ヘルプ・`usage_terms.norms_ref` のローカル未解決パス表記を統一
+
+### Changed
+
+- `grift me` 既定サマリを 4 セクション・40〜60 行目安の高密度ファクトシートへ刷新（`src/tep_core/person_render.py`）:
+  - **1. 開発実績・スタイルの要約**: 主力言語・主要作業領域 3 区分、プール集計の同一コミットテスト併修率＋単独テスト件数、公開検証データ参考値（repo 単位・`v2026.11`・117 件中計測対象 68 件: 全体中央値 14%・四分位範囲 5〜28% / 検証文化のある公開 OSS 群 A 群 n=18 中央値 24%）、対象コミット全体のプール集計による変更粒度（行数・ファイル数中央値と IQR）・既存改修率・新規追加率・21 日手戻り率・磨き直し率
+  - **2. 条件合致した行動特性（固定閾値による機械抽出）**: 最大 6 件 × 2 行で根拠（分子/分母・%）・統計確度・直近 1 年 / 過去期間・固定閾値を併記
+  - **3. 主要プロジェクト一覧**: 7 列コンパクト表（`リポジトリ | 言語 | 実変更(期間) | 主要領域(2区分) | テスト併修(+単独) | 粒度中央値 / 既存改修 | 履歴構造`）へ横幅圧縮
+  - **4. 面談・自己振り返りでの確認観点**: 発火した行動特性に対応する確認観点を重複排除し 2〜3 点表示
+- 多数リポジトリ走査時の同意前リスト（10 件超は件数降順の先頭 5 件＋要約）および進捗表示（TTY かつ非 `--verbose` 時は 1 行上書き更新）を整理し端末ノイズを削減（`src/tep_cli/me_cmd.py`, `src/tep_cli/me_select.py`）
+
+### Fixed
+
+- 同一ルートコミットを持つ作業木・複製クローン混在時の代表選定（`src/tep_cli/me_select.py`）を「対象アクター（または HEAD）の最新コミット日時 → 到達可能コミット総数 → パス階層の浅さ → 正規化パス辞書順」の決定論的ルールへ修正し、新しい履歴を持つ作業木が古い複製に統合される問題を解消。ディレクトリ名が衝突するグループは相対パス表記で区別するよう改善
+
+### Unchanged Contracts (from 0.6.0–1.1.0)
+
+- provider-neutral Forge証跡（GitHub/GitLab/self-managed、PARTIAL/resume 対応）、attest / portfolio、contribution-v2、暗黙 PyPI update check なし、LLM 不使用・完全決定論的計測、`report-v2` / `person-v1` JSON スキーマ契約・`grift verify` 独立検算互換性、禁止語彙ゲート（比較語・類型語・規範語 0 件）、`grift output` / `grift contribute` の各契約は引き続き維持
+
 ## [1.1.0] — 2026-12-26
 
 1.1.0（マイナーリリース）。数十〜百件規模の実ワークスペースで `grift me` の出力が数千行に膨張する UX 課題を解消し、「1 画面サマリの `grift me`」と「表・CSV・JSON・詳細レポート書き出しの `grift output`」へ体験を再設計。`DEFINITION_VERSION` を `tep-v1.0.3-2026-12-25` → `tep-v1.1.0-2026-12-26` に更新。移行は [docs/migration-v110.md](docs/migration-v110.md)（英語: `docs/en/migration-v110.md`）。

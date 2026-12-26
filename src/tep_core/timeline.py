@@ -57,13 +57,15 @@ def _in_range(day: str, until: str | None, since: str | None) -> bool:
     return (until is None or day <= until) and (since is None or day >= since)
 
 
-def records_by_email(
+def records_and_funnel_by_email(
     repo: Path, rev: str | None = None, until: str | None = None, since: str | None = None
-) -> dict[str, list[dict[str, Any]]]:
-    """Every non-merge commit with files, grouped by normalized author email, oldest first.
+) -> tuple[dict[str, list[dict[str, Any]]], dict[str, dict[str, int]]]:
+    """Every non-merge commit with files plus per-email exclusion counters in one git pass.
 
     Only commits reachable from `rev` (default HEAD) whose author UTC day falls within
-    `since`..`until` (inclusive) are read, as `grift actor` and `grift repo` cut them.
+    `since`..`until` (inclusive) are placed in `grouped`, as `grift actor` and `grift repo`
+    cut them. Excluded non-merge commits (no files, or outside `since`..`until`) are
+    counted deterministically in `funnel` without any extra git subprocess call.
     """
 
     resolved = resolve_revision(repo, rev)
@@ -88,15 +90,26 @@ def records_by_email(
     except GitError:
         statuses_by_sha = {}
     grouped: dict[str, list[dict[str, Any]]] = {}
+    funnel: dict[str, dict[str, int]] = {}
     for chunk in output.split("\x1e")[1:]:
         head, _, body = chunk.partition("\n")
         parts = head.split("\x00", 3)
         if len(parts) != 4:
             continue
         sha, email, when, subject = parts
+        norm = normalize_email(email)
+        counters = funnel.setdefault(
+            norm,
+            {"nonmerge_total": 0, "empty_no_files": 0, "out_of_window": 0},
+        )
+        counters["nonmerge_total"] += 1
         files = [line for line in body.splitlines() if line.strip()]
         day = _utc_day(when)
-        if not files or not _in_range(day, until, since):
+        if not files:
+            counters["empty_no_files"] += 1
+            continue
+        if not _in_range(day, until, since):
+            counters["out_of_window"] += 1
             continue
         has_prod, has_test, _is_docs_only = classify_commit_test_role(files)
         record: dict[str, Any] = {
@@ -117,8 +130,20 @@ def records_by_email(
             statuses = set(statuses_by_sha[sha])
             record["has_new_file"] = bool(statuses & {"A", "C"})
             record["has_modify_existing"] = bool(statuses & {"M", "D"})
-        grouped.setdefault(normalize_email(email), []).append(record)
-    return grouped
+        grouped.setdefault(norm, []).append(record)
+    return grouped, funnel
+
+
+def records_by_email(
+    repo: Path, rev: str | None = None, until: str | None = None, since: str | None = None
+) -> dict[str, list[dict[str, Any]]]:
+    """Every non-merge commit with files, grouped by normalized author email, oldest first.
+
+    Only commits reachable from `rev` (default HEAD) whose author UTC day falls within
+    `since`..`until` (inclusive) are read, as `grift actor` and `grift repo` cut them.
+    """
+
+    return records_and_funnel_by_email(repo, rev, until=until, since=since)[0]
 
 
 def _areas(files: list[str]) -> list[str]:
@@ -132,12 +157,13 @@ def _areas(files: list[str]) -> list[str]:
     return sorted(places | ({"test"} if tests else set()))
 
 
-def merge_days_by_email(
+def merge_days_and_counts_by_email(
     repo: Path, rev: str | None = None, until: str | None = None, since: str | None = None
-) -> dict[str, list[str]]:
-    """UTC days of the merge commits per normalized author email (git records who merged)."""
+) -> tuple[dict[str, list[str]], dict[str, dict[str, int]]]:
+    """UTC days of in-window merges plus total/in-window/out-of-window merge counts per email."""
 
     days: dict[str, list[str]] = {}
+    counts: dict[str, dict[str, int]] = {}
     output = _run_git(
         repo, ["log", "--merges", "--format=%ae%x00%at", resolve_revision(repo, rev), "--"]
     )
@@ -145,10 +171,24 @@ def merge_days_by_email(
         email, _, when = line.partition("\x00")
         if not when.strip():
             continue
+        norm = normalize_email(email)
+        entry = counts.setdefault(norm, {"merges_total": 0, "merges_in_window": 0, "merges_out_of_window": 0})
+        entry["merges_total"] += 1
         day = _utc_day(when)
         if _in_range(day, until, since):
-            days.setdefault(normalize_email(email), []).append(day)
-    return {email: sorted(values) for email, values in days.items()}
+            entry["merges_in_window"] += 1
+            days.setdefault(norm, []).append(day)
+        else:
+            entry["merges_out_of_window"] += 1
+    return {email: sorted(values) for email, values in days.items()}, counts
+
+
+def merge_days_by_email(
+    repo: Path, rev: str | None = None, until: str | None = None, since: str | None = None
+) -> dict[str, list[str]]:
+    """UTC days of the merge commits per normalized author email (git records who merged)."""
+
+    return merge_days_and_counts_by_email(repo, rev, until=until, since=since)[0]
 
 
 def commit_records(
@@ -333,8 +373,10 @@ __all__ = [
     "head_day",
     "merge_count",
     "merge_days",
+    "merge_days_and_counts_by_email",
     "merge_days_by_email",
     "recent_window",
+    "records_and_funnel_by_email",
     "records_by_email",
     "resolve_revision",
     "summarize",
