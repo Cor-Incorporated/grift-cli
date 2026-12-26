@@ -31,7 +31,7 @@
 
 ### Unchanged Contracts (from 0.6.0–1.1.0)
 
-- LLM 不使用・完全決定論的計測、`report-v2` / `person-v1` JSON スキーマ契約・`grift verify` 独立検算互換性、禁止語彙ゲート（比較語・類型語・規範語 0 件）、`grift output` / `grift contribute` / `grift attest` / `grift portfolio` の各契約は引き続き維持
+- provider-neutral Forge証跡（GitHub/GitLab/self-managed、PARTIAL/resume 対応）、attest / portfolio、contribution-v2、暗黙 PyPI update check なし、LLM 不使用・完全決定論的計測、`report-v2` / `person-v1` JSON スキーマ契約・`grift verify` 独立検算互換性、禁止語彙ゲート（比較語・類型語・規範語 0 件）、`grift output` / `grift contribute` の各契約は引き続き維持
 
 ## [1.1.0] — 2026-12-26
 

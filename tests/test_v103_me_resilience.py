@@ -111,7 +111,8 @@ def test_me_prefers_complete_non_hidden_clone_over_hidden_promisor_clone(tmp_pat
     code, stdout, stderr = _run_cli(["me", "--email", _EMAIL, "--yes"], cwd=workspace)
     assert code == 0, stderr
     assert "| real-app |" in stdout
-    assert "数えるのは real-app。" in stderr
+    assert "数えるのは workspace/real-app。" in stderr
+    assert ".scratch/real-app" in stderr
     assert "履歴が不完全" not in stderr
 
 

@@ -34,3 +34,15 @@ grift --version   # grift 1.1.1
   - **4. 面談・自己振り返りでの確認観点**: 発火した特性に対応する確認観点を重複排除して 2〜3 点表示。
 - **利用規範リンクの公開 URL 化**:
   - `docs/norms.md` のローカルパス表記を `https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/norms.md` に統一しました。
+
+## 固定revisionと公開Forge証跡
+
+GitHub・GitLabの公開履歴を取得する `--fetch-public` はprovider-neutral形式で記録します。PARTIAL（exit 3）の場合は `--resume-public-evidence` で再開し、保存済み証拠を `--public-evidence` で検証します。CIで `fetch-depth: 1` の場合、計測できる履歴は取得済みの範囲です。出力に `history_incomplete` があれば、全履歴を取り直して比較してください。
+
+## contribution-v2
+
+report-v1に許される `--purpose` は既定の `reference-distributions` です。別用途にはreport-v2を使用します。report-v1で `outcome-linkage` を指定すると、投稿・ファイル出力の前に終了コード2を返します。contribution-v2で選べる情報量はaggregate / named-public / masked / raw、送付先はlocal / controlled / public-prです。共有前に `--dry-run` 等で出力を確認してください。
+
+## attest / portfolio
+
+`grift attest` の署名方式は `ssh|cosign` です。受領時はsignature・report hash・repository recomputationの結果を個別に確認します。`grift portfolio` はeligibleとincludedの件数を表示し、個人のemail/handleによるscoreやrankを作りません。`library_context`、`outcome`、`align --team` の利用条件は[使い方](usage.md)を参照してください。

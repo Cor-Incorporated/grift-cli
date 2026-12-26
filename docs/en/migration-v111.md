@@ -34,3 +34,17 @@ grift --version   # grift 1.1.1
   - **4. Discussion / self-review viewpoints**: 2–3 deduplicated confirmation viewpoints tied to the matched observations.
 - **Public URL for TEP norms**:
   - Replaced local `docs/norms.md` references in CLI output, help text, and `usage_terms.norms_ref` with `https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/norms.md`.
+
+## Unchanged From Previous Releases
+
+### Fixed Revision and Public Forge Evidence
+
+`--fetch-public` records GitHub/GitLab evidence in a provider-neutral format. Resume `PARTIAL` (exit 3) runs with `--resume-public-evidence`, and verify saved bundles offline with `--public-evidence`. Under shallow CI clones (`fetch-depth: 1`), `history_incomplete` indicates truncated history.
+
+### contribution-v2
+
+`report-v1` allows only the default `reference-distributions` `--purpose`; use `report-v2` for other declared purposes. Privacy profiles are `aggregate`, `named-public`, `masked`, and `raw`; doors are `local`, `controlled`, and `public-pr`.
+
+### attest / portfolio
+
+`grift attest` supports `ssh|cosign`. `grift portfolio` prints eligible/included counts without scoring or ranking individuals. See [usage](usage.md) for `library_context`, `outcome`, and `align --team`.
