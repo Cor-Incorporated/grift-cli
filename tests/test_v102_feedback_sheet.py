@@ -53,6 +53,7 @@ def test_me_feedback_sheet_and_test_only_table_column_and_history_note(tmp_path:
             "--email",
             "split@example.com",
             "--yes",
+            "--detail",
             "--feedback-sheet",
             "--save-identity",
             str(saved_id),

@@ -11,27 +11,28 @@ from tep_core.usage_terms import DISCLOSURE_LEVELS
 from tep_core.v2_constants import ROLE_LENSES
 from tep_core.version import __version__
 
-_EPILOG = """examples:
-  grift me                  # your own summary: find your commits, consent, summarize
-  grift repo                # repo evidence (report-v2, repo scope)
-  grift actor ID            # one canonical_id (report-v2, tenant scope)
-  grift project             # observed operating signature (project-v1)
-  grift actor ID REPO --identity F --format both --out actor-report.json
-  grift project REPO --requirements P --format both --out project-out
-  grift align --actor-report actor-report.json --project-report project-out/project.json
-  grift actor ID REPO --identity F --format both --out actor-collection
-  grift verify actor-collection --repo REPO --identity F
-  grift align --repo R --identity F --actor ID --project P  # compatibility; no project observed
-  grift analyze             # legacy report-v1 display (bare = repo scope)
-  grift report --scope tenant   # record a tenant-scope report (needs .tep/identity.toml)
-  grift report              # record .grift/report.{json,md} (always re-analyzes)
-  grift verify              # verify .grift/report.json
-  grift contribute          # local by default; --open is an explicit network action
+_EPILOG = """サブコマンド早見表 / Quick command guide:
+  grift me [PATH ...]       自分の観測サマリを 1 画面で表示（既定: 40〜70行）
+  grift output [PATH ...]   全プロジェクト比較表・CSV・JSON・詳細MDを出力
+  grift contribute          機密を除いた統計を研究分布へ確認・提供（--dry-run で事前確認）
+  grift verify FILE         JSON とリポジトリから結果を独立検算
+  grift help [COMMAND]      ヘルプ・使用例を表示
+  (詳細コマンド: repo / actor / project / align / report / identity / attest / portfolio / benchmark / update)
+
+使用例 / Examples:
+  grift me                                            # カレント（単体 repo または親フォルダを自動走査）
+  grift me ./repo1 ./repo2                            # 複数リポジトリを指定
+  grift me ~/Developer -x "work*,*-archived,.github"  # 親フォルダ走査＋除外パターン
+  grift me ~/Developer --min-commits 20               # 変更 20 件以上のリポジトリに絞る
+  grift output ~/Developer                            # 全プロジェクトの比較表を出力
+  grift output ~/Developer --format csv -o projects.csv
+  grift output ~/Developer --style detail -o report.md
+  grift contribute --dry-run                          # 匿名統計の送信内容を事前確認（送信なし）
 
 norms: TEP is evidence, not a verdict. Actor basis may be public, claimed,
 admin-authorized, nonconsenting, or unknown; the CLI proves neither consent nor personhood.
 Experience/role requires consent=recorded-explicit-consent; state or authority alone is insufficient.
-詳細: README"""
+詳細: docs/norms.md / README"""
 
 _FORMATS = ("md", "json", "both")
 
@@ -730,7 +731,10 @@ def _add_contribute_parser(sub: argparse._SubParsersAction) -> None:
         type=Path,
         nargs="?",
         default=None,
-        help="Path to a repo-scope report.json (default: .grift/report.json)",
+        help=(
+            "Path to a repo-scope report.json or a git repository directory "
+            "(default: .grift/report.json; with --dry-run, a git repo is analyzed on the fly)"
+        ),
     )
     parser.add_argument(
         "--out",
@@ -942,8 +946,18 @@ def _add_portfolio_parser(sub: argparse._SubParsersAction) -> None:
     )
 
 
-def _add_me_window_options(parser: argparse.ArgumentParser) -> None:
-    """--window, --since and --recent of grift me (ADR-0008 R3)."""
+def _non_negative_int(value: str) -> int:
+    try:
+        parsed = int(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("must be a non-negative integer") from exc
+    if parsed < 0:
+        raise argparse.ArgumentTypeError("must be a non-negative integer")
+    return parsed
+
+
+def _add_me_window_options(parser: argparse.ArgumentParser | argparse._ArgumentGroup) -> None:
+    """--window, --since and --recent of grift me / output (ADR-0008 R3)."""
 
     parser.add_argument(
         "--window",
@@ -971,10 +985,21 @@ def _add_me_window_options(parser: argparse.ArgumentParser) -> None:
     )
 
 
-def _add_me_scope_options(parser: argparse.ArgumentParser) -> None:
-    """--single, --all, --exclude, --hide-names and --parent-repo of grift me (ADR-0008 R1/R5/R7)."""
+def _add_target_selection_options(group: argparse._ArgumentGroup) -> None:
+    """Shared target selection & exclusion options for `grift me` and `grift output`."""
 
-    parser.add_argument(
+    group.add_argument(
+        "repos",
+        type=Path,
+        nargs="*",
+        default=None,
+        metavar="PATH",
+        help=(
+            "Git repository, multiple repositories, or parent folder (default: .). "
+            "Non-git folders are scanned recursively unless --single is set"
+        ),
+    )
+    group.add_argument(
         "-s",
         "--single",
         action="store_true",
@@ -983,7 +1008,7 @@ def _add_me_scope_options(parser: argparse.ArgumentParser) -> None:
             "for non-git parent folders)"
         ),
     )
-    parser.add_argument(
+    group.add_argument(
         "--all",
         nargs="+",
         type=Path,
@@ -995,20 +1020,34 @@ def _add_me_scope_options(parser: argparse.ArgumentParser) -> None:
             "of one history count once (ADR-0008). Only local clones can be read"
         ),
     )
-    parser.add_argument(
+    group.add_argument(
+        "-x",
         "--exclude",
         action="append",
-        type=Path,
+        type=str,
         default=None,
-        metavar="PATH",
-        help="Skip checkouts under this path when scanning folders (with --all or a parent folder); repeatable",
+        metavar="PATTERN",
+        help=(
+            "Exclude checkouts matching path or glob pattern (repeatable & comma-separated, "
+            'e.g. -x "work*,*-archived,.github"). Root .griftignore is also loaded'
+        ),
     )
-    parser.add_argument(
-        "--hide-names",
+    group.add_argument(
+        "--include-worktrees",
         action="store_true",
-        help="Show the projects as project-1, project-2, ... instead of folder names",
+        help=(
+            "Include linked git worktrees (.git files / .worktrees) during parent-folder "
+            "scanning (default: excluded to avoid duplicate or shallow worktree noise)"
+        ),
     )
-    parser.add_argument(
+    group.add_argument(
+        "--min-commits",
+        type=_non_negative_int,
+        default=0,
+        metavar="N",
+        help="Exclude repositories with fewer than N commits by you (default: 0)",
+    )
+    group.add_argument(
         "--parent-repo",
         type=Path,
         default=None,
@@ -1018,10 +1057,11 @@ def _add_me_scope_options(parser: argparse.ArgumentParser) -> None:
             "author's commit there are left out of the counts and reported (ADR-0008)"
         ),
     )
+    group.add_argument("--rev", default=None, help="Observe this revision instead of HEAD")
 
 
-def _add_me_identity_options(parser: argparse.ArgumentParser) -> None:
-    """--email, --id, --yes and --save-identity of grift me."""
+def _add_me_identity_options(parser: argparse.ArgumentParser | argparse._ArgumentGroup) -> None:
+    """--email, --id, --yes and --save-identity of grift me / output."""
 
     parser.add_argument(
         "--email",
@@ -1051,52 +1091,182 @@ def _add_me_identity_options(parser: argparse.ArgumentParser) -> None:
     )
 
 
+def _add_privacy_group(parser: argparse.ArgumentParser) -> None:
+    privacy = parser.add_argument_group("プライバシー・開示 / Privacy & disclosure")
+    privacy.add_argument(
+        "--hide-names",
+        action="store_true",
+        help="Show the projects as project-1, project-2, ... instead of folder names",
+    )
+    add_disclosure_level(privacy)  # type: ignore[arg-type]
+    add_anonymize(privacy)  # type: ignore[arg-type]
+
+
 def _add_me_parser(sub: argparse._SubParsersAction) -> None:
     parser = sub.add_parser(
         "me",
-        help="Your own summary in one command: find your commits, ask your consent, summarize",
+        help="Compact terminal summary (40-70 lines): find your commits, consent, summarize",
         formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog=(
-            "Finds your commits by `git config user.email` (or --email), shows which emails\n"
-            "and how many commits it will count, and asks you to type yes. Then it runs\n"
-            "`grift actor` with an identity file that records only email digests and your\n"
-            "consent. Nothing leaves this machine. Non-interactive runs need --yes.\n"
+        description=(
             "Examples:\n"
-            "  grift me                          # auto-scans sub-repos if run in a parent folder\n"
-            "  grift me ~/Developer              # cross-project summary for all repos under a folder\n"
-            "  grift me --single .               # single repository only\n"
-            "  grift me --save-identity .tep/identity.toml --format both --out me\n"
+            "  grift me                                            # single repo or parent folder\n"
+            "  grift me ./repo1 ./repo2                            # multiple repositories\n"
+            '  grift me ~/Developer -x "work*,*-archived,.github"  # scan parent + exclude globs\n'
+            "  grift me ~/Developer --min-commits 20               # keep repos with >=20 commits\n"
+            "  grift output ~/Developer --format csv -o repos.csv  # export full table / CSV\n"
+            "  grift contribute --dry-run                          # preview anonymous stats\n\n"
+            "Finds your commits by `git config user.email` (or --email), asks explicit consent,\n"
+            "and prints a concise one-screen summary. Nothing leaves this machine."
         ),
     )
-    parser.add_argument(
-        "repos",
+    selection = parser.add_argument_group("対象選択・除外 / Target selection & exclusion")
+    _add_target_selection_options(selection)
+
+    identity = parser.add_argument_group("本人・期間 / Identity & time window")
+    _add_me_identity_options(identity)
+    add_as_of(identity)  # type: ignore[arg-type]
+    _add_me_window_options(identity)
+
+    _add_privacy_group(parser)
+
+    output_grp = parser.add_argument_group("出力形式 / Output & formatting")
+    output_grp.add_argument(
+        "--format",
+        choices=_FORMATS,
+        default="md",
+        help="Output format (default: md). json = person-v1/report-v2 JSON for grift verify",
+    )
+    output_grp.add_argument(
+        "-o",
+        "--out",
         type=Path,
-        nargs="*",
         default=None,
         metavar="PATH",
-        help=(
-            "Git repository or parent folder containing repositories (default: .). "
-            "Non-git folders are scanned recursively for git checkouts unless --single is set"
-        ),
+        help="Write artifact to this file or directory (does not create .grift/)",
     )
-    _add_me_identity_options(parser)
-    add_format_out(parser, default_format="md")
-    add_as_of(parser)
-    _add_me_window_options(parser)
-    _add_me_scope_options(parser)
-    add_disclosure_level(parser)
-    add_anonymize(parser)
-    add_detail(parser)
-    parser.add_argument(
+    output_grp.add_argument(
+        "--top",
+        type=_positive_int,
+        default=5,
+        metavar="N",
+        help="Number of top projects to show in the compact summary excerpt (default: 5)",
+    )
+    add_detail(output_grp)  # type: ignore[arg-type]
+    output_grp.add_argument(
+        "--include-small-details",
+        action="store_true",
+        help="In --detail mode, also expand repositories with fewer than 20 commits individually",
+    )
+    output_grp.add_argument(
         "--feedback-sheet",
         action=argparse.BooleanOptionalAction,
-        default=True,
+        default=False,
         help=(
-            "Include the structured self-review feedback checklist at the end of Markdown "
-            "output (default: enabled; use --no-feedback-sheet to omit; never written to JSON)"
+            "Append the structured self-review feedback checklist (capped at 15 items; "
+            "default: off on compact summary; never written to JSON)"
         ),
     )
-    parser.add_argument("--rev", default=None, help="Observe this revision instead of HEAD")
+    output_grp.add_argument(
+        "--feedback-all",
+        action="store_true",
+        help="Emit all feedback checklist items without the 15-item cap (implies --feedback-sheet)",
+    )
+
+
+def _add_output_parser(sub: argparse._SubParsersAction) -> None:
+    parser = sub.add_parser(
+        "output",
+        help="Export full project comparison tables, CSV, JSON, or deduplicated detail Markdown",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        description=(
+            "Examples:\n"
+            "  grift output                                        # full table for current folder\n"
+            '  grift output ~/Developer -x "work*,*-archived"      # full table with exclusions\n'
+            "  grift output ~/Developer --format csv -o projects.csv\n"
+            "  grift output ~/Developer --style detail -o detail.md\n"
+            "  grift output ~/Developer --format json --save-identity id.toml -o out-dir\n"
+            "  grift output --from out-dir/me.json --format csv -o projects.csv\n"
+        ),
+    )
+    selection = parser.add_argument_group("対象選択・除外 / Target selection & exclusion")
+    _add_target_selection_options(selection)
+    selection.add_argument(
+        "--from",
+        type=Path,
+        default=None,
+        dest="from_json",
+        metavar="FILE",
+        help="Reformat an existing person-v1 or report-v2 JSON (or folder with me.json) without re-scanning",
+    )
+
+    identity = parser.add_argument_group("本人・期間 / Identity & time window")
+    _add_me_identity_options(identity)
+    add_as_of(identity)  # type: ignore[arg-type]
+    _add_me_window_options(identity)
+
+    _add_privacy_group(parser)
+
+    output_grp = parser.add_argument_group("出力形式 / Output & formatting")
+    output_grp.add_argument(
+        "--style",
+        choices=("table", "summary", "detail"),
+        default="table",
+        help=(
+            "Markdown layout style (default: table). table = full comparison table; "
+            "summary = compact 1-screen summary; detail = per-project detail with single boilerplate"
+        ),
+    )
+    output_grp.add_argument(
+        "--format",
+        choices=("markdown", "md", "csv", "json"),
+        default="markdown",
+        help="Output format (default: markdown). csv = project table CSV; json = grift verify compatible",
+    )
+    output_grp.add_argument(
+        "-o",
+        "--out",
+        type=Path,
+        default=None,
+        metavar="FILE_OR_DIR",
+        help="Write output to this file or directory (default: stdout)",
+    )
+    output_grp.add_argument(
+        "--top",
+        type=_positive_int,
+        default=5,
+        metavar="N",
+        help="Number of top projects to show when --style summary (default: 5)",
+    )
+    output_grp.add_argument(
+        "--include-small-details",
+        action="store_true",
+        help="When --style detail, expand repositories with fewer than 20 commits individually",
+    )
+    output_grp.add_argument(
+        "--feedback-sheet",
+        action=argparse.BooleanOptionalAction,
+        default=False,
+        help="Append the capped (<=15 items) self-review feedback checklist to Markdown output",
+    )
+    output_grp.add_argument(
+        "--feedback-all",
+        action="store_true",
+        help="Emit all feedback checklist items without the 15-item cap (implies --feedback-sheet)",
+    )
+
+
+def _add_help_parser(sub: argparse._SubParsersAction) -> None:
+    parser = sub.add_parser(
+        "help",
+        help="Show top-level help or detailed help for a specific subcommand",
+    )
+    parser.add_argument(
+        "topic",
+        nargs="?",
+        default=None,
+        metavar="COMMAND",
+        help="Optional subcommand name (e.g. me, output, contribute, verify)",
+    )
 
 
 def _add_identity_parser(sub: argparse._SubParsersAction) -> None:
@@ -1180,6 +1350,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--version", action="version", version=f"grift {__version__}")
     sub = parser.add_subparsers(dest="command", required=True)
     _add_me_parser(sub)
+    _add_output_parser(sub)
+    _add_help_parser(sub)
     _add_repo_parser(sub)
     _add_actor_parser(sub)
     _add_project_parser(sub)

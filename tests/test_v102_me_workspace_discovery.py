@@ -93,8 +93,8 @@ def test_me_in_non_git_parent_folder_auto_discovers_repos(
     assert person["scope"]["checkouts_found"] == 3
 
     md = (out_dir / "me.md").read_text(encoding="utf-8")
-    # Default feedback sheet is included in Markdown, excluded from JSON.
-    assert "## 実地フィードバック記入欄（Blind Pilot 予備調査）" in md
+    # Compact default omits feedback sheet; JSON never includes it.
+    assert "## 実地フィードバック記入欄（Blind Pilot 予備調査）" not in md
     assert "実地フィードバック" not in (out_dir / "me.json").read_text(encoding="utf-8")
 
     # Recompute with `grift verify`.
@@ -174,6 +174,7 @@ def test_me_prefers_primary_working_tree_over_linked_worktree(tmp_path: Path) ->
         [
             "me",
             str(workspace),
+            "--include-worktrees",
             "--email",
             EMAIL,
             "--yes",
@@ -200,12 +201,12 @@ def test_me_runs_from_repo_subdirectory_and_single_flag(
 
     # Inside a subdirectory of a git repo, `grift me --single` resolves repo root.
     monkeypatch.chdir(sub)
-    code, out, err = _run(["me", "--single", "--email", EMAIL, "--yes"])
+    code, out, err = _run(["me", "--single", "--feedback-sheet", "--email", EMAIL, "--yes"])
     assert code == 0, err
     assert "| backend |" in out
     assert "## 実地フィードバック記入欄（Blind Pilot 予備調査）" in out
 
-    # `--no-feedback-sheet` omits the checklist from Markdown output.
+    # Compact default and `--no-feedback-sheet` omit the checklist from Markdown output.
     code_no_fs, out_no_fs, err_no_fs = _run(
         ["me", "-s", "--no-feedback-sheet", "--email", EMAIL, "--yes"]
     )

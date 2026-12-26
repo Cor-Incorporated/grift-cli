@@ -371,8 +371,12 @@ def render_evidence_markdown(report: dict[str, Any], *, detail: bool = True) -> 
     ]
     # ADR-0002: the plain sentences open the actor Markdown; the numbers follow.
     head = actor_section(view) if kind == "actor" else []
-    if kind == "actor" and not detail and not_shown_reason(view) is None:
-        return "\n".join([*head, "", *_summary_footer(report)])
+    if kind == "actor" and not detail:
+        reason = not_shown_reason(view)
+        if reason is None:
+            return "\n".join([*head, "", *_summary_footer(report)])
+        if reason == "shallow_history":
+            return "\n".join(head)
     return "\n".join([*head, *lines])
 
 

@@ -58,7 +58,7 @@ uv tool install grift-cli
 grift --version
 ```
 
-It is installed when this prints `grift 1.0.3`.
+It is installed when this prints `grift 1.1.0`.
 
 - **Upgrading from an older release (`0.9.x` or a pinned pre-release such as `1.0.0a1` / `1.0.2a1` / `1.0.2a2`)**: run `uv tool install --force --refresh grift-cli` to clear any version pin and refresh the package cache.
 - Without uv, `pipx install grift-cli`, or `pip install grift-cli` inside a virtual environment, works the same.
@@ -270,7 +270,9 @@ How the numbers may be used is set out in seven [usage norms](https://github.com
 
 ## Main commands
 
-- `grift me`: find your own commits, record your consent when you type `yes`, and write your person-facing summary with the self-review checklist appended by default. Supports automatic parent-folder discovery (no `.git` required in the parent), explicit repositories, `--single` for one repository, `--no-feedback-sheet`, `--anonymize`, and period options (recent share, `--window all`, or `--since`).
+- `grift me`: find your own commits, record your consent when you type `yes`, and print a compact one-screen summary (40–70 lines). Supports automatic parent-folder discovery (linked worktrees excluded by default; opt in with `--include-worktrees`), explicit repositories, `-x / --exclude` comma-separated globs and `.griftignore`, `--min-commits`, `--single`, `--detail`, `--feedback-sheet` (capped at 15 items; `--feedback-all` for all), `--anonymize`, and period options.
+- `grift output`: export full project comparison tables (`--style table`, default), compact summaries (`--style summary`), deduplicated detail reports (`--style detail`), CSV/JSON (`--format csv|json`, `-o FILE_OR_DIR`), or reformat saved JSON (`--from FILE`).
+- `grift help`: show the quick command guide and grouped options with examples (`grift help me`, `grift help output`).
 - `grift repo`: the record for the whole repository, with its position among public repositories.
 - `grift actor ID`: the record for one person (actor). The ID is a canonical_id from the identity file, or an actor id derived from history when there is no identity file.
 - `grift project`: observe how the repository is run, or read a project's declared requirements (`--requirements`). `--init --out FILE` writes an empty requirements template.
@@ -310,7 +312,7 @@ steps:
   - uses: actions/setup-python@v5
     with:
       python-version: "3.12"
-  - uses: Cor-Incorporated/grift-cli@v1.0.3
+  - uses: Cor-Incorporated/grift-cli@v1.1.0
     with:
       scope: repo
       comment: false
@@ -347,7 +349,7 @@ docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/repo" grift-cli repo . --fo
 - [What verify guarantees, and what it does not](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/en/verify-guarantees.md): the scope of `grift verify`, laid out as an attack tree
 - [Decision tables for tendencies and trait hypotheses](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/en/trait-profile.md): which numbers produce which sentence
 - Output formats: [report-v1](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/en/report-schema.md), [export](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/en/export-schema.md), [identity](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/en/identity-schema.md); in Japanese: [report-v2](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/report-v2.md), [alignment](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/alignment-schema.md), [project](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/project-schema.md)
-- [Changelog](https://github.com/Cor-Incorporated/grift-cli/blob/main/CHANGELOG.md) (in Japanese) and [1.0.3 migration notes](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/en/migration-v103.md)
+- [Changelog](https://github.com/Cor-Incorporated/grift-cli/blob/main/CHANGELOG.md) (in Japanese) and [1.1.0 migration notes](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/en/migration-v110.md)
 
 Product site: [griftai.org](https://griftai.org) (Japanese).
 

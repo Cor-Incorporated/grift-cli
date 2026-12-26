@@ -10,6 +10,7 @@ repository's roots.
 
 from __future__ import annotations
 
+import fnmatch
 import os
 from collections.abc import Iterable
 from pathlib import Path
@@ -20,6 +21,7 @@ from tep_core.gitutil import GitError, _run_git
 SKIP_DIRS = frozenset(
     {"node_modules", ".venv", "venv", "vendor", "dist", "build", "__pycache__", ".tox", ".git"}
 )
+_GLOB_CHARS = frozenset({"*", "?", "["})
 
 
 def root_commits(repo: Path, rev: str | None = None) -> frozenset[str]:
@@ -107,29 +109,102 @@ def resolve_git_root(path: Path) -> Path | None:
     return Path(top).resolve() if top else None
 
 
+def parse_exclude_args(raw: Iterable[str | Path]) -> tuple[list[Path], list[str]]:
+    """Split `--exclude` values (repeatable and comma-separated) into paths and glob patterns."""
+
+    paths: list[Path] = []
+    patterns: list[str] = []
+    for item in raw:
+        if isinstance(item, Path):
+            text = str(item)
+        else:
+            text = str(item)
+        for token in text.split(","):
+            part = token.strip()
+            if not part:
+                continue
+            has_glob = any(ch in part for ch in _GLOB_CHARS)
+            candidate = Path(part).expanduser()
+            if not has_glob and (os.sep in part or "/" in part or candidate.exists()):
+                paths.append(candidate.resolve())
+            else:
+                patterns.append(part.rstrip("/"))
+    return paths, patterns
+
+
+def load_griftignore(folder: Path) -> list[str]:
+    """Read optional `.griftignore` glob patterns from the search root."""
+
+    ignore_file = folder / ".griftignore"
+    if not ignore_file.is_file():
+        return []
+    patterns: list[str] = []
+    try:
+        content = ignore_file.read_text(encoding="utf-8")
+    except OSError:
+        return []
+    for raw_line in content.splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#"):
+            continue
+        patterns.append(line.rstrip("/"))
+    return patterns
+
+
+def matches_exclude_pattern(path: Path, base: Path, patterns: Iterable[str]) -> bool:
+    """True when a checkout path or directory name matches any exclude glob pattern."""
+
+    try:
+        rel = path.relative_to(base)
+    except ValueError:
+        rel = Path(path.name)
+    rel_posix = rel.as_posix()
+    for pat in patterns:
+        if fnmatch.fnmatch(path.name, pat):
+            return True
+        if fnmatch.fnmatch(rel_posix, pat):
+            return True
+        if any(fnmatch.fnmatch(part, pat) for part in rel.parts):
+            return True
+    return False
+
+
 def find_checkouts(
-    folders: Iterable[Path], exclude: Iterable[Path] = (), max_depth: int = 6
+    folders: Iterable[Path],
+    exclude: Iterable[Path | str] = (),
+    max_depth: int = 6,
+    *,
+    exclude_patterns: Iterable[str] = (),
+    include_worktrees: bool = True,
 ) -> list[Path]:
     """Git checkouts (a `.git` folder or file) under the folders, sorted by path.
 
-    Skips dependency and build folders and anything under an excluded path.
-    Inside an already-discovered git checkout, `.worktrees` is not descended into
-    (its entries are linked worktrees of the parent checkout); when a `.worktrees`
-    directory itself is passed as a search root, its worktrees are still discovered.
+    Skips dependency and build folders, anything matching `--exclude` paths/globs
+    or a root `.griftignore`. Inside an already-discovered git checkout, `.worktrees`
+    is not descended into (its entries are linked worktrees of the parent checkout);
+    when `include_worktrees` is False, linked worktrees (`.git` files or `.worktrees`
+    entries) are skipped during parent-directory scanning.
     """
 
-    excluded = [path.resolve() for path in exclude]
+    excluded_paths, parsed_patterns = parse_exclude_args(exclude)
+    extra_patterns = [p.strip().rstrip("/") for p in exclude_patterns if p and p.strip()]
     found: set[Path] = set()
     for folder in folders:
         base = folder.expanduser().resolve()
+        active_patterns = [*parsed_patterns, *extra_patterns, *load_griftignore(base)]
+        root_is_worktrees = ".worktrees" in base.parts
         for current, dirnames, filenames in os.walk(base):
             here = Path(current)
-            if any(here == item or item in here.parents for item in excluded):
+            if here != base and (
+                any(here == item or item in here.parents for item in excluded_paths)
+                or (active_patterns and matches_exclude_pattern(here, base, active_patterns))
+            ):
                 dirnames[:] = []
                 continue
             is_repo = (here / ".git").exists()
             if is_repo:
-                found.add(here)
+                if include_worktrees or root_is_worktrees or not is_linked_worktree(here):
+                    found.add(here)
             depth = len(here.relative_to(base).parts)
             dirnames[:] = [
                 name
@@ -137,6 +212,7 @@ def find_checkouts(
                 if name not in SKIP_DIRS
                 and depth < max_depth
                 and not (is_repo and name == ".worktrees")
+                and not (not include_worktrees and not root_is_worktrees and name == ".worktrees")
             ]
     return sorted(found)
 
@@ -148,6 +224,9 @@ __all__ = [
     "has_hidden_relative_segment",
     "is_linked_worktree",
     "is_promisor_repo",
+    "load_griftignore",
+    "matches_exclude_pattern",
+    "parse_exclude_args",
     "resolve_git_root",
     "root_commits",
 ]

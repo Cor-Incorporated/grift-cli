@@ -319,7 +319,7 @@ def _steady_repo(path: Path) -> Path:
 def test_person_json_keeps_the_recorded_evidence_and_still_verifies(tmp_path: Path) -> None:
     repos = [_steady_repo(tmp_path / "alpha"), _steady_repo(tmp_path / "beta")]
     out, identity = tmp_path / "me", tmp_path / "identity.toml"
-    argv = ["me", *map(str, repos), "--yes", "--email", "me@example.com"]
+    argv = ["me", *map(str, repos), "--yes", "--detail", "--email", "me@example.com"]
     code, _out, err = _run(
         [*argv, "--save-identity", str(identity), "--format", "both", "--out", str(out)]
         + ["--as-of", "2025-03-01"]

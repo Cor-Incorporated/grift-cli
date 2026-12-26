@@ -78,6 +78,7 @@ SENTENCES: dict[str, str] = {
     "place_lead": "いちばん多いのは{place}で、{scope} {n} 件のうち {c} 件です。",
     "place_lead_tie": "いちばん多いのは次の場所で、{scope} {n} 件のうち、それぞれ {c} 件です（{places}）。",
     "place_following": "次いで、{items}にも触れています。",
+    "place_other_note": "なお、分類規則外のファイルを含む変更が {c} 件あります。",
     "place_few": "{scope}が 20 件に届かないため、この観点の文は出していません（{n} 件）。",
     "place_not_observed": "触った場所は、この記録からは測れませんでした。理由は、{reason}です。",
     "place_tests_only": "{scope} {n} 件はどれもテストのファイルの変更でした。テストは「テストの付け方」で数えています。",
