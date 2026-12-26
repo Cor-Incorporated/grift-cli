@@ -109,7 +109,8 @@ A reason that could not be measured is written with a `PLAIN_REASONS` row. A rea
 |---|---|---|---|
 | `place_lead` | Parts changed (work surface) | Denominator (changes with paths) of 20 or more; one place has the most changes, test excluded | いちばん多いのは{place}で、{scope} {n} 件のうち {c} 件です。 |
 | `place_lead_tie` | Parts changed (work surface) | Two or more places share the most changes, joined with 「、」 in SURFACES order | いちばん多いのは次の場所で、{scope} {n} 件のうち、それぞれ {c} 件です（{places}）。 |
-| `place_following` | Parts changed (work surface) | Other places above zero, by count (ties in SURFACES order), up to 4 | 次いで、{items}にも触れています。 |
+| `place_following` | Parts changed (work surface) | Other places above zero (excluding other), by count (ties in SURFACES order), up to 4 | 次いで、{items}にも触れています。 |
+| `place_other_note` | Parts changed (work surface) | At least one substantive work area exists and unclassified files (other) equal or exceed the leading area | なお、分類規則外のファイルを含む変更が {c} 件あります。 |
 | `place_few` | Parts changed (work surface) | Denominator below 20 | {scope}が 20 件に届かないため、この観点の文は出していません（{n} 件）。 |
 | `place_not_observed` | Parts changed (work surface) | The surface profile is not_observed | 触った場所は、この記録からは測れませんでした。理由は、{reason}です。 |
 | `place_tests_only` | Parts changed (work surface) | Denominator of 20 or more and every change touched tests only | {scope} {n} 件はどれもテストのファイルの変更でした。テストは「テストの付け方」で数えています。 |

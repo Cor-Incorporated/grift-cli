@@ -24,15 +24,16 @@ import tempfile
 from argparse import Namespace
 from pathlib import Path
 
-from tep_core.checkouts import (
-    find_checkouts,
-    group_by_history,
-    has_hidden_relative_segment,
-    is_linked_worktree,
-    is_promisor_repo,
-    resolve_git_root,
+from tep_cli.me_select import (
+    Counted,
+    SelectionStop as _Stop,
+    format_merged_others as _format_merged_others,
+    select_repositories,
 )
+from tep_cli.output import encode_json
 from tep_core.gitutil import GitError, _run_git
+from tep_core.person_detail import render_person_detail
+from tep_core.person_render import render_person_summary
 from tep_core.person_window import Window
 from tep_core.identity import (
     CANONICAL_ID_PATTERN,
@@ -41,7 +42,6 @@ from tep_core.identity import (
     RESERVED_ACTOR_HASH_RE,
 )
 from tep_core.identity_init import (
-    author_email_counts,
     author_name_for_emails,
     dedupe_emails,
     derive_canonical_id,
@@ -534,21 +534,22 @@ def _analyze(repo: Path, canonical_id: str, identity: Path, args: Namespace) -> 
         )
 
 
-def _project_names(repos: list[Path]) -> list[str]:
-    names: list[str] = []
-    for repo in repos:
-        base = repo.resolve().name or "repo"
-        name, index = base, 2
-        while name in names:
-            name, index = f"{base}-{index}", index + 1
-        names.append(name)
-    return names
-
-
-def _demoted(summary: str, project: str) -> list[str]:
-    lines = summary.splitlines()
-    body = lines[1:] if lines and lines[0].startswith("# ") else lines
-    return [f"## {project}", *[("#" + line if line.startswith("#") else line) for line in body]]
+def write_repo_json_dir(
+    target_dir: Path,
+    actor_reports: list[tuple[str, dict]],
+    *,
+    hide_names: bool,
+    anonymized: bool,
+) -> None:
+    """Write per-repository `report-v2` JSON files into `<target_dir>/repos/` when appropriate."""
+    # Each report-v2 names its repository and remote; with --hide-names or --anonymize
+    # only the person-v1 record is written, and grift verify recomputes that.
+    if len(actor_reports) < 2 or hide_names or anonymized:
+        return
+    folder = target_dir / "repos"
+    folder.mkdir(exist_ok=True)
+    for project, report in actor_reports:
+        (folder / f"{project}.json").write_text(encode_json(report), encoding="utf-8")
 
 
 def _compose(
@@ -557,29 +558,34 @@ def _compose(
     summaries: list[tuple[str, str]],
     *,
     actor_reports: list[tuple[str, dict]] | None = None,
-    feedback_sheet: bool = True,
+    feedback_sheet: bool = False,
+    feedback_all: bool = False,
+    detail: bool = False,
+    include_small_details: bool = False,
+    top_n: int = 5,
+    skipped_count: int = 0,
 ) -> str:
-    from tep_core.feedback_sheet import render_feedback_sheet
-    from tep_core.person import cross_lines, vertical_lines
-
-    count = len(summaries)
-    lines = [f"# `{canonical_id}` の記録（{count} つのプロジェクト）", ""]
-    if count >= 2:
-        lines += cross_lines(person)
-    lines += vertical_lines(person)
-    for project, summary in summaries:
-        lines += [*_demoted(summary, project), ""]
-    if feedback_sheet:
-        lines += [
-            "",
-            render_feedback_sheet(person, actor_reports=actor_reports).rstrip("\n"),
-        ]
-    return "\n".join(lines).rstrip("\n") + "\n"
+    if detail:
+        return render_person_detail(
+            canonical_id,
+            person,
+            actor_reports=actor_reports,
+            include_small_details=include_small_details,
+            feedback_sheet=feedback_sheet or feedback_all,
+            feedback_all=feedback_all,
+        )
+    return render_person_summary(
+        canonical_id,
+        person,
+        actor_reports=actor_reports,
+        top_n=top_n,
+        skipped_count=skipped_count,
+        feedback_sheet=feedback_sheet or feedback_all,
+        feedback_all=feedback_all,
+    )
 
 
 def _write(args: Namespace, markdown: str, document: dict, actor_reports: list[tuple[str, dict]]) -> int:
-    from tep_cli.output import encode_json
-
     fmt = getattr(args, "format", None) or "md"
     out: Path | None = getattr(args, "out", None)
     many = len(actor_reports) >= 2
@@ -601,148 +607,13 @@ def _write(args: Namespace, markdown: str, document: dict, actor_reports: list[t
     if fmt in {"json", "both"}:
         target_json.parent.mkdir(parents=True, exist_ok=True)
         target_json.write_text(encode_json(document), encoding="utf-8")
-        # Each report-v2 names its repository and remote; with --hide-names or --anonymize
-        # only the person-v1 record is written, and grift verify recomputes that.
-        if many and not getattr(args, "hide_names", False) and not getattr(args, "anonymize", False):
-            folder = target_json.parent / "repos"
-            folder.mkdir(exist_ok=True)
-            for project, report in actor_reports:
-                (folder / f"{project}.json").write_text(encode_json(report), encoding="utf-8")
+        write_repo_json_dir(
+            target_json.parent,
+            actor_reports,
+            hide_names=bool(getattr(args, "hide_names", False)),
+            anonymized=bool(getattr(args, "anonymize", False)),
+        )
     return 0
-
-
-def _format_merged_others(others: list[str]) -> str:
-    if len(others) <= 5:
-        return "、".join(others)
-    return f"{'、'.join(others[:3])} ほか {len(others) - 3} 件"
-
-
-def _one_per_history(
-    repos: list[Path],
-    names: list[str],
-    counted: list[tuple[str, list[tuple[str, int]]]],
-    rev: str | None,
-    *,
-    discovery_roots: tuple[Path, ...] = (),
-) -> tuple[list[Path], list[str], list[tuple[str, list[tuple[str, int]]]], list[str]]:
-    """Keep one checkout per history (ADR-0008 R2): prefer complete clones over
-    promisor/partial clones, primary working trees over linked worktrees, non-hidden
-    paths over dot-prefixed scratch directories, then the checkout holding the most of
-    the person's commits (first given on a tie). Commits that only another checkout of
-    the same history holds are not counted; the note says so."""
-
-    kept: list[int] = []
-    group_others: list[tuple[int, list[int]]] = []
-    promisor_cache: dict[int, bool] = {}
-    for members in group_by_history(repos, rev):
-        if len(members) > 1:
-            for i in members:
-                if i not in promisor_cache:
-                    promisor_cache[i] = is_promisor_repo(repos[i])
-        best = max(
-            members,
-            key=lambda i: (
-                0 if promisor_cache.get(i, False) else 1,
-                0 if is_linked_worktree(repos[i]) else 1,
-                0 if has_hidden_relative_segment(repos[i], discovery_roots) else 1,
-                sum(count for _e, count in counted[i][1]),
-                -i,
-            ),
-        )
-        kept.append(best)
-        other_indices = [i for i in members if i != best]
-        if other_indices:
-            group_others.append((best, other_indices))
-    kept.sort()
-    kept_repos = [repos[i] for i in kept]
-    kept_names = _project_names(kept_repos)
-    final_name_by_index = {orig_i: final_name for orig_i, final_name in zip(kept, kept_names)}
-    notes: list[str] = []
-    for best, other_indices in group_others:
-        best_name = final_name_by_index[best]
-        others = [names[i] for i in other_indices]
-        notes.append(
-            f"{best_name} と {_format_merged_others(others)} は根元の変更が同じ履歴なので、"
-            f"1 つのプロジェクトとして数えます（数えるのは {best_name}。ほかの作業木にだけある"
-            "変更は数えません）。"
-        )
-    return (
-        kept_repos,
-        kept_names,
-        [(name, counted[i][1]) for name, i in zip(kept_names, kept)],
-        notes,
-    )
-
-
-def _given_repos(args: Namespace) -> tuple[list[Path], bool, tuple[Path, ...]]:
-    """The checkouts to read, whether folder discovery ran, and discovery roots (ADR-0008 R1).
-
-    When a non-git folder (such as ~/Developer or a parent directory holding multiple
-    repositories/worktrees) is passed or used as `.`, subdirectories are scanned
-    automatically unless `--single` is set.
-    """
-
-    folders = getattr(args, "all_dirs", None)
-    named = list(getattr(args, "repos", None) or [])
-    single = bool(getattr(args, "single", False))
-    exclude = list(getattr(args, "exclude", None) or [])
-
-    if single and folders:
-        raise ValueError("--single と --all は一緒に使えません")
-    if single and exclude:
-        raise ValueError("--exclude は --all またはフォルダ横断探索と一緒に使います")
-    if single and len(named) >= 2:
-        raise ValueError("--single は 1 つのリポジトリにだけ使えます")
-
-    if folders:
-        if named:
-            raise ValueError("--all と REPO は一緒に使えません")
-        if getattr(args, "rev", None):
-            raise ValueError("--rev は、プロジェクトを 1 つだけ渡したときに使えます")
-        found = find_checkouts(folders, exclude)
-        if not found:
-            raise ValueError("指定したフォルダの下に git の作業木が見つかりません")
-        sys.stderr.write(
-            f"{len(found)} 個の git の作業木を見つけました。あなたの変更がある履歴を数えます。\n"
-        )
-        return found, True, tuple(folders)
-
-    if single:
-        target = named[0] if named else Path(".")
-        root = resolve_git_root(target)
-        if root is None:
-            raise _Stop(f"not a git repository: {target}")
-        return [root], False, ()
-
-    targets = named or [Path(".")]
-    collected: list[Path] = []
-    discovered = False
-    roots: list[Path] = []
-    for target in targets:
-        if not target.exists():
-            raise _Stop(f"not a git repository: {target}")
-        root = resolve_git_root(target)
-        if root is not None:
-            collected.append(root)
-            continue
-        if getattr(args, "rev", None):
-            raise ValueError("--rev は、プロジェクトを 1 つだけ渡したときに使えます")
-        sub = find_checkouts([target], exclude)
-        if not sub:
-            raise ValueError("指定したフォルダの下に git の作業木が見つかりません")
-        discovered = True
-        roots.append(target)
-        collected.extend(sub)
-
-    if exclude and not discovered:
-        raise ValueError("--exclude は --all またはフォルダ横断探索と一緒に使います")
-
-    unique = list(dict.fromkeys(collected))
-    if discovered:
-        sys.stderr.write(
-            f"{len(unique)} 個の git の作業木を見つけました。あなたの変更がある履歴を数えます。\n"
-        )
-    return unique, discovered, tuple(roots)
 
 
 def _scope(args: Namespace, found: int, counted: int, *, discovered: bool = False) -> dict:
@@ -765,93 +636,6 @@ def _scope(args: Namespace, found: int, counted: int, *, discovered: bool = Fals
             else {}
         ),
     }
-
-
-class _Stop(Exception):
-    """A reason to stop before anything is written; run_me prints it and exits 2."""
-
-
-Counted = list[tuple[str, list[tuple[str, int]]]]
-
-
-def _counts(
-    repos: list[Path], names: list[str], emails: list[str], *, skip_broken: bool
-) -> tuple[list[Path], list[str], Counted, int]:
-    """Commits per given email in each checkout. With folder discovery, a checkout git
-    cannot read (no commits yet, a pruned worktree) is skipped and counted, not fatal."""
-
-    kept, kept_names, counted, skipped = [], [], [], 0
-    for name, repo in zip(names, repos):
-        try:
-            counts = dict(author_email_counts(repo))
-        except GitError:
-            if not skip_broken:
-                raise
-            skipped += 1
-            continue
-        kept.append(repo)
-        kept_names.append(name)
-        counted.append((name, [(email, counts.get(email, 0)) for email in emails]))
-    return kept, kept_names, counted, skipped
-
-
-def _select(args: Namespace) -> tuple[list[Path], list[str], Counted, int, list[str], bool]:
-    """The checkouts to count, their names and counts, how many were found, the emails."""
-
-    repos, discovered, discovery_roots = _given_repos(args)
-    found = len(repos)
-    if len(repos) >= 2 and getattr(args, "rev", None):
-        raise _Stop("--rev は、プロジェクトを 1 つだけ渡したときに使えます")
-    emails = dedupe_emails(getattr(args, "emails", None) or [])
-    if not emails:
-        config_repos = [Path(".")] if discovered else repos
-        emails = dedupe_emails([address for repo in config_repos for address in _emails(args, repo)])
-        if not emails and discovered:
-            emails = dedupe_emails([address for repo in repos for address in _emails(args, repo)])
-    if not emails:
-        raise _Stop("git config user.email が空です。--email で自分のメールを指定してください")
-    repos, names, counted, skipped = _counts(
-        repos, _project_names(repos), emails, skip_broken=discovered
-    )
-    if skipped:
-        sys.stderr.write(f"読めない作業木（変更が無い・壊れている）が {skipped} 個あったので、外しました。\n")
-    if discovered:
-        mine = [i for i, (_n, rows) in enumerate(counted) if any(c for _e, c in rows)]
-        repos, names, counted = [repos[i] for i in mine], [names[i] for i in mine], [counted[i] for i in mine]
-    repos, names, counted, merged = _one_per_history(
-        repos, names, counted, getattr(args, "rev", None), discovery_roots=discovery_roots
-    )
-    for note in merged:
-        sys.stderr.write(note + "\n")
-    if discovered:
-        promisor_skipped: list[str] = []
-        complete_indices: list[int] = []
-        for index, repo in enumerate(repos):
-            if is_promisor_repo(repo):
-                promisor_skipped.append(names[index])
-            else:
-                complete_indices.append(index)
-        if promisor_skipped:
-            sys.stderr.write(
-                f"履歴が不完全（partial clone / promisor）な作業木が {len(promisor_skipped)} 個"
-                f"あったので、外しました（{_format_merged_others(promisor_skipped)}）。\n"
-            )
-            repos = [repos[i] for i in complete_indices]
-            names = [names[i] for i in complete_indices]
-            counted = [counted[i] for i in complete_indices]
-            if not repos:
-                raise _Stop(
-                    "見つかった作業木はすべて partial clone（promisor）のためオフラインで集計できません。"
-                    "完全なクローンで実行してください"
-                )
-    names = _project_names(repos)
-    counted = [(name, rows) for name, (_old, rows) in zip(names, counted)]
-    if not any(count for _name, rows in counted for _email, count in rows):
-        raise _Stop(
-            "このメールで書かれた変更が見つかりません。`grift identity --list` で"
-            "メールを確かめ、--email で指定してください"
-        )
-    return repos, names, counted, found, emails, discovered
 
 
 def _identity_id(args: Namespace, repos: list[Path], emails: list[str]) -> str:
@@ -897,16 +681,24 @@ def _keep_identity(saved: Path | None, text: str) -> None:
     sys.stderr.write(f"identity を {saved} に書きました（メールの digest だけ）。\n")
 
 
-def run_me(args: Namespace) -> int:
+def collect_person_data(
+    args: Namespace,
+) -> tuple[int, dict | None]:
+    """Shared selection, consent, and assembly pipeline for `grift me` and `grift output`.
+
+    Returns ``(0, bundle_dict)`` on success or ``(exit_code, None)`` on stop/refusal.
+    """
     try:
-        repos, names, counted, found, emails, discovered = _select(args)
+        repos, names, counted, found, emails, discovered, skipped_total = select_repositories(
+            args, read_emails=_emails
+        )
         canonical_id = _identity_id(args, repos, emails)
         window = _window(args, repos)
     except (_Stop, ValueError, GitError) as exc:
-        return _fail(str(exc))
+        return _fail(str(exc)), None
     refused = _consent(args, repos, counted, emails, canonical_id)
     if refused is not None:
-        return refused
+        return refused, None
     text = consented_identity(canonical_id, emails)
     saved: Path | None = getattr(args, "save_identity", None)
     hidden = bool(getattr(args, "hide_names", False))
@@ -942,27 +734,58 @@ def run_me(args: Namespace) -> int:
                 "このリポジトリは partial clone（promisor）のため、ローカルに無い履歴をオフラインで"
                 f"読み取れません。通常の完全なクローンで再実行してください（詳細: {message.splitlines()[-1]}）"
             )
-        return _fail(message)
+        return _fail(message), None
     document = actor_reports[0][1] if len(actor_reports) == 1 and not hidden else person
     display_id = "actor-01" if anonymized else canonical_id
+    return 0, {
+        "display_id": display_id,
+        "person": person,
+        "document": document,
+        "summaries": summaries,
+        "actor_reports": actor_reports,
+        "saved": saved,
+        "skipped_count": skipped_total,
+    }
+
+
+def run_me(args: Namespace) -> int:
+    code, bundle = collect_person_data(args)
+    if code != 0 or bundle is None:
+        return code
+    feedback_all = bool(getattr(args, "feedback_all", False))
+    feedback_sheet = bool(getattr(args, "feedback_sheet", False)) or feedback_all
     markdown = _compose(
-        display_id,
-        person,
-        summaries,
-        actor_reports=actor_reports,
-        feedback_sheet=bool(getattr(args, "feedback_sheet", True)),
+        bundle["display_id"],
+        bundle["person"],
+        bundle["summaries"],
+        actor_reports=bundle["actor_reports"],
+        feedback_sheet=feedback_sheet,
+        feedback_all=feedback_all,
+        detail=bool(getattr(args, "detail", False)),
+        include_small_details=bool(getattr(args, "include_small_details", False)),
+        top_n=int(getattr(args, "top", 5) or 5),
+        skipped_count=int(bundle["skipped_count"]),
     )
-    code = _write(args, markdown, document, actor_reports)
+    write_code = _write(args, markdown, bundle["document"], bundle["actor_reports"])
     sys.stderr.write(
         "この 1 枚は、本人が名乗った identity（attribution_state=claimed）と、いま記録した同意に"
         "もとづきます。CLI は本人性を証明しません。\n"
     )
-    if saved is None:
+    if bundle["saved"] is None:
         sys.stderr.write(
             "受け取った人に JSON を検算してもらうときは、--save-identity FILE で identity を保存し、"
             "一緒に渡してください（メールの digest だけを含みます）。\n"
         )
-    return code
+    return write_code
 
 
-__all__ = ["consented_identity", "disclosure", "other_emails", "recompute_person", "run_me"]
+__all__ = [
+    "_format_merged_others",
+    "collect_person_data",
+    "consented_identity",
+    "disclosure",
+    "other_emails",
+    "recompute_person",
+    "run_me",
+    "write_repo_json_dir",
+]

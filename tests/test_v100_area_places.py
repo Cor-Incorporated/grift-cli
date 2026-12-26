@@ -112,7 +112,7 @@ def test_the_table_counts_the_same_server_side_changes_as_the_work_areas(
     repo = _apart(tmp_path / "apart")
     out = tmp_path / "me"
     code, _out, err = _run(
-        ["me", str(repo), "--yes", "--email", EMAIL, "--format", "both", "--out", str(out)]
+        ["me", str(repo), "--yes", "--detail", "--email", EMAIL, "--format", "both", "--out", str(out)]
     )
     assert code == 0, err
     markdown = (out / "me.md").read_text(encoding="utf-8")

@@ -162,7 +162,7 @@ def _months(first_year: int, count: int) -> list[str]:
 def _me(repos: list[Path], out: Path, identity: Path, *extra: str) -> tuple[int, str]:
     code, _out, err = _run(
         ["me", *map(str, repos), "--yes", "--email", EMAIL, "--save-identity", str(identity)]
-        + ["--format", "both", "--out", str(out), *extra]
+        + ["--detail", "--include-small-details", "--format", "both", "--out", str(out), *extra]
     )
     return code, err
 

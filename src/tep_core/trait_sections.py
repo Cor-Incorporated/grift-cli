@@ -134,8 +134,13 @@ def _limits(keys: tuple[str, ...]) -> list[str]:
     return [HEADINGS["limits"], "", *(f"- {LIMIT_NOTES[key]}" for key in keys), ""]
 
 
-def actor_section(report: dict[str, Any]) -> list[str]:
-    """The person-facing section (T7), or the reason it is not shown."""
+def actor_section(report: dict[str, Any], *, include_boilerplate: bool = True) -> list[str]:
+    """The person-facing section (T7), or the reason it is not shown.
+
+    When `include_boilerplate=False`, shared multi-project boilerplate headings
+    (「この記録の使い方」「見えないこと」「数字の読み方と限界」) are omitted so a
+    multi-repository document can print them once at document level.
+    """
     if not_shown_reason(report) is not None:
         return not_shown_lines(report)
     cid = (report.get("subject") or {}).get("canonical_id")
@@ -146,12 +151,14 @@ def actor_section(report: dict[str, Any]) -> list[str]:
         "",
     ]
     lines += [*_periods(report), ""]
-    lines += self_use_lines(report)
+    if include_boilerplate:
+        lines += self_use_lines(report)
     lines += [HEADINGS["work"], ""]
     lines += work_blocks(report, scope="自分の変更", person=True)
     lines += coordination_lines(report)
     lines += hypothesis_lines(report)
-    lines += _unseen(report, person=True)
+    if include_boilerplate:
+        lines += _unseen(report, person=True)
     asks = actor_questions(report)
     lines += [
         HEADINGS["questions"],
@@ -159,14 +166,15 @@ def actor_section(report: dict[str, Any]) -> list[str]:
         *(f"{index}. {ask}" for index, ask in enumerate(asks, 1)),
         "",
     ]
-    withheld_rhythm = report.get("change_rhythm") == {}
-    lines += _limits(
-        tuple(
-            key
-            for key in ("places", "rhythm", "p90", "tests", "own_work", "verify")
-            if not (withheld_rhythm and key in {"rhythm", "p90"})
+    if include_boilerplate:
+        withheld_rhythm = report.get("change_rhythm") == {}
+        lines += _limits(
+            tuple(
+                key
+                for key in ("places", "rhythm", "p90", "tests", "own_work", "verify")
+                if not (withheld_rhythm and key in {"rhythm", "p90"})
+            )
         )
-    )
     return lines + evidence_table(report, report.get("provenance") or {}, person=True)
 
 

@@ -10,9 +10,11 @@ from datetime import datetime
 from pathlib import Path
 
 from tep_cli.benchmark_cmd import run_benchmark
+from tep_cli.contribute_resolve import load_contribute_report
 from tep_cli.identity_cmd import run_identity
 from tep_cli.me_cmd import run_me
 from tep_cli.options import build_parser
+from tep_cli.output_cmd import run_output
 from tep_cli.subject import run_actor, run_align, run_project, run_repo
 from tep_core.analyze import analyze_repository
 from tep_core.export import build_export, write_export
@@ -778,17 +780,13 @@ def _run_contribute(args: argparse.Namespace) -> int:
         write_controlled_contribution_atomic,
     )
 
-    report_path, _guidance = _resolve_report_path(args.report_json)
-    if report_path is None:
-        sys.stderr.write(
-            "contribute: no report.json found (searched .grift/report.json, then legacy ./out, .grift-out, ./). "
-            "Run `grift report` first — it will analyze the repo and write .grift/report.json.\n"
-        )
-        return 2
-    try:
-        report = json.loads(report_path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
-        sys.stderr.write(f"report unreadable ({report_path}): {exc}\n")
+    report, err = load_contribute_report(
+        args.report_json,
+        dry_run=bool(getattr(args, "dry_run", False)),
+        resolve_report_path=_resolve_report_path,
+    )
+    if report is None:
+        sys.stderr.write(err or "contribute: no report.json found.\n")
         return 2
     selected_door = "public-pr" if getattr(args, "open", False) else str(args.door)
     try:
@@ -1353,9 +1351,27 @@ def _run_portfolio(args: argparse.Namespace) -> int:
     return 0
 
 
+def _run_help(parser: argparse.ArgumentParser, topic: str | None) -> int:
+    if not topic:
+        parser.print_help()
+        return 0
+    for action in parser._actions:  # noqa: SLF001
+        if isinstance(action, argparse._SubParsersAction):  # noqa: SLF001
+            sub = action.choices.get(topic)
+            if sub is not None:
+                sub.print_help()
+                return 0
+    sys.stderr.write(f"help: unknown command {topic!r}. Run `grift help` to list commands.\n")
+    return 2
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
+    if args.command == "help":
+        return _run_help(parser, getattr(args, "topic", None))
+    if args.command == "output":
+        return run_output(args)
     if args.command == "repo":
         return run_repo(args)
     if args.command == "actor":

@@ -85,9 +85,8 @@ def test_typing_yes_produces_the_summary(repo: Path, monkeypatch: pytest.MonkeyP
     monkeypatch.setattr("sys.stdin", _Terminal("yes\n"))
     code, out, _err = _run(["me", str(repo), "--as-of", AS_OF])
     assert code == 0
-    assert out.startswith("# `hanako-example` の記録（1 つのプロジェクト）")
-    assert "## プロジェクトごとの関わり方（縦軸）" in out
-    assert "### 確認観点" in out
+    assert out.startswith("# hanako-example の観測サマリ")
+    assert "grift output" in out
     assert "@" not in out
 
 
@@ -179,5 +178,5 @@ def test_out_directory_writes_the_summary_not_a_collection(repo: Path, tmp_path:
     assert code == 0
     assert sorted(path.name for path in target.iterdir()) == ["me.json", "me.md"]
     assert (target / "me.md").read_text(encoding="utf-8").startswith(
-        "# `hanako-example` の記録（1 つのプロジェクト）"
+        "# hanako-example の観測サマリ"
     )

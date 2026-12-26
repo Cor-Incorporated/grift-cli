@@ -354,7 +354,7 @@ def test_disclosure_level_filters_json_and_verifies(tmp_path: Path) -> None:
     res = verify_report(out_min, repo)
     assert res.status == VERIFIED, (res.status, res.differences, res.notes)
 
-    # Markdown footer in actor/me summary stays consistent with --disclosure-level JSON filtering.
+    # Markdown footer in actor/me detail view stays consistent with --disclosure-level JSON filtering.
     code_min_md, md_min, err_min = _run(
         [
             "me",
@@ -362,6 +362,7 @@ def test_disclosure_level_filters_json_and_verifies(tmp_path: Path) -> None:
             "--email",
             "zed.secret@corp.example",
             "--yes",
+            "--detail",
             "--disclosure-level",
             "minimal",
             "--format",
@@ -379,6 +380,7 @@ def test_disclosure_level_filters_json_and_verifies(tmp_path: Path) -> None:
             "--email",
             "zed.secret@corp.example",
             "--yes",
+            "--detail",
             "--disclosure-level",
             "full",
             "--format",

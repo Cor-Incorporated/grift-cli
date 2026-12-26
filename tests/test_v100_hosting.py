@@ -144,7 +144,7 @@ def test_a_squash_project_says_integration_cannot_be_judged(tmp_path: Path) -> N
     merges = _merge_project(tmp_path / "merges", 22)
     out = tmp_path / "me"
     code, _out, err = _run(
-        ["me", str(squash), str(merges), "--yes", "--email", EMAIL]
+        ["me", str(squash), str(merges), "--yes", "--detail", "--email", EMAIL]
         + ["--format", "both", "--out", str(out)]
     )
     assert code == 0, err

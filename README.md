@@ -56,7 +56,7 @@ uv tool install grift-cli
 grift --version
 ```
 
-`grift 1.0.3` と出れば入っています。
+`grift 1.1.0` と出れば入っています。
 
 - **旧版（`0.9.x` や `1.0.0a1` / `1.0.2a1` / `1.0.2a2` 等のプレリリース固定版）から更新するとき**は、ピン固定やキャッシュを上書きするため次を実行してください:
   ```bash
@@ -273,7 +273,9 @@ TEP（Technical Evidence Pipeline）は、grift が使っている手法の名�
 
 ## 主なコマンド
 
-- `grift me`: 自分の変更を探し、`yes` の入力で同意を記録して、本人向けの 1 枚と自己評価チェックリストを出します。親フォルダ（`.git` なし可）での自動横断探索、複数パス指定、`--single` による単一リポジトリ固定、`--no-feedback-sheet`、`--anonymize`、期間指定（直近の割合 / `--window all` / `--since`）に対応します。
+- `grift me`: 自分の変更を探し、`yes` の入力で同意を記録して、ターミナル 1 画面（40〜70 行目安）のコンパクトサマリを出します。親フォルダ（`.git` なし可）での自動横断探索（linked worktree は既定除外、`--include-worktrees` で含める）、複数パス指定、`-x / --exclude`（カンマ区切り glob）と `.griftignore`、`--min-commits`、`--single`、`--detail`、`--feedback-sheet`（最大 15 項目に自動キャップ、`--feedback-all` で全件）、`--anonymize`、期間指定に対応します。
+- `grift output`: 全プロジェクト比較表（既定 `--style table`）、サマリ（`--style summary`）、ボイラープレート全体 1 回化の詳細レポート（`--style detail`）、CSV/JSON 書き出し（`--format csv|json`、`-o FILE_OR_DIR`）、保存済み JSON からの再整形（`--from FILE`）を行います。
+- `grift help`: サブコマンド早見表とグループ整理されたヘルプ・使用例（`grift help me` / `grift help output`）を表示します。
 - `grift repo`: リポジトリ全体の記録を出します。公開リポジトリの中での位置も付きます。
 - `grift actor ID`: 1 人（actor）の記録を出します。ID は identity ファイルの canonical_id か、identity が無いときに履歴から作る actor id です。
 - `grift project`: リポジトリの運用の形を観測するか、案件側が宣言した要求（`--requirements`）を読み込みます。`--init --out FILE` で要求の書式のひな形を作れます。
@@ -313,7 +315,7 @@ steps:
   - uses: actions/setup-python@v5
     with:
       python-version: "3.12"
-  - uses: Cor-Incorporated/grift-cli@v1.0.3
+  - uses: Cor-Incorporated/grift-cli@v1.1.0
     with:
       scope: repo
       comment: false
@@ -350,7 +352,7 @@ docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/repo" grift-cli repo . --fo
 - [verify が保証すること、しないこと](docs/verify-guarantees.md)。`grift verify` の保証の範囲を、偽装の手口ごとに整理しています
 - [見られる傾向と推定される特性の決定表](docs/trait-profile.md)。どの数字から、どの文を出すかの目安です
 - 出力の形式: [report-v2](docs/report-v2.md)、[report-v1](docs/report-schema.md)、[alignment](docs/alignment-schema.md)、[project](docs/project-schema.md)、[identity](docs/identity-schema.md)、[export](docs/export-schema.md)、[ローカル export の入力](docs/input-export-schema.md)
-- [変更履歴（CHANGELOG）](CHANGELOG.md)と、1.0.3 への[移行の注意](docs/migration-v103.md)
+- [変更履歴（CHANGELOG）](CHANGELOG.md)と、1.1.0 への[移行の注意](docs/migration-v110.md)
 
 製品サイトは [griftai.org](https://griftai.org) です。
 

@@ -126,7 +126,12 @@ def ranked_places(counts: dict[str, int]) -> list[tuple[str, int]]:
 
 
 def place_sentences(profile: dict[str, Any], *, scope: str) -> tuple[list[str], str | None]:
-    """Lead and following sentences, and the lead place (or tied places) for the questions."""
+    """Lead and following sentences, and the lead place (or tied places) for the questions.
+
+    When at least one substantive work area exists (any surface other than `test`
+    and `other`), lead with that area instead of `other` and append a supplemental
+    note when unclassified (`other`) commits are at least as frequent as the lead.
+    """
     n, counts = place_counts(profile)
     if n is None:
         return [], None
@@ -135,8 +140,11 @@ def place_sentences(profile: dict[str, Any], *, scope: str) -> tuple[list[str], 
     ranked = ranked_places(counts)
     if not ranked:
         return [SENTENCES["place_tests_only"].format(scope=scope, n=n)], None
-    top = ranked[0][1]
-    leaders = [name for name, count in ranked if count == top]
+    substantive = [(name, count) for name, count in ranked if name != "other"]
+    other_count = counts.get("other", 0)
+    active = substantive if substantive else ranked
+    top = active[0][1]
+    leaders = [name for name, count in active if count == top]
     if len(leaders) == 1:
         lead = SENTENCES["place_lead"].format(
             place=PLACE_NAMES[leaders[0]], scope=scope, n=n, c=top
@@ -145,11 +153,13 @@ def place_sentences(profile: dict[str, Any], *, scope: str) -> tuple[list[str], 
         places = "、".join(PLACE_NAMES[name] for name in leaders)
         lead = SENTENCES["place_lead_tie"].format(places=places, scope=scope, n=n, c=top)
     lines = [lead]
-    rest = [(name, count) for name, count in ranked if count != top]
+    rest = [(name, count) for name, count in active if count != top]
     if rest:
         limit = int(THRESHOLDS["max_following_places"])
         items = "、".join(f"{PLACE_NAMES[name]}（{count} 件）" for name, count in rest[:limit])
         lines.append(SENTENCES["place_following"].format(items=items))
+    if substantive and other_count >= top:
+        lines.append(SENTENCES["place_other_note"].format(c=other_count))
     return lines, "、".join(PLACE_NAMES[name] for name in leaders)
 
 

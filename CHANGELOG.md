@@ -4,6 +4,36 @@
 
 タグ・PyPI・リポ public 化は本ファイルの記載対象外（人間ゲート）。
 
+## [1.1.0] — 2026-12-26
+
+1.1.0（マイナーリリース）。数十〜百件規模の実ワークスペースで `grift me` の出力が数千行に膨張する UX 課題を解消し、「1 画面サマリの `grift me`」と「表・CSV・JSON・詳細レポート書き出しの `grift output`」へ体験を再設計。`DEFINITION_VERSION` を `tep-v1.0.3-2026-12-25` → `tep-v1.1.0-2026-12-26` に更新。移行は [docs/migration-v110.md](docs/migration-v110.md)（英語: `docs/en/migration-v110.md`）。
+
+### Added
+
+- `grift output [PATHS...]` サブコマンドを新設（`src/tep_cli/output_cmd.py`, `src/tep_core/person_render.py`）:
+  - `--style {table,summary,detail}`（既定 `table`）、`--format {markdown,md,csv,json}`、`-o / --out <FILE_OR_DIR>`、`--from <FILE.json>`（保存済み `person-v1` / `report-v2` JSON からの再整形）、`--include-small-details`、`--top N` をサポート
+  - `--style detail` でも定型ボイラープレート（「この記録の使い方」「見えないこと」「数字の読み方と限界」「共有するときの条件」等）をドキュメント全体で 1 回だけ出力し、変更 20 件未満の小規模リポジトリは既定で「小規模プロジェクト一覧表」に集約
+- `grift help [COMMAND]` サブコマンドを追加し、`grift --help` / `grift me --help` / `grift output --help` を Examples 先頭＋4 グループ（対象選択・除外 / 本人・期間 / プライバシー・開示 / 出力形式）に整理
+- 対象選択・除外オプションの拡張（`src/tep_core/checkouts.py`）:
+  - `-x / --exclude <PATTERN>` の複数回指定・カンマ区切り glob 対応（例: `-x "work*,*-archived,.github"`）と走査ルート直下の `.griftignore` 自動読み込み
+  - `--include-worktrees`（既定は親フォルダ走査時の linked git worktree を自動除外）、`--min-commits <N>`（本人コミット数下限フィルタ）
+- `--feedback-all` オプションを追加（`--feedback-sheet` の 15 項目上限キャップを解除して全件出力）
+
+### Changed
+
+- `grift me` の既定出力をターミナル 1 画面（40〜70 行目安）のコンパクトサマリへ刷新（ヘッダー、横断観測・合算テスト併修・主要作業領域トップ 3、主要プロジェクト上位 5 件抜粋＋残り/小規模の 1〜2 行集約、最小限の注意書き、`grift output` / `grift contribute --dry-run` 案内フッター）
+- `--feedback-sheet` を既定 OFF（1 画面サマリ維持）へ変更し、明示時は「横断傾向・仮説 ＋ コミット数上位 3 プロジェクトの主要観測 ＋ 全般所感」の最大 15 項目へ自動キャップ（`src/tep_core/feedback_sheet.py`）
+- 作業領域要約（`trait_profile.py` / `trait_tables.py` / `docs/trait-profile.md` / `docs/en/trait-profile.md`）で `other`（未分類ファイル）が最多でも実質的な作業領域の最大区分を主語とし、未分類ファイルが多い場合は `place_other_note` 補足文を添えるよう改善
+- `grift contribute --dry-run` が Git リポジトリ直接指定（`grift contribute ./<repo> --dry-run`）やリポジトリ内 bare 実行で `.grift/report.json` 未作成でもディスク無副作用でオンザフライ確認できるよう拡張し、親フォルダ実行や `person-v1` 指定時のエラーガイドへ具体コマンド例を追加
+
+### Fixed
+
+- 浅い clone（`shallow_history`）を含む `actor` レポートの Markdown 生成時に「この節の文は出していません」の直後へ内部詳細ダンプ `# TEP 証拠レポート`（約 120 行）が噴出するバグを修正（`src/tep_core/report_v2.py`）。サマリ・一覧・詳細では 1 行注記（`git fetch --unshallow` 案内）のみを表示
+
+### Unchanged Contracts (from 0.6.0–1.0.3)
+
+- provider-neutral Forge証跡（GitHub/GitLab/self-managed、PARTIAL/resume 対応）、attest / portfolio、contribution-v2、暗黙 PyPI update check なし、`report-v2` / `person-v1` JSON スキーマ契約および `grift verify` 独立検算互換性、構造化ファクトシート・`--anonymize`・`--disclosure-level` JSON 連動・`change_granularity`・`production_test_cochange` 定義は引き続き維持
+
 ## [1.0.3] — 2026-12-25
 
 1.0.3（パッチリリース）。大規模ワークスペース（複数リポジトリ・worktree・partial clone 混在環境）で `grift me` を実行した際のクラッシュおよびボトルネックを根本解消。`DEFINITION_VERSION` を `tep-v1.0.2-2026-12-24` → `tep-v1.0.3-2026-12-25` に更新。移行は [docs/migration-v103.md](docs/migration-v103.md)（英語: `docs/en/migration-v103.md`）。
