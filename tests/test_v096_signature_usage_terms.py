@@ -17,6 +17,7 @@ from tep_core.schema_v2 import validate_report_v2
 from tep_core.usage_terms import (
     DISCLOSURE_LEVELS,
     LEVEL_SECTIONS,
+    NORMS_URL,
     DisclosureLevelError,
     shown_sections,
     usage_terms_payload,
@@ -160,7 +161,7 @@ def test_default_level_keeps_the_whole_detail_layer(signed_repo: tuple[Path, int
     assert terms["withheld_from_markdown"] == []
     assert terms["binding"] == "declaration_only"
     assert terms["json_retains_all_observations"] is True
-    assert terms["norms_ref"] == "docs/norms.md"
+    assert terms["norms_ref"] == NORMS_URL
     ids = {item["id"] for item in terms["prohibited_uses"]}
     assert "weighting_or_conversion" in ids
     assert all(isinstance(item["norms_article"], int) for item in terms["prohibited_uses"])

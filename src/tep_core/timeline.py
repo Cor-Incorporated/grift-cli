@@ -18,8 +18,8 @@ from tep_core.gitutil import GitError, _run_git, read_name_status, read_numstat
 from tep_core.granularity import summarize_granularity
 from tep_core.identity import email_identity_sha256, normalize_email
 from tep_core.path_surface import classify_surface
-from tep_core.paths import classify_commit_test_role, is_test_path
-from tep_core.rework import is_corrective_subject
+from tep_core.paths import is_test_path, split_paths
+from tep_core.rework import REWORK_WINDOW_DAYS, is_corrective_subject
 
 WINDOW_DAYS = 30
 RECENT_DAYS = 365
@@ -57,13 +57,15 @@ def _in_range(day: str, until: str | None, since: str | None) -> bool:
     return (until is None or day <= until) and (since is None or day >= since)
 
 
-def records_by_email(
+def records_and_funnel_by_email(
     repo: Path, rev: str | None = None, until: str | None = None, since: str | None = None
-) -> dict[str, list[dict[str, Any]]]:
-    """Every non-merge commit with files, grouped by normalized author email, oldest first.
+) -> tuple[dict[str, list[dict[str, Any]]], dict[str, dict[str, int]]]:
+    """Every non-merge commit with files plus per-email exclusion counters in one git pass.
 
     Only commits reachable from `rev` (default HEAD) whose author UTC day falls within
-    `since`..`until` (inclusive) are read, as `grift actor` and `grift repo` cut them.
+    `since`..`until` (inclusive) are placed in `grouped`, as `grift actor` and `grift repo`
+    cut them. Excluded non-merge commits (no files, or outside `since`..`until`) are
+    counted deterministically in `funnel` without any extra git subprocess call.
     """
 
     resolved = resolve_revision(repo, rev)
@@ -88,26 +90,41 @@ def records_by_email(
     except GitError:
         statuses_by_sha = {}
     grouped: dict[str, list[dict[str, Any]]] = {}
+    funnel: dict[str, dict[str, int]] = {}
     for chunk in output.split("\x1e")[1:]:
         head, _, body = chunk.partition("\n")
         parts = head.split("\x00", 3)
         if len(parts) != 4:
             continue
         sha, email, when, subject = parts
+        norm = normalize_email(email)
+        counters = funnel.setdefault(
+            norm,
+            {"nonmerge_total": 0, "empty_no_files": 0, "out_of_window": 0},
+        )
+        counters["nonmerge_total"] += 1
         files = [line for line in body.splitlines() if line.strip()]
         day = _utc_day(when)
-        if not files or not _in_range(day, until, since):
+        if not files:
+            counters["empty_no_files"] += 1
             continue
-        has_prod, has_test, _is_docs_only = classify_commit_test_role(files)
+        if not _in_range(day, until, since):
+            counters["out_of_window"] += 1
+            continue
+        prod_paths, test_paths, _docs_paths = split_paths(files)
+        has_prod = bool(prod_paths)
+        has_test = bool(test_paths)
         record: dict[str, Any] = {
             "sha": sha,
             "day": day,
+            "ts": int(when),
             "production": has_prod,
             "test": has_test,
             "docs_only": all(classify_surface(path) == "docs" for path in files),
             "fix": is_corrective_subject(subject),
             "areas": _areas(files),
             "files_changed": len(files),
+            "prod_paths": tuple(prod_paths),
         }
         if sha in numstat_by_sha:
             record["lines_changed"] = sum(
@@ -117,8 +134,20 @@ def records_by_email(
             statuses = set(statuses_by_sha[sha])
             record["has_new_file"] = bool(statuses & {"A", "C"})
             record["has_modify_existing"] = bool(statuses & {"M", "D"})
-        grouped.setdefault(normalize_email(email), []).append(record)
-    return grouped
+        grouped.setdefault(norm, []).append(record)
+    return grouped, funnel
+
+
+def records_by_email(
+    repo: Path, rev: str | None = None, until: str | None = None, since: str | None = None
+) -> dict[str, list[dict[str, Any]]]:
+    """Every non-merge commit with files, grouped by normalized author email, oldest first.
+
+    Only commits reachable from `rev` (default HEAD) whose author UTC day falls within
+    `since`..`until` (inclusive) are read, as `grift actor` and `grift repo` cut them.
+    """
+
+    return records_and_funnel_by_email(repo, rev, until=until, since=since)[0]
 
 
 def _areas(files: list[str]) -> list[str]:
@@ -132,12 +161,13 @@ def _areas(files: list[str]) -> list[str]:
     return sorted(places | ({"test"} if tests else set()))
 
 
-def merge_days_by_email(
+def merge_days_and_counts_by_email(
     repo: Path, rev: str | None = None, until: str | None = None, since: str | None = None
-) -> dict[str, list[str]]:
-    """UTC days of the merge commits per normalized author email (git records who merged)."""
+) -> tuple[dict[str, list[str]], dict[str, dict[str, int]]]:
+    """UTC days of in-window merges plus total/in-window/out-of-window merge counts per email."""
 
     days: dict[str, list[str]] = {}
+    counts: dict[str, dict[str, int]] = {}
     output = _run_git(
         repo, ["log", "--merges", "--format=%ae%x00%at", resolve_revision(repo, rev), "--"]
     )
@@ -145,10 +175,24 @@ def merge_days_by_email(
         email, _, when = line.partition("\x00")
         if not when.strip():
             continue
+        norm = normalize_email(email)
+        entry = counts.setdefault(norm, {"merges_total": 0, "merges_in_window": 0, "merges_out_of_window": 0})
+        entry["merges_total"] += 1
         day = _utc_day(when)
         if _in_range(day, until, since):
-            days.setdefault(normalize_email(email), []).append(day)
-    return {email: sorted(values) for email, values in days.items()}
+            entry["merges_in_window"] += 1
+            days.setdefault(norm, []).append(day)
+        else:
+            entry["merges_out_of_window"] += 1
+    return {email: sorted(values) for email, values in days.items()}, counts
+
+
+def merge_days_by_email(
+    repo: Path, rev: str | None = None, until: str | None = None, since: str | None = None
+) -> dict[str, list[str]]:
+    """UTC days of the merge commits per normalized author email (git records who merged)."""
+
+    return merge_days_and_counts_by_email(repo, rev, until=until, since=since)[0]
 
 
 def commit_records(
@@ -301,9 +345,11 @@ def summarize(
         "docs_only_commits": len(docs_days),
         "docs_months": len({day[:7] for day in docs_days}),
         "fix_commits": sum(1 for record in records if record["fix"]),
+        "fix_with_tests": sum(1 for record in records if record["fix"] and record["test"]),
         "area_commits": _area_counts(records, with_tests=False),
         "area_with_tests": _area_counts(records, with_tests=True),
         "change_granularity": summarize_granularity(records),
+        "commit_intervals": _commit_intervals(records),
         "support": support,
     }
     if merge_days is not None:
@@ -312,6 +358,54 @@ def summarize(
     if recent is not None:
         summary["recent_window"] = {"since": recent[0], "until": recent[1]}
     return summary
+
+
+def _commit_intervals(records: list[dict[str, Any]]) -> dict[str, int]:
+    """Consecutive commit-interval counts over the exact timeline population."""
+    if len(records) < 2:
+        return {"gaps": 0, "le_2d": 0, "ge_30d": 0}
+    if all(isinstance(r.get("ts"), int) and not isinstance(r.get("ts"), bool) for r in records):
+        ordered_ts = sorted((int(r["ts"]), str(r.get("sha") or "")) for r in records)
+        gaps = [(right[0] - left[0]) / 86400.0 for left, right in zip(ordered_ts, ordered_ts[1:])]
+    else:
+        ordered_days = sorted(date.fromisoformat(str(r["day"])) for r in records)
+        gaps = [float((right - left).days) for left, right in zip(ordered_days, ordered_days[1:])]
+    return {
+        "gaps": len(gaps),
+        "le_2d": sum(1 for gap in gaps if gap <= 2.0),
+        "ge_30d": sum(1 for gap in gaps if gap >= 30.0),
+    }
+
+
+def rework_counts_from_records(records: Iterable[dict[str, Any]]) -> tuple[int, int, int]:
+    """21-day path retouch & corrective-fix counts on the exact deduplicated records.
+
+    Matches `tep_core.rework.rework_metrics` on one repository's production commits,
+    returning `(population, corrective_commits, retouch_commits)` with zero extra git calls.
+    """
+    prod_records = [r for r in records if r.get("production")]
+    if not prod_records:
+        return 0, 0, 0
+    chrono = sorted(
+        prod_records,
+        key=lambda r: (str(r.get("day") or ""), int(r.get("ts") or 0), str(r.get("sha") or "")),
+    )
+    last_touch: dict[str, date] = {}
+    retouch = 0
+    corrective = 0
+    for record in chrono:
+        day = date.fromisoformat(str(record["day"]))
+        recent_path = False
+        for path in record.get("prod_paths") or ():
+            prev = last_touch.get(path)
+            if prev is not None and (day - prev).days <= REWORK_WINDOW_DAYS:
+                recent_path = True
+            last_touch[path] = day
+        if recent_path:
+            retouch += 1
+            if record.get("fix"):
+                corrective += 1
+    return len(prod_records), corrective, retouch
 
 
 def _area_counts(records: list[dict[str, Any]], *, with_tests: bool) -> dict[str, int]:
@@ -333,9 +427,12 @@ __all__ = [
     "head_day",
     "merge_count",
     "merge_days",
+    "merge_days_and_counts_by_email",
     "merge_days_by_email",
     "recent_window",
+    "records_and_funnel_by_email",
     "records_by_email",
     "resolve_revision",
+    "rework_counts_from_records",
     "summarize",
 ]

@@ -140,7 +140,7 @@ def test_me_positional_parent_folder_and_exclude(tmp_path: Path) -> None:
     assert person["cross_repo"]["person_commits"] == 5
 
 
-def test_me_prefers_primary_working_tree_over_linked_worktree(tmp_path: Path) -> None:
+def test_me_prefers_latest_commit_working_tree_on_same_root(tmp_path: Path) -> None:
     workspace = tmp_path / "Developer"
     primary = _make_repo(workspace / "my-service", 3)
     wt_dir = workspace / "feat-extra"
@@ -149,7 +149,7 @@ def test_me_prefers_primary_working_tree_over_linked_worktree(tmp_path: Path) ->
         check=True,
         capture_output=True,
     )
-    # Add extra commits on the linked worktree branch so commit count is higher than primary.
+    # Add newer commits on the linked worktree branch; v1.1.1 picks the latest commit timestamp.
     commit(
         wt_dir,
         email=EMAIL,
@@ -185,10 +185,10 @@ def test_me_prefers_primary_working_tree_over_linked_worktree(tmp_path: Path) ->
         ]
     )
     assert code == 0, err
-    assert "my-service と feat-extra は根元の変更が同じ履歴" in err
+    assert "feat-extra と my-service は根元の変更が同じ履歴" in err
     md = (out_dir / "me.md").read_text(encoding="utf-8")
-    assert "| my-service |" in md
-    assert "| feat-extra |" not in md
+    assert "| feat-extra |" in md
+    assert "| my-service |" not in md
 
 
 def test_me_runs_from_repo_subdirectory_and_single_flag(

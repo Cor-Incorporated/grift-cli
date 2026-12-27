@@ -2,20 +2,22 @@
 
 from __future__ import annotations
 
+import os
 import sys
 from argparse import Namespace
-from collections.abc import Callable
+from collections import Counter
+from collections.abc import Callable, Sequence
 from pathlib import Path
 
 from tep_core.checkouts import (
     find_checkouts,
     group_by_history,
     has_hidden_relative_segment,
-    is_linked_worktree,
     is_promisor_repo,
     resolve_git_root,
 )
-from tep_core.gitutil import GitError
+from tep_core.gitutil import GitError, _run_git
+from tep_core.identity import normalize_email
 from tep_core.identity_init import author_email_counts, dedupe_emails
 
 Counted = list[tuple[str, list[tuple[str, int]]]]
@@ -42,52 +44,169 @@ def format_merged_others(others: list[str]) -> str:
     return f"{'、'.join(others[:3])} ほか {len(others) - 3} 件"
 
 
+def _latest_commit_timestamp(repo: Path, emails: Sequence[str], rev: str | None) -> int:
+    """Latest author Unix timestamp for target emails (or HEAD when unmatched / empty)."""
+    target_ref = rev or "HEAD"
+    wanted = {normalize_email(e) for e in emails if e.strip()}
+    if wanted:
+        try:
+            output = _run_git(repo, ["log", "--format=%ae%x00%at", target_ref, "--"])
+        except GitError:
+            output = ""
+        latest = 0
+        for line in output.splitlines():
+            email, _, ts_str = line.partition("\x00")
+            if not ts_str.strip():
+                continue
+            if normalize_email(email) in wanted:
+                try:
+                    ts = int(ts_str.strip())
+                except ValueError:
+                    continue
+                if ts > latest:
+                    latest = ts
+        if latest > 0:
+            return latest
+    try:
+        head_ts = _run_git(repo, ["log", "-1", "--format=%at", target_ref, "--"]).strip()
+        return int(head_ts) if head_ts else 0
+    except (GitError, ValueError):
+        return 0
+
+
+def _reachable_commit_count(repo: Path, rev: str | None) -> int:
+    """Total reachable commits from rev (default HEAD)."""
+    try:
+        out = _run_git(repo, ["rev-list", "--count", rev or "HEAD", "--"]).strip()
+        return int(out) if out else 0
+    except (GitError, ValueError):
+        return 0
+
+
+def _display_label_for_group(
+    repo: Path,
+    *,
+    colliding_basenames: set[str],
+    common_parent: Path | None,
+    discovery_roots: tuple[Path, ...],
+) -> str:
+    resolved = repo.resolve()
+    base = resolved.name or str(resolved)
+    if base not in colliding_basenames:
+        return base
+    for root in discovery_roots:
+        try:
+            rel = resolved.relative_to(root.expanduser().resolve())
+            if len(rel.parts) >= 2:
+                return rel.as_posix()
+        except ValueError:
+            continue
+    if common_parent is not None:
+        try:
+            rel = resolved.relative_to(common_parent)
+            if len(rel.parts) >= 2:
+                return rel.as_posix()
+        except ValueError:
+            pass
+    if len(resolved.parts) >= 2:
+        return f"{resolved.parent.name}/{resolved.name}"
+    return resolved.as_posix()
+
+
+def _common_parent(paths: Sequence[Path]) -> Path | None:
+    if len(paths) < 2:
+        return None
+    try:
+        common = Path(os.path.commonpath([str(p.resolve()) for p in paths]))
+    except ValueError:
+        return None
+    return common if common.is_dir() else common.parent
+
+
 def _one_per_history(
     repos: list[Path],
     names: list[str],
     counted: Counted,
     rev: str | None,
     *,
+    emails: Sequence[str] = (),
     discovery_roots: tuple[Path, ...] = (),
 ) -> tuple[list[Path], list[str], Counted, list[str]]:
-    """Keep one checkout per history (ADR-0008 R2): prefer complete clones over
-    promisor/partial clones, primary working trees over linked worktrees, non-hidden
-    paths over dot-prefixed scratch directories, then the checkout holding the most of
-    the person's commits (first given on a tie)."""
+    """Keep one checkout per history (ADR-0008 R2, refined in v1.1.1).
+
+    Safety guards (complete over promisor/partial clones, non-hidden paths over
+    dot-prefixed scratch directories) sit above the deterministic selection key:
+      1. newest latest commit timestamp for target actor (or HEAD when unmatched),
+      2. highest reachable commit count,
+      3. shallowest resolved path depth, then lexicographical order of resolved path.
+    """
 
     kept: list[int] = []
     group_others: list[tuple[int, list[int]]] = []
     promisor_cache: dict[int, bool] = {}
+    latest_ts_cache: dict[int, int] = {}
+    total_count_cache: dict[int, int] = {}
+
     for members in group_by_history(repos, rev):
         if len(members) > 1:
             for i in members:
                 if i not in promisor_cache:
                     promisor_cache[i] = is_promisor_repo(repos[i])
-        best = max(
-            members,
-            key=lambda i: (
-                0 if promisor_cache.get(i, False) else 1,
-                0 if is_linked_worktree(repos[i]) else 1,
-                0 if has_hidden_relative_segment(repos[i], discovery_roots) else 1,
-                sum(count for _e, count in counted[i][1]),
-                -i,
-            ),
-        )
+                if i not in latest_ts_cache:
+                    latest_ts_cache[i] = _latest_commit_timestamp(repos[i], emails, rev)
+                if i not in total_count_cache:
+                    total_count_cache[i] = _reachable_commit_count(repos[i], rev)
+
+        def _rank_key(i: int) -> tuple[int, int, int, int, int, str]:
+            resolved = repos[i].resolve()
+            return (
+                1 if promisor_cache.get(i, False) else 0,
+                1 if has_hidden_relative_segment(repos[i], discovery_roots) else 0,
+                -latest_ts_cache.get(i, 0),
+                -total_count_cache.get(i, 0),
+                len(resolved.parts),
+                str(resolved),
+            )
+
+        best = min(members, key=_rank_key)
         kept.append(best)
         other_indices = [i for i in members if i != best]
         if other_indices:
             group_others.append((best, other_indices))
+
     kept.sort()
     kept_repos = [repos[i] for i in kept]
     kept_names = project_names(kept_repos)
     final_name_by_index = {orig_i: final_name for orig_i, final_name in zip(kept, kept_names)}
     notes: list[str] = []
     for best, other_indices in group_others:
-        best_name = final_name_by_index[best]
-        others = [names[i] for i in other_indices]
+        group_indices = [best, *other_indices]
+        group_paths = [repos[i] for i in group_indices]
+        basename_counts = Counter(p.resolve().name for p in group_paths)
+        colliding = {name for name, cnt in basename_counts.items() if cnt >= 2}
+        common = _common_parent(group_paths) if colliding else None
+        if colliding:
+            best_label = _display_label_for_group(
+                repos[best],
+                colliding_basenames=colliding,
+                common_parent=common,
+                discovery_roots=discovery_roots,
+            )
+            other_labels = [
+                _display_label_for_group(
+                    repos[i],
+                    colliding_basenames=colliding,
+                    common_parent=common,
+                    discovery_roots=discovery_roots,
+                )
+                for i in other_indices
+            ]
+        else:
+            best_label = final_name_by_index[best]
+            other_labels = [names[i] for i in other_indices]
         notes.append(
-            f"{best_name} と {format_merged_others(others)} は根元の変更が同じ履歴なので、"
-            f"1 つのプロジェクトとして数えます（数えるのは {best_name}。ほかの作業木にだけある"
+            f"{best_label} と {format_merged_others(other_labels)} は根元の変更が同じ履歴なので、"
+            f"1 つのプロジェクトとして数えます（数えるのは {best_label}。ほかの作業木にだけある"
             "変更は数えません）。"
         )
     return (
@@ -233,6 +352,21 @@ def _filter_min_commits(
     return repos, names, counted, dropped
 
 
+def _emit_merged_notes(notes: list[str], *, repo_count: int, verbose: bool) -> None:
+    if not notes:
+        return
+    if not verbose and (len(notes) > 5 or (repo_count > 10 and len(notes) > 3)):
+        shown = notes[:3]
+        for note in shown:
+            sys.stderr.write(note + "\n")
+        sys.stderr.write(
+            f"ほか {len(notes) - len(shown)} 組の重複履歴を統合しました（全件表示は --verbose）。\n"
+        )
+        return
+    for note in notes:
+        sys.stderr.write(note + "\n")
+
+
 def select_repositories(
     args: Namespace,
     *,
@@ -269,10 +403,18 @@ def select_repositories(
         counted = [counted[i] for i in mine]
 
     repos, names, counted, merged = _one_per_history(
-        repos, names, counted, getattr(args, "rev", None), discovery_roots=discovery_roots
+        repos,
+        names,
+        counted,
+        getattr(args, "rev", None),
+        emails=emails,
+        discovery_roots=discovery_roots,
     )
-    for note in merged:
-        sys.stderr.write(note + "\n")
+    _emit_merged_notes(
+        merged,
+        repo_count=len(repos),
+        verbose=bool(getattr(args, "verbose", False)),
+    )
 
     if discovered:
         repos, names, counted, promisor_count = _drop_standalone_promisors(repos, names, counted)

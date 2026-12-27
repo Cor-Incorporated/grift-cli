@@ -29,7 +29,8 @@ LEVEL_SECTIONS: dict[str, tuple[str, ...]] = {
     "full": _FULL,
 }
 
-NORMS_REF = "docs/norms.md"
+NORMS_URL = "https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/norms.md"
+NORMS_REF = NORMS_URL
 BINDING = "declaration_only"
 
 # (id, norms.md article). The ids are the closed vocabulary of this field.

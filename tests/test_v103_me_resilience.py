@@ -93,7 +93,7 @@ def test_me_prefers_complete_non_hidden_clone_over_hidden_promisor_clone(tmp_pat
     complete = workspace / "real-app"
     _init_repo(complete, "app.py")
 
-    # Dot-prefixed directory sorts BEFORE `real-app` alphabetically!
+    # Dot-prefixed scratch directory is skipped by default during parent-folder discovery.
     hidden_promisor = workspace / ".scratch" / "real-app"
     hidden_promisor.parent.mkdir(parents=True, exist_ok=True)
     subprocess.run(  # noqa: S603
@@ -108,11 +108,23 @@ def test_me_prefers_complete_non_hidden_clone_over_hidden_promisor_clone(tmp_pat
     assert is_promisor_repo(hidden_promisor) is True
     assert is_promisor_repo(complete) is False
 
+    # 1) Parent-folder auto-discovery skips `.scratch` entirely, scanning only `real-app`.
     code, stdout, stderr = _run_cli(["me", "--email", _EMAIL, "--yes"], cwd=workspace)
     assert code == 0, stderr
     assert "| real-app |" in stdout
-    assert "数えるのは real-app。" in stderr
+    assert ".scratch/real-app" not in stderr
     assert "履歴が不完全" not in stderr
+
+    # 2) When both checkouts are explicitly passed, dedup safety guard still picks complete over promisor.
+    code2, stdout2, stderr2 = _run_cli(
+        ["me", str(hidden_promisor), str(complete), "--email", _EMAIL, "--yes"],
+        cwd=workspace,
+    )
+    assert code2 == 0, stderr2
+    assert "| real-app |" in stdout2
+    assert "数えるのは workspace/real-app。" in stderr2
+    assert ".scratch/real-app" in stderr2
+    assert "履歴が不完全" not in stderr2
 
 
 def test_me_skips_standalone_promisor_repo_during_folder_discovery(tmp_path: Path) -> None:

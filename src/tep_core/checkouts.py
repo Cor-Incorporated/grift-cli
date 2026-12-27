@@ -176,14 +176,17 @@ def find_checkouts(
     *,
     exclude_patterns: Iterable[str] = (),
     include_worktrees: bool = True,
+    include_hidden: bool = False,
 ) -> list[Path]:
     """Git checkouts (a `.git` folder or file) under the folders, sorted by path.
 
-    Skips dependency and build folders, anything matching `--exclude` paths/globs
-    or a root `.griftignore`. Inside an already-discovered git checkout, `.worktrees`
-    is not descended into (its entries are linked worktrees of the parent checkout);
-    when `include_worktrees` is False, linked worktrees (`.git` files or `.worktrees`
-    entries) are skipped during parent-directory scanning.
+    Skips dependency and build folders, dot-prefixed hidden subdirectories (unless
+    `include_hidden=True` or explicitly passed as a root in `folders`), and anything
+    matching `--exclude` paths/globs or a root `.griftignore`. Inside an already-
+    discovered git checkout, `.worktrees` is not descended into (its entries are
+    linked worktrees of the parent checkout); when `include_worktrees` is False,
+    linked worktrees (`.git` files or `.worktrees` entries) are skipped during
+    parent-directory scanning.
     """
 
     excluded_paths, parsed_patterns = parse_exclude_args(exclude)
@@ -211,6 +214,7 @@ def find_checkouts(
                 for name in dirnames
                 if name not in SKIP_DIRS
                 and depth < max_depth
+                and (include_hidden or not name.startswith("."))
                 and not (is_repo and name == ".worktrees")
                 and not (not include_worktrees and not root_is_worktrees and name == ".worktrees")
             ]

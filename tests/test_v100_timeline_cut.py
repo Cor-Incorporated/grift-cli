@@ -82,7 +82,8 @@ def test_rev_cuts_the_timeline_like_the_report(tmp_path: Path) -> None:
     _me([repo], out, "--rev", rev)
     markdown = (out / "me.md").read_text(encoding="utf-8")
     row = next(line for line in markdown.splitlines() if line.startswith("| alpha |"))
-    assert "2024-01〜2024-12" in row, row
+    assert "2024-01〜2024-12" in markdown
+    assert "24-01..24-12" in row, row
 
 
 def test_the_timeline_reads_only_the_given_revision(tmp_path: Path) -> None:
