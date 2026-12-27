@@ -507,10 +507,23 @@ def _cross_basis(key: str, person: dict[str, Any]) -> tuple[str, int]:
             pooled,
         )
     sustained = [row for row in rows if row["project"] in summary["sustained_projects"]]
-    longest = max(
-        sustained, key=lambda row: _days_between(row["first_date"], row["last_date"]) or 0
+    longest = min(
+        sustained,
+        key=lambda row: (
+            -(_days_between(row["first_date"], row["last_date"]) or 0),
+            -int(row.get("person_commits") or 0),
+            str(row.get("project") or ""),
+        ),
     )
     days = _days_between(longest["first_date"], longest["last_date"])
+    if len(sustained) >= 2:
+        return (
+            f"該当 {len(sustained)} 件（最長: {longest['project']} "
+            f"{longest['first_date']}〜{longest['last_date']} / "
+            f"{days} 日・活動月 {longest['active_months']} か月・"
+            f"変更 {longest['person_commits']} 件 ほか {len(sustained) - 1} 件）",
+            longest["person_commits"],
+        )
     return (
         f"{longest['project']}（{longest['first_date']}〜{longest['last_date']} / "
         f"{days} 日・活動月 {longest['active_months']} か月・変更 {longest['person_commits']} 件）",

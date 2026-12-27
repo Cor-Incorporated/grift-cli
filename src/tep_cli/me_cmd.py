@@ -501,7 +501,7 @@ def _person_document(
     pinned: tuple[str | None, str | None],
 ) -> dict:
     from tep_core.person import build_person, vertical_row
-    from tep_core.timeline import summarize
+    from tep_core.timeline import rework_counts_from_records, summarize
     from tep_core.version import DEFINITION_VERSION, __version__
     from tep_core.workflow import integration_style
 
@@ -540,24 +540,10 @@ def _person_document(
             funnel["shallow_excluded"] += len(kept)
         else:
             funnel["net_commits"] += len(kept)
-            rw = actor_report.get("rework")
-            if isinstance(rw, dict) and rw.get("kind") == "observed":
-                corr = rw.get("corrective_rework_rate") or {}
-                ret = rw.get("path_retouch_rate") or {}
-                pop = corr.get("population")
-                c_cnt = corr.get("corrective_commits")
-                r_cnt = ret.get("retouch_commits")
-                if (
-                    isinstance(pop, int)
-                    and not isinstance(pop, bool)
-                    and isinstance(c_cnt, int)
-                    and not isinstance(c_cnt, bool)
-                    and isinstance(r_cnt, int)
-                    and not isinstance(r_cnt, bool)
-                ):
-                    rework_pooled["population"] += pop
-                    rework_pooled["corrective_commits"] += c_cnt
-                    rework_pooled["retouch_commits"] += r_cnt
+            pop, c_cnt, r_cnt = rework_counts_from_records(kept)
+            rework_pooled["population"] += pop
+            rework_pooled["corrective_commits"] += c_cnt
+            rework_pooled["retouch_commits"] += r_cnt
         pooled += kept
         pooled_merges += merges
         person = summarize(kept, merge_days=merges, recent=window.recent)

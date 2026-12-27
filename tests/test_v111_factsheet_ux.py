@@ -15,6 +15,8 @@ from git_fixture import commit, git, init_repo
 from tep_cli.__main__ import main
 from tep_cli.me_cmd import disclosure
 from tep_cli.me_select import select_repositories
+from tep_core.checkouts import find_checkouts
+from tep_core.person import _cross_basis, build_person
 from tep_core.person_render import render_person_summary, render_person_table
 from tep_core.usage_terms import NORMS_URL
 
@@ -472,3 +474,236 @@ def test_multi_repo_uses_pooled_aggregation_not_simple_average(
     summary_from_json = render_person_summary("alice", person)
     assert "同一コミット併修 60%（48/80 件）・単独テスト 4 件" in summary_from_json
     _assert_no_forbidden_vocab(summary_from_json)
+
+
+# --- Post-review fixes: single-repo denominator parity, dup rework exclusion, neutral label,
+#     hidden-dir default skip, and multi-project long_tenure count ---
+
+
+def test_single_repo_denominators_align_and_neutral_rework_label_used(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo = init_repo(tmp_path / "parity-app")
+    # Bootstrap 1 backend file, 1 doc file, 1 test file so subsequent commits modify existing files.
+    commit(
+        repo,
+        email=EMAIL,
+        name="Alice",
+        date="2026-01-01",
+        message="feat: init backend",
+        filename="src/app.py",
+        content="v = 0\n",
+    )
+    commit(
+        repo,
+        email=EMAIL,
+        name="Alice",
+        date="2026-01-02",
+        message="docs: init readme",
+        filename="docs/guide.md",
+        content="# Guide\n",
+    )
+    commit(
+        repo,
+        email=EMAIL,
+        name="Alice",
+        date="2026-01-03",
+        message="test: init test",
+        filename="tests/test_app.py",
+        content="def test_init(): assert True\n",
+    )
+    env_base = {
+        **subprocess.os.environ,
+        "GIT_AUTHOR_NAME": "Alice",
+        "GIT_AUTHOR_EMAIL": EMAIL,
+        "GIT_COMMITTER_NAME": "Alice",
+        "GIT_COMMITTER_EMAIL": EMAIL,
+    }
+    # 21 production commits touching backend + docs + test (with fix subjects for rework)
+    for idx in range(1, 22):
+        day = f"2026-01-{idx + 3:02d}"
+        (repo / "src" / "app.py").write_text(f"v = {idx}\n", encoding="utf-8")
+        (repo / "docs" / "guide.md").write_text(f"# Guide {idx}\n", encoding="utf-8")
+        (repo / "tests" / "test_app.py").write_text(
+            f"def test_step_{idx}(): assert {idx} == {idx}\n", encoding="utf-8"
+        )
+        git(repo, "add", "src/app.py", "docs/guide.md", "tests/test_app.py")
+        msg = f"fix: refine step {idx}" if idx % 2 == 0 else f"feat: step {idx}"
+        subprocess.run(
+            ["git", "-C", str(repo), "commit", "-m", msg],
+            check=True,
+            capture_output=True,
+            env={
+                **env_base,
+                "GIT_AUTHOR_DATE": f"{day}T12:00:00+0000",
+                "GIT_COMMITTER_DATE": f"{day}T12:00:00+0000",
+            },
+        )
+    # Add 2 empty commits (--allow-empty): must be excluded from EVERY section denominator (24, never 26)
+    for idx in range(2):
+        day = f"2026-01-{25 + idx:02d}"
+        subprocess.run(
+            ["git", "-C", str(repo), "commit", "--allow-empty", "-m", f"chore: empty {idx}"],
+            check=True,
+            capture_output=True,
+            env={
+                **env_base,
+                "GIT_AUTHOR_DATE": f"{day}T12:00:00+0000",
+                "GIT_COMMITTER_DATE": f"{day}T12:00:00+0000",
+            },
+        )
+
+    code = main(["me", str(repo), "--email", EMAIL, "--yes"])
+    assert code == 0, capsys.readouterr().err
+    out = capsys.readouterr().out
+
+    # Header & funnel: 26 detected -> 24 net (2 empty excluded)
+    assert "実変更: 24 件" in out
+    assert "検出 26 commit → 本人実変更 24 件（除外: ファイル変更なし等 2 件）" in out
+    # Overview & single-repo hypotheses share exact denominator 24 (not 26!) and prod denominator 22
+    assert "（21/22 件）" in out
+    assert "21日内fix更新" in out
+    assert "再編集（磨き直し）" in out
+    assert "（n=22）" in out
+    assert "21日手戻り" not in out
+    assert "（n=24 件）" in out
+    assert "/24 件" in out
+    assert "/26 件" not in out
+    assert "間隔 23 回" in out
+    _assert_no_forbidden_vocab(out)
+
+
+def test_multi_repo_rework_excludes_cross_repo_duplicate_patches(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    workspace = tmp_path / "dup-rework-ws"
+    repo_a = _make_rich_repo(workspace / "repo-a", prod_count=20, cochange_count=5)
+    # Other author makes a unique patch in repo_a
+    commit(
+        repo_a,
+        email=OTHER,
+        name="Bob",
+        date="2026-03-01",
+        message="feat: bob shared helper",
+        filename="src/shared_helper.py",
+        content="SHARED = 42\n",
+    )
+
+    repo_b = _make_rich_repo(workspace / "repo-b", prod_count=6, cochange_count=2)
+    # Alice applies the exact same patch as Bob's commit in repo_a -> counted as cross-repo dup_patch
+    commit(
+        repo_b,
+        email=EMAIL,
+        name="Alice",
+        date="2026-03-05",
+        message="fix: bring helper into repo-b",
+        filename="src/shared_helper.py",
+        content="SHARED = 42\n",
+    )
+
+    out_dir = tmp_path / "out-dup"
+    code = main(
+        [
+            "me",
+            str(workspace),
+            "--email",
+            EMAIL,
+            "--yes",
+            "--format",
+            "both",
+            "--out",
+            str(out_dir),
+        ]
+    )
+    assert code == 0, capsys.readouterr().err
+    capsys.readouterr()
+
+    person = json.loads((out_dir / "me.json").read_text(encoding="utf-8"))
+    md = (out_dir / "me.md").read_text(encoding="utf-8")
+    assert person["funnel"]["dup_patches"] == 1
+    pooled_prod = person["cross_repo"]["pooled_production_commits"]
+    assert pooled_prod == 26  # 20 + 6 (the 1 duplicate patch is excluded)
+    assert person["rework_pooled"]["population"] == pooled_prod
+    assert f"/{pooled_prod} 件）" in md
+    assert f"（n={pooled_prod}）" in md
+    assert "21日内fix更新" in md
+    assert "21日手戻り" not in md
+    _assert_no_forbidden_vocab(md)
+
+
+def test_find_checkouts_skips_hidden_dirs_by_default_but_allows_explicit_target(
+    tmp_path: Path,
+) -> None:
+
+    workspace = tmp_path / "dev"
+    real = _make_rich_repo(workspace / "real-proj", prod_count=2, cochange_count=0)
+    hidden_work = _make_rich_repo(
+        workspace / ".dsh_work" / "tmp-repo", prod_count=2, cochange_count=0
+    )
+    _make_rich_repo(workspace / ".cor-astra-20261216" / "cached", prod_count=2, cochange_count=0)
+    _make_rich_repo(workspace / ".cache" / "mirror", prod_count=2, cochange_count=0)
+
+    # Default parent-folder scan skips all dot-prefixed subdirectories
+    found = find_checkouts([workspace])
+    assert found == [real.resolve()]
+
+    # Explicitly passing a hidden folder still scans inside it
+    explicit = find_checkouts([workspace / ".dsh_work"])
+    assert explicit == [hidden_work.resolve()]
+
+
+def test_long_tenure_basis_reports_matching_project_count_when_multiple() -> None:
+
+    def _p_row(name: str, first: str, last: str, months: int, commits: int) -> dict:
+        return {
+            "project": name,
+            "analyzed_commit_sha": None,
+            "main_language": "py",
+            "person_commits": commits,
+            "project_commits": commits,
+            "areas": [{"area": "backend", "person": commits, "project": commits}],
+            "production_commits": commits,
+            "production_with_tests": 0,
+            "test_only_commits": 0,
+            "change_granularity": None,
+            "first_date": first,
+            "last_date": last,
+            "active_months": months,
+            "integration_style": "merge_commits",
+            "timeline": {},
+            "patterns": [],
+        }
+
+    single_doc = build_person(
+        "alice",
+        [
+            _p_row("long-a", "2024-01-01", "2025-06-01", 10, 120),
+            _p_row("short-b", "2025-01-01", "2025-03-01", 3, 25),
+        ],
+        tool_version="1.1.1",
+        definition_version="tep-v1.1.1-2026-12-26",
+        identity_digest=None,
+    )
+    basis_one, n_one = _cross_basis("long_tenure", single_doc)
+    assert n_one == 120
+    assert basis_one.startswith("long-a（2024-01-01〜2025-06-01")
+    assert "該当" not in basis_one
+
+    multi_doc = build_person(
+        "alice",
+        [
+            _p_row("long-a", "2024-01-01", "2025-06-01", 10, 120),
+            _p_row("long-b", "2024-03-01", "2025-05-01", 8, 90),
+            _p_row("long-c", "2023-06-01", "2025-06-01", 14, 210),
+        ],
+        tool_version="1.1.1",
+        definition_version="tep-v1.1.1-2026-12-26",
+        identity_digest=None,
+    )
+    basis_multi, n_multi = _cross_basis("long_tenure", multi_doc)
+    assert n_multi == 210
+    assert "該当 3 件（最長: long-c 2023-06-01〜2025-06-01" in basis_multi
+    assert "ほか 2 件）" in basis_multi
+    md = render_person_summary("alice", multi_doc)
+    assert "該当 3 件（最長: long-c" in md
+    _assert_no_forbidden_vocab(md)

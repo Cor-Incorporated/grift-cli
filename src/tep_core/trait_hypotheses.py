@@ -240,6 +240,130 @@ def extract_hypotheses(report: dict[str, Any]) -> list[dict[str, Any]]:
     ]
 
 
+def _timeline_tests_items(timeline: dict[str, Any]) -> list[dict[str, Any]]:
+    items: list[dict[str, Any]] = []
+    prod_n = _int(timeline.get("production_commits"))
+    co_count = _int(timeline.get("production_with_tests"))
+    test_only = _int(timeline.get("test_only_commits"))
+    only_note = f" / 単独テスト変更 {test_only} 件" if test_only is not None else ""
+    if prod_n is not None and prod_n >= MIN_N and co_count is not None:
+        share = Decimal(co_count) / Decimal(prod_n)
+        basis = (
+            f"同一コミットでのテスト更新 {co_count}/{prod_n} 件（{_percent(share)}%）{only_note}"
+        )
+        if share >= Decimal("0.30"):
+            items.append(_item("tests_with_changes", basis, prod_n))
+        elif share <= Decimal("0.05"):
+            items.append(_item("tests_apart", basis, prod_n))
+    fixes = _int(timeline.get("fix_commits"))
+    with_test = _int(timeline.get("fix_with_tests"))
+    if fixes is not None and fixes >= MIN_N and with_test is not None:
+        share = Decimal(with_test) / Decimal(fixes)
+        if share >= Decimal("0.5"):
+            basis = f"修正コミットのうちテスト併修 {with_test}/{fixes} 件（{_percent(share)}%）"
+            items.append(_item("fix_with_tests", basis, fixes))
+    return items
+
+
+def _timeline_areas_items(timeline: dict[str, Any]) -> list[dict[str, Any]]:
+    n = _int(timeline.get("commits"))
+    counts = timeline.get("area_commits")
+    if n is None or n < MIN_N or not isinstance(counts, dict):
+        return []
+    values = {area: Decimal(int(counts.get(area) or 0)) / Decimal(n) for area in NAMED_AREAS}
+    deep = [area for area in DEEP_AREAS if values[area] >= Decimal("0.70")]
+    if deep:
+        area = deep[0]
+        basis = f"{PLACE_NAMES[area]}に触れた変更 {_percent(values[area])}%（n={n} 件）"
+        return [_item("deep_area", basis, n, area=PLACE_NAMES[area])]
+    broad = [area for area in NAMED_AREAS if values[area] >= Decimal("0.20")]
+    if len(broad) >= 3:
+        names = "・".join(f"{PLACE_NAMES[area]} {_percent(values[area])}%" for area in broad)
+        return [_item("broad_areas", f"{names}（n={n} 件）", n)]
+    return []
+
+
+def _timeline_rhythm_items(
+    timeline: dict[str, Any], report: dict[str, Any] | None
+) -> list[dict[str, Any]]:
+    intervals = timeline.get("commit_intervals")
+    if isinstance(intervals, dict):
+        n = _int(intervals.get("gaps"))
+        le_2d = _int(intervals.get("le_2d"))
+        ge_30d = _int(intervals.get("ge_30d"))
+        if n is None or n < MIN_N or le_2d is None or ge_30d is None:
+            return []
+        b = Decimal(le_2d) / Decimal(n)
+        g = Decimal(ge_30d) / Decimal(n)
+        basis = f"間隔 {n} 回のうち 2 日以内 {_percent(b)}%、30 日以上 {_percent(g)}%"
+        if b >= Decimal("0.80") and g <= Decimal("0.02"):
+            return [_item("steady_flow", basis, n)]
+        if b >= Decimal("0.60") and g >= Decimal("0.05"):
+            return [_item("focus_and_pause", basis, n)]
+        return []
+    return _rhythm_items(report) if isinstance(report, dict) else []
+
+
+def _timeline_work_items(
+    row: dict[str, Any], timeline: dict[str, Any], report: dict[str, Any] | None
+) -> list[dict[str, Any]]:
+    gran = row.get("change_granularity") or timeline.get("change_granularity")
+    mode = gran.get("file_change_mode") if isinstance(gran, dict) else None
+    if isinstance(mode, dict) and mode.get("kind") == "observed":
+        n = _int(mode.get("denominator"))
+        mod_cnt = _int(mode.get("modify_existing_commits"))
+        new_cnt = _int(mode.get("new_file_commits"))
+        if n is None or n < MIN_N:
+            return []
+        if mod_cnt is not None:
+            m = Decimal(mod_cnt) / Decimal(n)
+            if m >= Decimal("0.70"):
+                basis = f"既存ファイル改修 {mod_cnt}/{n} 件（{_percent(m)}%）"
+                return [_item("maintainer", basis, n)]
+        if new_cnt is not None:
+            c = Decimal(new_cnt) / Decimal(n)
+            if c >= Decimal("0.40"):
+                basis = f"新規ファイル追加 {new_cnt}/{n} 件（{_percent(c)}%）"
+                return [_item("builder", basis, n)]
+        return []
+    return _work_items(report) if isinstance(report, dict) else []
+
+
+def _timeline_integration_items(
+    row: dict[str, Any], timeline: dict[str, Any]
+) -> list[dict[str, Any]]:
+    style = row.get("integration_style")
+    if style in {"linear", "squash_on_forge", "no_changes"}:
+        return []
+    commits = _int(timeline.get("commits"))
+    merges = _int(timeline.get("merge_commits"))
+    if commits is None or merges is None:
+        return []
+    n = commits + merges
+    if merges < 20 or merges * 3 < n:
+        return []
+    basis = f"マージコミット {merges}/{n} 件（{_percent(Decimal(merges) / Decimal(n))}%）"
+    return [_item("integrator", basis, n)]
+
+
+def extract_timeline_hypotheses(
+    row: dict[str, Any], *, report: dict[str, Any] | None = None
+) -> list[dict[str, Any]]:
+    """Single-repo hypotheses derived from the same `person-v1` timeline population
+    as the factsheet header, overview, and project table (preventing denominator drift)."""
+
+    timeline = row.get("timeline")
+    if not isinstance(timeline, dict) or not timeline.get("commits"):
+        return extract_hypotheses(report) if isinstance(report, dict) else []
+    return [
+        *_timeline_tests_items(timeline),
+        *_timeline_areas_items(timeline),
+        *_timeline_rhythm_items(timeline, report),
+        *_timeline_work_items(row, timeline, report),
+        *_timeline_integration_items(row, timeline),
+    ]
+
+
 def hypothesis_lines(report: dict[str, Any]) -> list[str]:
     """The hypotheses for one person's report, in a fixed axis order (not by merit)."""
 
@@ -258,5 +382,6 @@ __all__ = [
     "QUESTIONS",
     "THRESHOLDS",
     "extract_hypotheses",
+    "extract_timeline_hypotheses",
     "hypothesis_lines",
 ]

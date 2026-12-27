@@ -18,8 +18,8 @@ from tep_core.gitutil import GitError, _run_git, read_name_status, read_numstat
 from tep_core.granularity import summarize_granularity
 from tep_core.identity import email_identity_sha256, normalize_email
 from tep_core.path_surface import classify_surface
-from tep_core.paths import classify_commit_test_role, is_test_path
-from tep_core.rework import is_corrective_subject
+from tep_core.paths import is_test_path, split_paths
+from tep_core.rework import REWORK_WINDOW_DAYS, is_corrective_subject
 
 WINDOW_DAYS = 30
 RECENT_DAYS = 365
@@ -111,16 +111,20 @@ def records_and_funnel_by_email(
         if not _in_range(day, until, since):
             counters["out_of_window"] += 1
             continue
-        has_prod, has_test, _is_docs_only = classify_commit_test_role(files)
+        prod_paths, test_paths, _docs_paths = split_paths(files)
+        has_prod = bool(prod_paths)
+        has_test = bool(test_paths)
         record: dict[str, Any] = {
             "sha": sha,
             "day": day,
+            "ts": int(when),
             "production": has_prod,
             "test": has_test,
             "docs_only": all(classify_surface(path) == "docs" for path in files),
             "fix": is_corrective_subject(subject),
             "areas": _areas(files),
             "files_changed": len(files),
+            "prod_paths": tuple(prod_paths),
         }
         if sha in numstat_by_sha:
             record["lines_changed"] = sum(
@@ -341,9 +345,11 @@ def summarize(
         "docs_only_commits": len(docs_days),
         "docs_months": len({day[:7] for day in docs_days}),
         "fix_commits": sum(1 for record in records if record["fix"]),
+        "fix_with_tests": sum(1 for record in records if record["fix"] and record["test"]),
         "area_commits": _area_counts(records, with_tests=False),
         "area_with_tests": _area_counts(records, with_tests=True),
         "change_granularity": summarize_granularity(records),
+        "commit_intervals": _commit_intervals(records),
         "support": support,
     }
     if merge_days is not None:
@@ -352,6 +358,54 @@ def summarize(
     if recent is not None:
         summary["recent_window"] = {"since": recent[0], "until": recent[1]}
     return summary
+
+
+def _commit_intervals(records: list[dict[str, Any]]) -> dict[str, int]:
+    """Consecutive commit-interval counts over the exact timeline population."""
+    if len(records) < 2:
+        return {"gaps": 0, "le_2d": 0, "ge_30d": 0}
+    if all(isinstance(r.get("ts"), int) and not isinstance(r.get("ts"), bool) for r in records):
+        ordered_ts = sorted((int(r["ts"]), str(r.get("sha") or "")) for r in records)
+        gaps = [(right[0] - left[0]) / 86400.0 for left, right in zip(ordered_ts, ordered_ts[1:])]
+    else:
+        ordered_days = sorted(date.fromisoformat(str(r["day"])) for r in records)
+        gaps = [float((right - left).days) for left, right in zip(ordered_days, ordered_days[1:])]
+    return {
+        "gaps": len(gaps),
+        "le_2d": sum(1 for gap in gaps if gap <= 2.0),
+        "ge_30d": sum(1 for gap in gaps if gap >= 30.0),
+    }
+
+
+def rework_counts_from_records(records: Iterable[dict[str, Any]]) -> tuple[int, int, int]:
+    """21-day path retouch & corrective-fix counts on the exact deduplicated records.
+
+    Matches `tep_core.rework.rework_metrics` on one repository's production commits,
+    returning `(population, corrective_commits, retouch_commits)` with zero extra git calls.
+    """
+    prod_records = [r for r in records if r.get("production")]
+    if not prod_records:
+        return 0, 0, 0
+    chrono = sorted(
+        prod_records,
+        key=lambda r: (str(r.get("day") or ""), int(r.get("ts") or 0), str(r.get("sha") or "")),
+    )
+    last_touch: dict[str, date] = {}
+    retouch = 0
+    corrective = 0
+    for record in chrono:
+        day = date.fromisoformat(str(record["day"]))
+        recent_path = False
+        for path in record.get("prod_paths") or ():
+            prev = last_touch.get(path)
+            if prev is not None and (day - prev).days <= REWORK_WINDOW_DAYS:
+                recent_path = True
+            last_touch[path] = day
+        if recent_path:
+            retouch += 1
+            if record.get("fix"):
+                corrective += 1
+    return len(prod_records), corrective, retouch
 
 
 def _area_counts(records: list[dict[str, Any]], *, with_tests: bool) -> dict[str, int]:
@@ -379,5 +433,6 @@ __all__ = [
     "records_and_funnel_by_email",
     "records_by_email",
     "resolve_revision",
+    "rework_counts_from_records",
     "summarize",
 ]

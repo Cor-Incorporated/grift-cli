@@ -28,7 +28,7 @@ from tep_core.person import (
 )
 from tep_core.reference import REFERENCE_VERSION, load_distributions
 from tep_core.trait_evidence import recorded_shallow
-from tep_core.trait_hypotheses import extract_hypotheses
+from tep_core.trait_hypotheses import extract_timeline_hypotheses
 from tep_core.trait_profile import not_shown_reason, place_counts
 from tep_core.trait_tables import PLACE_NAMES
 from tep_core.usage_terms import NORMS_URL
@@ -597,7 +597,7 @@ def _summary_overview_lines(
     rw_pop, rw_corr, rw_ret = _pooled_rework(person, active_rows, report_by_project)
     if rw_pop >= MIN_POOLED:
         style_parts.append(
-            f"21日手戻り {_pct_int(rw_corr, rw_pop)}%・磨き直し {_pct_int(rw_ret, rw_pop)}%"
+            f"21日内fix更新 {_pct_int(rw_corr, rw_pop)}%・再編集（磨き直し）{_pct_int(rw_ret, rw_pop)}%"
             f"（n={_fmt_int(rw_pop)}）"
         )
     if style_parts:
@@ -689,18 +689,17 @@ def _collect_trait_entries(
             }
         )
     rep0 = report_by_project.get(str(row0.get("project") or ""))
-    if isinstance(rep0, dict):
-        for item in extract_hypotheses(rep0):
-            entries.append(
-                {
-                    "label": str(item["label"]),
-                    "basis": str(item["basis"]),
-                    "n": int(item["n"]),
-                    "recency": "",
-                    "threshold": str(item["threshold"]),
-                    "question": str(item["question"]),
-                }
-            )
+    for item in extract_timeline_hypotheses(row0, report=rep0):
+        entries.append(
+            {
+                "label": str(item["label"]),
+                "basis": str(item["basis"]),
+                "n": int(item["n"]),
+                "recency": "",
+                "threshold": str(item["threshold"]),
+                "question": str(item["question"]),
+            }
+        )
     return entries
 
 

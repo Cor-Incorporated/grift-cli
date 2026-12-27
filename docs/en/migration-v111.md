@@ -22,14 +22,15 @@ grift --version   # grift 1.1.1
 - **Deterministic latest-commit selection for same-root checkouts**:
   - When multiple checkouts share a root commit, safety guards (complete clone > promisor partial clone, non-hidden path > hidden directory) come first, followed by newest author commit timestamp (or HEAD) → highest reachable commit count → shallowest path depth → lexicographical path order.
   - Duplicate-history notices disambiguate colliding basenames using relative paths from their common parent or discovery root.
-- **Quieter multi-repository scanning with `--verbose`**:
+- **Quieter multi-repository scanning with `--verbose` and default hidden-directory skipping**:
+  - Parent-folder auto-discovery skips dot-prefixed hidden subdirectories (`.dsh_work`, `.cor-*`, `.cache`, etc.) by default unless explicitly passed as a target path (`.git` detection is unaffected).
   - Pre-consent disclosure compacts lists of more than 10 repositories to the 5 largest plus a summary line (pass `--verbose` for the full list).
   - Analysis progress overwrites a single stderr line on interactive TTYs unless `--verbose` is given.
 - **Exact exclusion funnel under the summary header**:
   - Reports `detected commits → net personal changes` with only the non-zero exclusion buckets (`merge`, `generated/vendor`, `fork/template`, `bot`, `cross-repo duplicate patches`, `outside window`, `empty / no-file commits`, `shallow clones`). Zero-count buckets (especially `bot`) are never shown.
 - **High-density 4-section 1-page factsheet for `grift me` (40–60 lines)**:
-  - **1. Overview & style**: leading languages and 3 work areas, pooled same-commit test co-change rate + standalone test commits, repo-level public corpus benchmark (`v2026.11`, 68 measured of 117 repos: overall median 14%, IQR 5–28%; Group A public OSS with verification culture, n=18, median 24%), and pooled commit granularity (median/IQR lines & files), existing-file modify / new-file create shares, and 21-day corrective rework / path retouch rates.
-  - **2. Matched behavioral observations (fixed thresholds)**: up to 6 entries in 2-line format with exact numerator/denominator evidence, statistical confidence, recency, and fixed thresholds (including `[単一観測]` for single-repository runs).
+  - **1. Overview & style**: leading languages and 3 work areas, pooled same-commit test co-change rate + standalone test commits, repo-level public corpus benchmark (`v2026.11`, 68 measured of 117 repos: overall median 14%, IQR 5–28%; Group A public OSS with verification culture, n=18, median 24%), and deduplicated pooled commit granularity (median/IQR lines & files), existing-file modify / new-file create shares, and neutral 21-day fix-update / path re-edit rates.
+  - **2. Matched behavioral observations (fixed thresholds)**: up to 6 entries in 2-line format with exact numerator/denominator evidence aligned to the factsheet population, statistical confidence, recency, and fixed thresholds (including `[単一観測]` for single-repository runs and matching project counts for multi-project long tenure).
   - **3. Major projects table (7 compact columns)**: `Repository | Language | Net changes (span) | Main areas (2) | Test co-change (+standalone) | Median granularity / Modify share | History style`.
   - **4. Discussion / self-review viewpoints**: 2–3 deduplicated confirmation viewpoints tied to the matched observations.
 - **Public URL for TEP norms**:
