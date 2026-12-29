@@ -37,4 +37,14 @@ grift --version   # grift 1.1.2
 
 ## Unchanged From Previous Releases
 
-`--fetch-public`, `--resume-public-evidence`, `--public-evidence`, `grift attest` (`ssh|cosign`), and `grift portfolio` contracts are unchanged from 1.1.1. See [usage](usage.md) for details.
+### Fixed Revision and Public Forge Evidence
+
+`--fetch-public` records GitHub/GitLab evidence in a provider-neutral format. Resume `PARTIAL` (exit 3) runs with `--resume-public-evidence`, and verify saved bundles offline with `--public-evidence`. Under shallow CI clones (`fetch-depth: 1`), `history_incomplete` indicates truncated history.
+
+### contribution-v2
+
+`report-v1` allows only the default `reference-distributions` `--purpose`; use `report-v2` for other declared purposes. Privacy profiles are `aggregate`, `named-public`, `masked`, and `raw`; doors are `local`, `controlled`, and `public-pr`.
+
+### attest / portfolio
+
+`grift attest` supports `ssh|cosign`. `grift portfolio` prints eligible/included counts without scoring or ranking individuals. See [usage](usage.md) for `library_context`, `outcome`, and `align --team`.

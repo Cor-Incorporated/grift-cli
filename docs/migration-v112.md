@@ -35,6 +35,14 @@ grift --version   # grift 1.1.2
   - 複数リポジトリの親フォルダでは、対話 TTY でリポジトリ番号選択が可能になり、非 TTY では終了コード 2 と具体コマンド例を表示します。
   - `change_granularity`・`rework`・`production_test_cochange` 等の新指標をバケット匿名化して提出対象へ含め、任意 1 問の `--observation-match`（`matches_practice` / `partial_mismatch` / `team_workflow_driven`）に対応しました。
 
-## 固定revisionと公開Forge証跡 / attest / portfolio
+## 固定revisionと公開Forge証跡
 
-`--fetch-public`、`--resume-public-evidence`、`--public-evidence`、`grift attest`（`ssh|cosign`）、`grift portfolio` の各契約は 1.1.1 から変更ありません。詳細は [docs/usage.md](usage.md) を参照してください。
+GitHub・GitLabの公開履歴を取得する `--fetch-public` はprovider-neutral形式で記録します。PARTIAL（exit 3）の場合は `--resume-public-evidence` で再開し、保存済み証拠を `--public-evidence` で検証します。CIで `fetch-depth: 1` の場合、計測できる履歴は取得済みの範囲です。出力に `history_incomplete` があれば、全履歴を取り直して比較してください。
+
+## contribution-v2
+
+report-v1に許される `--purpose` は既定の `reference-distributions` です。別用途にはreport-v2を使用します。report-v1で `outcome-linkage` を指定すると、投稿・ファイル出力の前に終了コード2を返します。contribution-v2で選べる情報量はaggregate / named-public / masked / raw、送付先はlocal / controlled / public-prです。共有前に `--dry-run` 等で出力を確認してください。
+
+## attest / portfolio
+
+`grift attest` の署名方式は `ssh|cosign` です。受領時はsignature・report hash・repository recomputationの結果を個別に確認します。`grift portfolio` はeligibleとincludedの件数を表示し、個人のemail/handleによるscoreやrankを作りません。`library_context`、`outcome`、`align --team` の利用条件は[使い方](usage.md)を参照してください。

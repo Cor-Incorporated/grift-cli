@@ -178,7 +178,8 @@ def _missing_report_guidance(
             )
     return None, (
         "contribute: no report.json found (searched .grift/report.json, then legacy ./out, .grift-out, ./). "
-        "対象リポジトリを指定して実行してください: grift contribute ./<repo> --dry-run\n"
+        "対象リポジトリを指定して実行してください: grift contribute ./<repo> --dry-run "
+        "(またはリポジトリ内で `grift report` を実行してから `grift contribute`)\n"
     )
 
 
