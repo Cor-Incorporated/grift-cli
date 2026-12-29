@@ -22,8 +22,8 @@
   ],
   "assertions": [
     {
-      "actual": "1.1.1",
-      "expected": "1.1.1",
+      "actual": "1.1.2",
+      "expected": "1.1.2",
       "id": "runner-tool-version",
       "status": "PASS"
     },
@@ -166,8 +166,8 @@
       "status": "PASS"
     },
     {
-      "actual": "fdb15650da450878bcebcfbfbf52d5614d11ed02e84de2aaebc5ec0f0c9b66bb",
-      "expected": "fdb15650da450878bcebcfbfbf52d5614d11ed02e84de2aaebc5ec0f0c9b66bb",
+      "actual": "79f0887c78ec7fcedffa57c6ae00786e134177b0bf0eaf54ffd56a2780d52a01",
+      "expected": "79f0887c78ec7fcedffa57c6ae00786e134177b0bf0eaf54ffd56a2780d52a01",
       "id": "acquisition-receipt-digest",
       "status": "PASS"
     }
@@ -198,7 +198,7 @@
     "verify.collections": 3,
     "verify.verified": 3
   },
-  "duration_ms": 8886,
+  "duration_ms": 8920,
   "exit_code": 0,
   "output_digests": {
     "derived/actor-provider-independent": {
@@ -219,7 +219,7 @@
     },
     "derived/repo-provider-independent": {
       "algorithm": "sha256",
-      "value": "00fb194d969e0e2bd0bd8f685c9428416eee7c00d68bd3c2ffbefb6dd42a2d54"
+      "value": "950d098327d11c7aa874f65547e80c6b806df586576ae1fb5cf075068e4ebcd9"
     },
     "derived/repo-provider-independent-numeric": {
       "algorithm": "sha256",
@@ -239,11 +239,11 @@
     },
     "live/collection-manifest.json": {
       "algorithm": "sha256",
-      "value": "82c635b4930a94e0a618e2c43db8a283e067f84201867d57e05931e8e7a26ff6"
+      "value": "49c1c0bf2138466d416e25a7b2c618f02120f1dbc9f089a049d6a84c498e42a4"
     },
     "live/repo-report.json": {
       "algorithm": "sha256",
-      "value": "5ef63d06a8505ac4caf4fb8435591b76e5c5c978d859515ed17fc703de2770fd"
+      "value": "d9bb7cb8920892f4d152b39ceb5a56d9b87323cd9d91fcebcbbe1ed597fade0a"
     },
     "live/repo-report.md": {
       "algorithm": "sha256",
@@ -259,11 +259,11 @@
     },
     "offline/collection-manifest.json": {
       "algorithm": "sha256",
-      "value": "f14fb957f277e556a360ce27658d684d4d0a9b6b49ca71b2af55b0916c0e754b"
+      "value": "db73c4c71ceeac2c6f3c4096cbae7c00593b28296f94e630df4b8b700c375810"
     },
     "offline/repo-report.json": {
       "algorithm": "sha256",
-      "value": "1a950418f45d80616a820e7c519e7bda50eef3dbd2bd529bf953b039a537392b"
+      "value": "3cf17ad1fd20d23cec3a410c451013f78f3c7eca11ebf61fe70e7a5acd21244f"
     },
     "offline/repo-report.md": {
       "algorithm": "sha256",
@@ -271,7 +271,7 @@
     },
     "public-evidence/manifest.json": {
       "algorithm": "sha256",
-      "value": "e050a3cde44f1c15a37fb670d865866a04a81ce2b2e1a6cb9c6e7e53ebf8a407"
+      "value": "b407cdeba78a102cc3c92f0f23904effc80065207279a09f8c1c2cf0a4e3996a"
     },
     "public-evidence/page-01.body": {
       "algorithm": "sha256",
@@ -295,7 +295,7 @@
     },
     "public-evidence/payload": {
       "algorithm": "sha256",
-      "value": "6766604cde020e7cc00cc8f7fbc6a36c4668ab8d829df94e3a0080a372133c64"
+      "value": "0cd3eb6da2af07ea4bf951e7e07a8a6dee7fff8dae7c5a163e6d93edb5639bf0"
     },
     "replay/actor-index.json": {
       "algorithm": "sha256",
@@ -307,11 +307,11 @@
     },
     "replay/collection-manifest.json": {
       "algorithm": "sha256",
-      "value": "eccf80b3b4f47a71cc949e2d7fccc0d7dbfebb7c6385bdbcc87f3ac218ce7f0c"
+      "value": "d8b90072208662c760a9e5f44a3230f0d805c7a43b4d16997256e5e968fe0131"
     },
     "replay/repo-report.json": {
       "algorithm": "sha256",
-      "value": "b7d0d5a8752dc2c32626886d36abb700010c5cec1a9065bf9c91c8ab8994941b"
+      "value": "e6395e3195f9b7e7ec201b94cb2cad0ec4800881218f442f66f08f0b327a44da"
     },
     "replay/repo-report.md": {
       "algorithm": "sha256",
@@ -331,16 +331,16 @@
     "source_binding": {
       "commit_oid": {
         "algorithm": "sha1",
-        "value": "bbe6ee802d69c32d6c76264c547be1eaccad230d"
+        "value": "d9d110903e70419b77837680556f5877f1a66950"
       },
       "definition_version": "grift-tool-source-tree-v1",
-      "file_count": 129,
+      "file_count": 130,
       "source_tree_digest": {
         "algorithm": "sha256",
-        "value": "bdfc729ee083841537716bcecf32434ac617f1968b708efec24d60815798d122"
+        "value": "1c48801c7c4b61b5c0fbb65badc4cc1da0772c94730af26e46b627d46777f8b4"
       }
     },
-    "tool_version": "1.1.1"
+    "tool_version": "1.1.2"
   },
   "scenario_id": "P03-gitlab-release-cli-full",
   "schema_version": "tep-public-scenario-result-v2",
