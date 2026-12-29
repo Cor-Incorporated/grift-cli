@@ -7,7 +7,7 @@ grift helps engineers explain their own work with evidence from git, the system 
 The numbers are never folded into one score or a ranking of people: a single target is what gets gamed, and it hides the evidence. Instead each metric comes with its counts and its position among public repositories ([ADR-0004](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/adr/ADR-0004-no-score-as-means.md)).
 
 - The counting runs on your machine. grift uses the network only when you explicitly ask it to fetch public data or submit something (see "Data and network" below).
-- It writes "it looks like…" and "a tendency to … shows", never a verdict. Every sentence comes with the counts behind it and a question to ask in an interview.
+- Every observation is extracted deterministically against fixed thresholds without verdicts or person-typing labels, paired with its numerator/denominator counts and neutral interview confirmation viewpoints.
 - No large language model is involved. The same record counted by the same version gives the same numbers on anyone's machine.
 
 The report text is currently in Japanese; the JSON output uses English keys.
@@ -16,10 +16,12 @@ The report text is currently in Japanese; the JSON output uses English keys.
 
 | You want to | Command | What you get |
 |---|---|---|
-| See tendencies across your career over a workspace folder | `grift me` (from a parent folder) / `grift me ~/Developer` | The record across projects (horizontal axis), how you worked in each project (vertical axis), and a self-review checklist |
-| Focus strictly on a single repository | `grift me --single` (inside a repo) | Your person-facing summary for one repository: areas worked in, test co-change, tendencies, and confirmation viewpoints |
+| Explore tendencies across your workspace interactively | `grift me` (from a parent folder) / `grift me ~/Developer` | On an interactive TTY: a concise ~15-line headline plus a `[1]–[4]` drill-down menu (zero git re-scans); on pipes/CI or with `--full`: the complete 45-line factsheet |
+| Export full project comparison tables, CSV, or JSON | `grift output ~/Developer --save` / `grift output --format csv --save` | Full comparison table (including change granularity median/IQR and existing-file modification share), CSV, or `grift verify`-compatible JSON with explicit save-path feedback |
+| Focus strictly on a single repository | `grift me --single` (inside a repo) | Your person-facing summary for one repository: areas worked in, test co-change, granularity, tendencies, and confirmation viewpoints |
 | Hand over a record with evidence for a résumé or an interview | `grift me --save-identity me-identity.toml --format both --out me` | `me.md` to read and `me.json` to recompute |
 | Check that a record you received matches the history | `grift verify` | `VERIFIED` (it matches) or `MISMATCH` (it does not) |
+| Preview or submit anonymized bucketed statistics | `grift contribute --dry-run` / `grift contribute --open` | On-the-fly `tep-contribution-v2` (`aggregate`) payload with bucketed granularity, rework, and test co-change metrics plus optional `--observation-match` feedback (zero code, paths, emails, or raw counts) |
 | See how a whole repository is run | `grift repo` | Work areas, pace of change, how tests are added, and the position among public repositories |
 | Place a project's requirements next to a candidate's record | `grift project` and `grift align` | An item-by-item comparison (no total score, no pass/fail) |
 
@@ -58,7 +60,7 @@ uv tool install grift-cli
 grift --version
 ```
 
-It is installed when this prints `grift 1.1.1`.
+It is installed when this prints `grift 1.1.2`.
 
 - **Upgrading from an older release (`0.9.x` or a pinned pre-release such as `1.0.0a1` / `1.0.2a1` / `1.0.2a2`)**: run `uv tool install --force --refresh grift-cli` to clear any version pin and refresh the package cache.
 - Without uv, `pipx install grift-cli`, or `pip install grift-cli` inside a virtual environment, works the same.
@@ -192,8 +194,8 @@ You choose which repositories, and which part of their history, to count ([ADR-0
 | Whole history | `--window all` | Judges over the whole history and shows when the evidence happened |
 | A period | `--since 2025-01-01` | Counts only changes from that day. A tendency the period is too short for is reported as undecidable |
 
-- With several repositories, the summary starts with the record across projects (横軸, the horizontal axis), followed by how you worked in each project (縦軸, the vertical axis).
-- Markdown output appends the self-review feedback checklist by default. Pass `--no-feedback-sheet` to omit it (JSON output and `grift verify` are unaffected).
+- On an interactive terminal (TTY), `grift me` prints a concise ~15-line headline followed by a `[1]–[4]` drill-down menu (reusing the in-memory scan with zero git re-scans). Pass `--full` (or pipe/redirect stdout) to print the full 45-line factsheet directly.
+- The self-review feedback checklist is off by default so terminal summaries stay compact. Pass `--feedback-sheet` (capped at 15 items) or `--feedback-all` to append it (JSON output and `grift verify` are unaffected).
 - Parent-folder discovery (and `--all`) reads only the git repositories under the folders that hold your commits, and skips folders such as `node_modules`. Leave one out with `--exclude PATH`. Clones and linked worktrees of the same repository are counted once, preferring the main working tree.
 - `--anonymize` (or `--hide-names`) replaces repository names, remote URLs, and author names with deterministic anonymous IDs (`repo-01`, `actor-01`, etc.).
 - grift also shows cues for other people's changes that sit under your name (`--parent-repo DIR` compares with the original repository).
@@ -270,9 +272,10 @@ How the numbers may be used is set out in seven [usage norms](https://github.com
 
 ## Main commands
 
-- `grift me`: find your own commits, record your consent when you type `yes`, and print a compact one-screen summary (40–70 lines). Supports automatic parent-folder discovery (linked worktrees excluded by default; opt in with `--include-worktrees`), explicit repositories, `-x / --exclude` comma-separated globs and `.griftignore`, `--min-commits`, `--single`, `--detail`, `--feedback-sheet` (capped at 15 items; `--feedback-all` for all), `--anonymize`, and period options.
-- `grift output`: export full project comparison tables (`--style table`, default), compact summaries (`--style summary`), deduplicated detail reports (`--style detail`), CSV/JSON (`--format csv|json`, `-o FILE_OR_DIR`), or reformat saved JSON (`--from FILE`).
-- `grift help`: show the quick command guide and grouped options with examples (`grift help me`, `grift help output`).
+- `grift me`: find your own commits, record your consent when you type `yes`, and present an interactive ~15-line headline plus a `[1]–[4]` drill-down menu on a TTY (or the complete 45-line factsheet with `--full` or on pipes/CI). Supports automatic parent-folder discovery (linked worktrees excluded by default; opt in with `--include-worktrees`), explicit repositories, `-x / --exclude` comma-separated globs and `.griftignore`, `--min-commits`, `--single`, `--full`, `--detail`, `--feedback-sheet` (capped at 15 items; `--feedback-all` for all), `--anonymize`, `--verbose`, and period options.
+- `grift output`: export full project comparison tables (`--style table`, default; includes change granularity median/IQR and existing-file modification / new-file addition rates), compact summaries (`--style summary`), deduplicated detail reports (`--style detail`), CSV/JSON (`--format csv|json`, `-o FILE_OR_DIR`, or `--save` for standard filenames with save-path and size confirmation), or reformat saved JSON (`--from FILE`).
+- `grift contribute`: build an opt-in, anonymized `tep-contribution-v2` (`aggregate`) payload on the fly from any repository (or select interactively from a parent folder on a TTY) with bucketed granularity, rework, and test co-change metrics plus optional `--observation-match` feedback (`--dry-run` previews without writing or sending; `--open` prepares a PR branch on your fork).
+- `grift help`: show the quick command guide and grouped options with examples (`grift help me`, `grift help output`, `grift help contribute`).
 - `grift repo`: the record for the whole repository, with its position among public repositories.
 - `grift actor ID`: the record for one person (actor). The ID is a canonical_id from the identity file, or an actor id derived from history when there is no identity file.
 - `grift project`: observe how the repository is run, or read a project's declared requirements (`--requirements`). `--init --out FILE` writes an empty requirements template.
@@ -312,7 +315,7 @@ steps:
   - uses: actions/setup-python@v5
     with:
       python-version: "3.12"
-  - uses: Cor-Incorporated/grift-cli@v1.1.1
+  - uses: Cor-Incorporated/grift-cli@v1.1.2
     with:
       scope: repo
       comment: false
@@ -349,7 +352,7 @@ docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/repo" grift-cli repo . --fo
 - [What verify guarantees, and what it does not](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/en/verify-guarantees.md): the scope of `grift verify`, laid out as an attack tree
 - [Decision tables for tendencies and trait hypotheses](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/en/trait-profile.md): which numbers produce which sentence
 - Output formats: [report-v1](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/en/report-schema.md), [export](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/en/export-schema.md), [identity](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/en/identity-schema.md); in Japanese: [report-v2](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/report-v2.md), [alignment](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/alignment-schema.md), [project](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/project-schema.md)
-- [Changelog](https://github.com/Cor-Incorporated/grift-cli/blob/main/CHANGELOG.md) (in Japanese) and [1.1.1 migration notes](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/en/migration-v111.md)
+- [Changelog](https://github.com/Cor-Incorporated/grift-cli/blob/main/CHANGELOG.md) (in Japanese) and [1.1.2 migration notes](https://github.com/Cor-Incorporated/grift-cli/blob/main/docs/en/migration-v112.md)
 
 Product site: [griftai.org](https://griftai.org) (Japanese).
 
@@ -373,10 +376,12 @@ grift は、エンジニアが自分の仕事を、git に残った記録から�
 ```bash
 uv tool install grift-cli
 cd ~/Developer   # .git が無い親フォルダでも配下を一括分析（単一リポは grift me --single）
-grift me
+grift me         # 対話端末では 15 行ヘッドライン＋[1]〜[4] 掘り下げメニュー（全文一括は --full）
+grift output ~/Developer --save              # 全プロジェクト比較表を保存（CSV/JSON も対応）
+grift contribute ./your-repo --dry-run       # 機密を除いたバケット統計を送信前に確認
 ```
 
-`grift me` は、数えるメールと件数を見せて、`yes` の入力を待ちます。自分の変更で間違いなければ `yes` と入力してください。保存して人に渡すときは `grift me --save-identity me-identity.toml --format both --out me`、受け取った人は `grift verify me/me.json --repo REPO --identity me-identity.toml` で計算し直せます。
+`grift me` は、数えるメールと件数を見せて、`yes` の入力を待ちます。自分の変更で間違いなければ `yes` と入力してください。対話端末では要点を 15 行ヘッドラインで出し、再スキャンなしで `[1]` 根拠と確認観点、`[2]` 比較表の表示／保存、`[3]` 匿名統計プレビュー＆提供、`[4]` 45 行フルファクトシートへ掘り下げられます。保存して人に渡すときは `grift me --save-identity me-identity.toml --format both --out me`、受け取った人は `grift verify me/me.json --repo REPO --identity me-identity.toml` で計算し直せます。
 
 MBTI のような性格診断は、本人の回答からタイプを出します。grift は質問をせず、git に残った記録を数えて、傾向とその根拠の件数を出します。人をタイプに分けたり、名前を付けたりはしません（grift は MBTI と関係も提携もありません）。
 

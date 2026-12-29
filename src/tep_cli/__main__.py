@@ -771,6 +771,7 @@ def _run_update(args: argparse.Namespace) -> int:
 def _run_contribute(args: argparse.Namespace) -> int:
     import hashlib
 
+    from tep_cli.contribute_resolve import prompt_observation_match
     from tep_core.contribute import (
         CONFIRMATION_TEXT,
         prepare_contribution,
@@ -780,20 +781,40 @@ def _run_contribute(args: argparse.Namespace) -> int:
         write_controlled_contribution_atomic,
     )
 
+    explicit_target = getattr(args, "explicit_report", None) or args.report_json
+    interactive_tty = (
+        sys.stdin.isatty() and sys.stdout.isatty() and not bool(getattr(args, "yes", False))
+    )
     report, err = load_contribute_report(
-        args.report_json,
+        explicit_target,
         dry_run=bool(getattr(args, "dry_run", False)),
         resolve_report_path=_resolve_report_path,
+        interactive=interactive_tty,
     )
     if report is None:
-        sys.stderr.write(err or "contribute: no report.json found.\n")
-        return 2
+        message = err or "contribute: no report.json found.\n"
+        sys.stderr.write(message)
+        return 1 if message.startswith("aborted:") else 2
     selected_door = "public-pr" if getattr(args, "open", False) else str(args.door)
+    observation_match: str | None = getattr(args, "observation_match", None)
+    requested_privacy = None if args.mode is not None else args.privacy
+    is_public_v2 = (
+        isinstance(report, dict)
+        and report.get("schema_version") == "report-v2"
+        and (requested_privacy in {None, "aggregate", "named-public"})
+    )
+    if (
+        observation_match is None
+        and is_public_v2
+        and interactive_tty
+        and not bool(getattr(args, "dry_run", False))
+    ):
+        observation_match = prompt_observation_match()
     try:
         bundle = prepare_contribution(
             report,
             mode=args.mode,
-            privacy=None if args.mode is not None else args.privacy,
+            privacy=requested_privacy,
             door=selected_door,
             key_file=args.key_file,
             key_fd=args.key_fd,
@@ -801,6 +822,7 @@ def _run_contribute(args: argparse.Namespace) -> int:
             study_manifest=args.study_manifest,
             repo_subject_id=args.repo_subject_id,
             purpose=getattr(args, "purpose", None),
+            observation_match=observation_match,
         )
     except ValueError as exc:
         sys.stderr.write(f"contribute: {exc}\n")

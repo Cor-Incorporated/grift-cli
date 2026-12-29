@@ -1,4 +1,4 @@
-"""`grift output` — table, CSV, JSON, and deduplicated detail export (v1.1.0).
+"""`grift output` — table, CSV, JSON, and deduplicated detail export (v1.1.0+).
 
 Shares the exact target resolution, exclusion, consent, and analysis pipeline with
 `grift me`, and also supports reformatting a saved `person-v1` or `report-v2` JSON
@@ -26,6 +26,27 @@ from tep_core.person_render import (
 def _fail(message: str, code: int = 2) -> int:
     sys.stderr.write(f"output: {message}\n")
     return code
+
+
+def format_byte_size(num_bytes: int) -> str:
+    if num_bytes < 1024:
+        return f"{num_bytes} B"
+    if num_bytes < 1024 * 1024:
+        return f"{num_bytes / 1024:.1f} KB"
+    return f"{num_bytes / (1024 * 1024):.1f} MB"
+
+
+def default_save_target(*, fmt: str, style: str) -> Path:
+    if fmt == "csv":
+        return Path("grift-projects.csv")
+    if fmt == "json":
+        return Path("grift-output")
+    name = {
+        "table": "grift-projects.md",
+        "summary": "grift-summary.md",
+        "detail": "grift-detail.md",
+    }.get(style, "grift-output.md")
+    return Path(name)
 
 
 def _load_from_json(
@@ -82,7 +103,7 @@ def _filter_person_min_commits(person: dict[str, Any], min_commits: int) -> dict
     return {**person, "projects": projects}
 
 
-def _write_output(
+def write_person_output(
     out: Path | None,
     *,
     fmt: str,
@@ -92,20 +113,24 @@ def _write_output(
     actor_reports: list[tuple[str, dict[str, Any]]],
     hide_names: bool,
     anonymized: bool,
-) -> int:
+) -> tuple[int, Path | None]:
+    """Write output to stdout or disk; returns ``(exit_code, written_file_path)``."""
     if out is None:
         sys.stdout.write(rendered_text)
-        return 0
+        return 0, None
 
     suffix = out.suffix.lower()
     if fmt == "json":
         if suffix == ".json":
             out.parent.mkdir(parents=True, exist_ok=True)
             out.write_text(rendered_text, encoding="utf-8")
+            written = out.resolve()
             target_dir = out.parent
         else:
             out.mkdir(parents=True, exist_ok=True)
-            (out / "me.json").write_text(rendered_text, encoding="utf-8")
+            target = out / "me.json"
+            target.write_text(rendered_text, encoding="utf-8")
+            written = target.resolve()
             target_dir = out
         write_repo_json_dir(
             target_dir,
@@ -113,13 +138,13 @@ def _write_output(
             hide_names=hide_names,
             anonymized=anonymized,
         )
-        return 0
+        return 0, written
 
     if fmt == "csv":
         target = out if suffix == ".csv" else (out / "projects.csv")
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(rendered_text, encoding="utf-8")
-        return 0
+        return 0, target.resolve()
 
     # markdown / md
     default_name = {"table": "projects.md", "summary": "summary.md", "detail": "me.md"}.get(
@@ -128,7 +153,7 @@ def _write_output(
     target = out if suffix in {".md", ".markdown"} else (out / default_name)
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(rendered_text, encoding="utf-8")
-    return 0
+    return 0, target.resolve()
 
 
 def run_output(args: Namespace) -> int:
@@ -151,7 +176,11 @@ def run_output(args: Namespace) -> int:
         skipped_count = 0
         saved: Path | None = None
     else:
-        code, bundle = collect_person_data(args)
+        code, bundle = collect_person_data(
+            args,
+            command_name="grift output",
+            output_description="プロジェクト比較表や構造化データ（Markdown / CSV / JSON）",
+        )
         if code != 0 or bundle is None:
             return code
         display_id = bundle["display_id"]
@@ -192,7 +221,10 @@ def run_output(args: Namespace) -> int:
         )
 
     out: Path | None = getattr(args, "out", None)
-    write_code = _write_output(
+    if out is None and bool(getattr(args, "save", False)):
+        out = default_save_target(fmt=fmt, style=style)
+
+    write_code, written_path = write_person_output(
         out,
         fmt=fmt,
         style=style,
@@ -202,8 +234,14 @@ def run_output(args: Namespace) -> int:
         hide_names=bool(getattr(args, "hide_names", False)),
         anonymized=bool(getattr(args, "anonymize", False)),
     )
-    if out is not None and write_code == 0:
-        sys.stderr.write(f"output: 書き出しました -> {out}\n")
+    if write_code == 0:
+        if written_path is not None:
+            size_text = format_byte_size(written_path.stat().st_size)
+            sys.stderr.write(f"✔ ファイルに保存しました: {written_path} ({size_text})\n")
+        else:
+            sys.stderr.write(
+                "ℹ 画面に表示しました（ファイル未保存。保存するには --save または -o <FILE> を指定）\n"
+            )
     if from_json is None and fmt == "json" and saved is None:
         sys.stderr.write(
             "受け取った人に JSON を検算してもらうときは、--save-identity FILE で identity を保存し、"
@@ -212,4 +250,4 @@ def run_output(args: Namespace) -> int:
     return write_code
 
 
-__all__ = ["run_output"]
+__all__ = ["default_save_target", "format_byte_size", "run_output", "write_person_output"]

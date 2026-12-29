@@ -2566,6 +2566,8 @@
         "change_rhythm": {"$ref": "#/$defs/precise_measurement_tree"},
         "verification_profile": {"$ref": "#/$defs/precise_measurement_tree"},
         "coordination_profile": {"$ref": "#/$defs/precise_measurement_tree"},
+        "change_granularity": {"$ref": "#/$defs/precise_measurement_tree"},
+        "rework": {"$ref": "#/$defs/precise_measurement_tree"},
         "event_observation": {"$ref": "#/$defs/precise_measurement_tree"},
         "event_rhythm": {"$ref": "#/$defs/precise_measurement_tree"},
         "tracker_lifecycle": {"$ref": "#/$defs/precise_measurement_tree"},
@@ -2608,7 +2610,10 @@
           "propertyNames": {"pattern": "^[a-z][a-z0-9_.-]*$"},
           "additionalProperties": {"$ref": "#/$defs/source_coverage"}
         },
-        "missingness": {"type": "array", "items": {"$ref": "#/$defs/missingness_item"}}
+        "missingness": {"type": "array", "items": {"$ref": "#/$defs/missingness_item"}},
+        "observation_match": {
+          "enum": ["matches_practice", "partial_mismatch", "team_workflow_driven"]
+        }
       }
     },
     "research_binding": {
@@ -2730,7 +2735,10 @@
           "propertyNames": {"pattern": "^[a-z][a-z0-9_.-]*$"},
           "additionalProperties": {"$ref": "#/$defs/source_coverage"}
         },
-        "missingness": {"type": "array", "items": {"$ref": "#/$defs/missingness_item"}}
+        "missingness": {"type": "array", "items": {"$ref": "#/$defs/missingness_item"}},
+        "observation_match": {
+          "enum": ["matches_practice", "partial_mismatch", "team_workflow_driven"]
+        }
       }
     },
     "contribution_named_root": {

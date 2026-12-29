@@ -121,6 +121,7 @@ def build_contribution(
     study_manifest: Path | Mapping[str, Any] | None = None,
     repo_subject_id: str | None = None,
     raw_material: Mapping[str, Any] | None = None,
+    observation_match: str | None = None,
 ) -> dict[str, Any]:
     """Build a contribution and preserve the existing library sidecar API.
 
@@ -145,6 +146,7 @@ def build_contribution(
         study_manifest=study_manifest,
         repo_subject_id=repo_subject_id,
         raw_material=raw_material,
+        observation_match=observation_match,
     )
     if bundle.controlled_sidecar is not None:
         assert controlled_sidecar is not None  # validated by prepare_contribution
@@ -169,6 +171,7 @@ def prepare_contribution(
     repo_subject_id: str | None = None,
     raw_material: Mapping[str, Any] | None = None,
     purpose: str | None = None,
+    observation_match: str | None = None,
 ) -> ContributionBundle:
     """Build payload and optional sidecar entirely in memory.
 
@@ -223,6 +226,7 @@ def prepare_contribution(
             # A study manifest may pin the purpose the same way it pins
             # governance; an explicit flag still wins.
             purpose=purpose or manifest.get("purpose"),
+            observation_match=observation_match,
         )
         if bundle.controlled_sidecar is not None:
             if controlled_sidecar is None:
@@ -232,6 +236,8 @@ def prepare_contribution(
         elif controlled_sidecar is not None:
             raise ValueError("controlled-sidecar is only valid for masked/raw privacy")
         return bundle
+    if observation_match is not None:
+        raise ValueError("observation_match requires a report-v2 contribution payload")
     if schema != "report-v1":
         raise ValueError(
             f"contribute accepts repo-scope report-v1 or report-v2; {schema} is refused"

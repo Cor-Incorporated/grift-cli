@@ -150,6 +150,8 @@ _MEASUREMENT_SECTIONS = (
     "change_rhythm",
     "verification_profile",
     "coordination_profile",
+    "change_granularity",
+    "rework",
     "event_observation",
     "event_rhythm",
     "tracker_lifecycle",
@@ -157,6 +159,12 @@ _MEASUREMENT_SECTIONS = (
     "experience",
     "role_profile",
 )
+OBSERVATION_MATCH_CHOICES = (
+    "matches_practice",
+    "partial_mismatch",
+    "team_workflow_driven",
+)
+OBSERVATION_MATCH_VALUES = frozenset(OBSERVATION_MATCH_CHOICES)
 _SENSITIVE_KEYS = frozenset(
     {
         "actor",
@@ -310,12 +318,15 @@ _AGGREGATE_FIELD_KEYS = frozenset(
         "burst_share_le_2d",
         "classification_basis",
         "coauthored_count",
+        "cochanged",
         "collaboration_class",
         "commit_count",
         "commit_login_count",
         "commits_per_active_day",
         "commits_per_active_day_median",
         "conventional_commit_share",
+        "corrective_commits",
+        "corrective_rework_rate",
         "count",
         "cross_surface_cochange",
         "days_since_last_human_commit",
@@ -323,6 +334,8 @@ _AGGREGATE_FIELD_KEYS = frozenset(
         "docs_share",
         "event_count",
         "fetched_login_count",
+        "file_change_mode",
+        "files_changed",
         "first_commit",
         "fix_with_test_pairing",
         "git",
@@ -330,6 +343,7 @@ _AGGREGATE_FIELD_KEYS = frozenset(
         "human_commit_count",
         "human_commits",
         "interval_sample_size",
+        "iqr",
         "issue_link_count",
         "issue_link_density",
         "issue_link_share",
@@ -337,29 +351,39 @@ _AGGREGATE_FIELD_KEYS = frozenset(
         "language_composition",
         "last_commit",
         "lifecycle_stage",
+        "line_rework",
+        "lines_changed",
         "long_gap_share_ge_30d",
         "mailmap_present",
         "matched",
+        "median",
         "median_gap_days",
         "merge_commit_count",
         "merge_count",
         "merge_share",
+        "mixed_commits",
+        "modify_existing_commits",
         "module_breadth",
         "monorepo_markers",
         "n",
         "narrate_rate",
+        "new_file_commits",
         "numerator",
         "denominator",
         "observation_date",
         "observed_actor_count",
         "origin_unresolved_commit_count",
         "p90_gap_days",
+        "path_retouch_rate",
         "platform",
         "population",
+        "production_test_cochange",
         "provided",
         "pr_flow_share",
         "public_handle_actors",
         "public_join",
+        "q1",
+        "q3",
         "reason",
         "release_cadence",
         "repo_active_days",
@@ -367,6 +391,9 @@ _AGGREGATE_FIELD_KEYS = frozenset(
         "repo_commits",
         "repo_human_nonmerge_commits",
         "resolved_human_actors",
+        "retouch_commits",
+        "revert_rate",
+        "reverts",
         "review",
         "sample_size",
         "scale",
@@ -380,11 +407,15 @@ _AGGREGATE_FIELD_KEYS = frozenset(
         "surface_line_share",
         "surface_pair_counts",
         "surface_pair_share",
+        "surface_test_cochange",
         "test_file_ratio",
+        "test_only",
         "test_only_commit_count",
+        "test_touch",
         "test_touch_count",
         "test_touch_share",
         "test_type_distribution",
+        "test_type_share",
         "timestamp_basis",
         "top_actor_share",
         "top_level_dirs",
@@ -400,6 +431,7 @@ _AGGREGATE_FIELD_KEYS = frozenset(
         "window_basis",
         "window_days",
         "window_population",
+        "with_test",
         "with_test_count",
         "without_test_count",
         "fixture_kind",
@@ -432,8 +464,10 @@ _AGGREGATE_REASONS = frozenset(
         "card_rhythm_not_computed",
         "card_surface_not_computed",
         "card_verification_not_computed",
+        "commit_paths_unavailable",
         "consenting_actor_required",
         "coverage_absent",
+        "deferred_to_v0.6",
         "distribution_not_bundled",
         "event_window_not_provided",
         "fewer_than_two_releases",
@@ -441,8 +475,14 @@ _AGGREGATE_REASONS = frozenset(
         "history_incomplete",
         "insufficient_population",
         "mixed_repository_collection",
+        "no_actor_commits",
         "no_declared_ai_commits",
         "no_events",
+        "no_fix_or_revert_commits",
+        "no_human_commits",
+        "no_production_commits",
+        "no_test_framework_or_directory",
+        "no_test_touching_commits",
         "numstat_unavailable",
         "partial_hour_coverage",
         "public_evidence_not_provided",
@@ -565,6 +605,7 @@ _AGGREGATE_TRANSFORMATION_SPEC = {
     "count_buckets": sorted(_COUNT_BUCKETS),
     "ratio_bucket_width": 0.1,
     "population": ["n", "denominator"],
+    "observation_match_values": sorted(OBSERVATION_MATCH_VALUES),
     "drops": [
         "actor rows and identifiers",
         "repository and remote identifiers",
@@ -1061,13 +1102,30 @@ def _base_payload(
     }
 
 
-def _aggregate_data(report: Mapping[str, Any]) -> dict[str, Any]:
-    return {
+def _validate_observation_match(observation_match: str | None) -> str | None:
+    if observation_match is None:
+        return None
+    if not isinstance(observation_match, str):
+        raise ValueError("observation_match must be a registered string label")
+    normalized = observation_match.strip()
+    if normalized not in OBSERVATION_MATCH_VALUES:
+        choices = ", ".join(OBSERVATION_MATCH_CHOICES)
+        raise ValueError(f"observation_match must be one of: {choices}")
+    return normalized
+
+
+def _aggregate_data(
+    report: Mapping[str, Any], *, observation_match: str | None = None
+) -> dict[str, Any]:
+    data: dict[str, Any] = {
         "population": _population(report),
         "measurements": _measurements(report),
         "coverage": _coverage(report),
         "missingness": _missingness(report),
     }
+    if observation_match is not None:
+        data["observation_match"] = observation_match
+    return data
 
 
 def _validate_public_project(project: Mapping[str, Any] | None) -> dict[str, str]:
@@ -2040,6 +2098,7 @@ def build_contribution_bundle(
     controlled_context: Mapping[str, Any] | None = None,
     raw_material: Mapping[str, Any] | None = None,
     purpose: str | None = None,
+    observation_match: str | None = None,
 ) -> ContributionBundle:
     """Build a strict v2 payload and, for controlled modes, a sidecar.
 
@@ -2052,10 +2111,13 @@ def build_contribution_bundle(
     chosen_door = door.strip().lower()
     _validate_profile_door(profile, chosen_door)
     _validate_purpose_door(purpose, chosen_door)
+    validated_match = _validate_observation_match(observation_match)
+    if validated_match is not None and profile not in PUBLIC_PROFILES:
+        raise ValueError("observation_match is supported only for aggregate/named-public profiles")
     payload = _base_payload(profile, chosen_door, receipt_id or new_receipt_id(), purpose)
     sidecar: dict[str, Any] | None = None
     if profile == "aggregate":
-        payload["data"] = _aggregate_data(report)
+        payload["data"] = _aggregate_data(report, observation_match=validated_match)
     elif profile == "named-public":
         project = _validate_public_project(public_project)
         authority, authority_claims = _public_authority(public_authority, project=project)
@@ -2066,7 +2128,7 @@ def build_contribution_bundle(
         )
         if not actors:
             raise ValueError("named-public is not_available: no authorized stable public accounts")
-        payload["data"] = {
+        named_data: dict[str, Any] = {
             "project": project,
             "authority": authority,
             "actors": actors,
@@ -2074,6 +2136,9 @@ def build_contribution_bundle(
             "coverage": _coverage(report),
             "missingness": _missingness(report),
         }
+        if validated_match is not None:
+            named_data["observation_match"] = validated_match
+        payload["data"] = named_data
     elif profile == "masked":
         governance = _governance(controlled_context, masked=True, purpose=purpose)
         key = load_pseudonym_key(key_file=key_file, key_fd=key_fd)
@@ -2134,10 +2199,12 @@ def _aggregate_output_problems(data: Any) -> list[str]:
     if not isinstance(data, Mapping):
         return ["aggregate data must be an object"]
 
-    allowed_data = {"coverage", "measurements", "missingness", "population"}
+    allowed_data = {"coverage", "measurements", "missingness", "observation_match", "population"}
     for key in data:
         if str(key) not in allowed_data:
             problems.append("aggregate contains an unregistered data field")
+    if "observation_match" in data and data["observation_match"] not in OBSERVATION_MATCH_VALUES:
+        problems.append("aggregate contains an unregistered observation_match value")
 
     measurements = data.get("measurements")
     if isinstance(measurements, Mapping):
@@ -2249,13 +2316,14 @@ def _check_aggregate_bucket_tree(node: Any, problems: list[str]) -> None:
 def _named_output_problems(data: Any) -> list[str]:
     if not isinstance(data, Mapping):
         return ["named-public data must be an object"]
-    problems = _aggregate_output_problems(
-        {
-            "measurements": data.get("measurements"),
-            "coverage": data.get("coverage"),
-            "missingness": data.get("missingness"),
-        }
-    )
+    aggregate_slice: dict[str, Any] = {
+        "measurements": data.get("measurements"),
+        "coverage": data.get("coverage"),
+        "missingness": data.get("missingness"),
+    }
+    if "observation_match" in data:
+        aggregate_slice["observation_match"] = data["observation_match"]
+    problems = _aggregate_output_problems(aggregate_slice)
     project = data.get("project")
     project_provider = project.get("provider") if isinstance(project, Mapping) else None
     project_host = project.get("host") if isinstance(project, Mapping) else None

@@ -7,17 +7,19 @@ grift は、エンジニアが自分の仕事を、git（コードの変更を 1
 数字は、1 つの点数や人の順位にはまとめません。伸ばす先が 1 つに決まると水増しの的になり、根拠も示せなくなるからです。代わりに、指標ごとに「何件のうち何件か」と、公開リポジトリの中での位置を出します（[ADR-0004](docs/adr/ADR-0004-no-score-as-means.md)）。
 
 - 計算は手元の PC の中で行います。ネットワークに接続するのは、公開データの取得や提出などを明示したときだけです（下の「データの扱い」）
-- 「〜のように見えます」「〜の傾向が見られます」と書き、言い切りません。どの文にも、根拠の件数と、面談で確認したいことが付きます
+- 観測は固定閾値による機械抽出で出し、合否の断定や人物の類型化（「〜型」等）を行いません。すべての項目に分子・分母の根拠件数と、面談で確認したい観点を添えます
 - 生成 AI（LLM）は使いません。同じ記録を同じ版で数えれば、誰が実行しても同じ数字になります
 
 ## grift でできること
 
 | やりたいこと | コマンド | 出てくるもの |
 |---|---|---|
-| 複数のリポジトリをまとめて、経歴全体の傾向を見る | `grift me`（親フォルダで実行） / `grift me ~/Developer` | プロジェクトをまたいだ記録（横軸）、プロジェクトごとの関わり方（縦軸）、自己点検チェックリスト |
-| 単一リポジトリだけを詳しく振り返る | `grift me --single`（リポジトリ内で実行） | 1 リポジトリ分の本人向けサマリー（担った領域、テスト併修、傾向、確認観点） |
+| 複数のリポジトリをまとめて、経歴全体の傾向を対話的に探る | `grift me`（親フォルダで実行） / `grift me ~/Developer` | 対話端末（TTY）では 15 行ヘッドライン＋`[1]〜[4]` 掘り下げメニュー（再スキャンゼロ）。パイプ/CI や `--full` では 45 行フルファクトシート |
+| 全プロジェクト比較表・CSV・JSON を保存する | `grift output ~/Developer --save` / `grift output --format csv --save` | 変更粒度（中央値・IQR）や既存改修率を含む全プロジェクト比較表・CSV・`grift verify` 互換 JSON（保存先の絶対パスとサイズを表示） |
+| 単一リポジトリだけを詳しく振り返る | `grift me --single`（リポジトリ内で実行） | 1 リポジトリ分の本人向けサマリー（担った領域、テスト併修、変更粒度、傾向、確認観点） |
 | 経歴書や面談のために、根拠つきの記録を渡す | `grift me --save-identity me-identity.toml --format both --out me` | 読むための `me.md` と、計算し直すための `me.json` |
 | 受け取った記録が、元の記録と合っているかを確かめる | `grift verify` | `VERIFIED`（一致）か `MISMATCH`（不一致） |
+| 機密を除いた匿名統計をプレビュー／提供する | `grift contribute --dry-run` / `grift contribute --open` | オンザフライの `tep-contribution-v2`（`aggregate`）バケット統計（変更粒度・手戻り・テスト併修）＋任意の `--observation-match` 実感ラベル |
 | リポジトリ全体の進め方を見る | `grift repo` | 作業領域、変更のペース、テストの付け方、公開リポジトリの中での位置 |
 | 案件の要求と、候補者の記録を並べる | `grift project` と `grift align` | 項目ごとの並び（合計点や合否は出しません） |
 
@@ -56,7 +58,7 @@ uv tool install grift-cli
 grift --version
 ```
 
-`grift 1.1.1` と出れば入っています。
+`grift 1.1.2` と出れば入っています。
 
 - **旧版（`0.9.x` や `1.0.0a1` / `1.0.2a1` / `1.0.2a2` 等のプレリリース固定版）から更新するとき**は、ピン固定やキャッシュを上書きするため次を実行してください:
   ```bash
@@ -195,8 +197,8 @@ grift verify me/me.json --repo path/to/your-repo --identity me-identity.toml
 | 全期間 | `--window all` | 全期間で判定し、根拠の期間を添えます |
 | 期間 | `--since 2025-01-01` | その日からの変更だけで数えます。短すぎて判断できない傾向は、そう書きます |
 
-- 複数のリポジトリが対象になると、1 枚の先頭に「プロジェクトをまたいだ記録（横軸）」が、続けて「プロジェクトごとの関わり方（縦軸）」が出ます
-- Markdown 出力の末尾には既定で自己評価用のチェックリスト（フィードバックシート）が付きます。不要なときは `--no-feedback-sheet` を付けてください（JSON および `grift verify` には影響しません）
+- 対話端末（TTY）で `grift me` を実行すると、まず約 15 行のヘッドライン要約を表示し、メモリ上の解析結果を再利用した `[1]〜[4]` の掘り下げメニュー（`[1]` 根拠と確認観点、`[2]` 比較表表示／md・csv・json 保存、`[3]` 匿名統計プレビュー＆提供、`[4]` 45 行フルファクトシート）に入ります。最初から全文を出したいときは `--full` を付けます（パイプ・リダイレクト・`-o`・`--yes`・`--detail`・JSON 出力では自動でフル出力）
+- 自己評価用のチェックリスト（フィードバックシート）は端末 1 画面の見通しを保つため既定 OFF です。必要なときは `--feedback-sheet`（最大 15 項目に自動キャップ）または `--feedback-all` を付けてください（JSON および `grift verify` には影響しません）
 - 親フォルダ探索（および `--all`）は、フォルダの下にある git のリポジトリのうち、あなたの変更があるものだけを読みます。`node_modules` などは見ません。外したいものは `--exclude PATH` で外します。同じ履歴の clone や worktree が複数あっても、メイン作業木を優先して 1 回だけ数えます
 - `--anonymize`（または `--hide-names`）を付けると、リポジトリ名・remote URL・実作者名を匿名化（`repo-01` / `actor-01` 等）できます
 - ほかの人の変更が、あなたの名前で入っていないかの手がかりも出します（`--parent-repo DIR` で元のリポジトリと突き合わせられます）
@@ -273,9 +275,10 @@ TEP（Technical Evidence Pipeline）は、grift が使っている手法の名�
 
 ## 主なコマンド
 
-- `grift me`: 自分の変更を探し、`yes` の入力で同意を記録して、ターミナル 1 画面（40〜70 行目安）のコンパクトサマリを出します。親フォルダ（`.git` なし可）での自動横断探索（linked worktree は既定除外、`--include-worktrees` で含める）、複数パス指定、`-x / --exclude`（カンマ区切り glob）と `.griftignore`、`--min-commits`、`--single`、`--detail`、`--feedback-sheet`（最大 15 項目に自動キャップ、`--feedback-all` で全件）、`--anonymize`、期間指定に対応します。
-- `grift output`: 全プロジェクト比較表（既定 `--style table`）、サマリ（`--style summary`）、ボイラープレート全体 1 回化の詳細レポート（`--style detail`）、CSV/JSON 書き出し（`--format csv|json`、`-o FILE_OR_DIR`）、保存済み JSON からの再整形（`--from FILE`）を行います。
-- `grift help`: サブコマンド早見表とグループ整理されたヘルプ・使用例（`grift help me` / `grift help output`）を表示します。
+- `grift me`: 自分の変更を探し、`yes` の入力で同意を記録します。対話端末（TTY）では約 15 行のヘッドライン要約＋git 再走査なしの `[1]〜[4]` 掘り下げメニューを提示し、`--full` または非対話（パイプ・CI 等）では 45 行フルファクトシートを出します。親フォルダ（`.git` なし可）での自動横断探索（linked worktree は既定除外、`--include-worktrees` で含める）、複数パス指定、`-x / --exclude`（カンマ区切り glob）と `.griftignore`、`--min-commits`、`--single`、`--full`、`--detail`、`--feedback-sheet`（最大 15 項目に自動キャップ、`--feedback-all` で全件）、`--anonymize`、`--verbose`、期間指定に対応します。
+- `grift output`: 全プロジェクト比較表（既定 `--style table`、変更粒度中央値・IQR および既存改修率／新規追加率の 2 列を含む）、サマリ（`--style summary`）、ボイラープレート全体 1 回化の詳細レポート（`--style detail`）、CSV/JSON 書き出し（`--format csv|json`、`-o FILE_OR_DIR` または定型ファイル名保存の `--save`、保存先絶対パス・サイズ表示付き）、保存済み JSON からの再整形（`--from FILE`）を行います。
+- `grift contribute`: `.grift/report.json` が無くても単一リポジトリからオンザフライで匿名バケット統計（`tep-contribution-v2` / `aggregate`、変更粒度・手戻り・テスト併修バケット含む）と任意の `--observation-match` 実感ラベルを生成します（親フォルダでは対話 TTY でリポジトリ選択可、`--dry-run` で送信前プレビュー、`--open` で PR 作成導線）。
+- `grift help`: サブコマンド早見表とグループ整理されたヘルプ・使用例（`grift help me` / `grift help output` / `grift help contribute`）を表示します。
 - `grift repo`: リポジトリ全体の記録を出します。公開リポジトリの中での位置も付きます。
 - `grift actor ID`: 1 人（actor）の記録を出します。ID は identity ファイルの canonical_id か、identity が無いときに履歴から作る actor id です。
 - `grift project`: リポジトリの運用の形を観測するか、案件側が宣言した要求（`--requirements`）を読み込みます。`--init --out FILE` で要求の書式のひな形を作れます。
@@ -315,7 +318,7 @@ steps:
   - uses: actions/setup-python@v5
     with:
       python-version: "3.12"
-  - uses: Cor-Incorporated/grift-cli@v1.1.1
+  - uses: Cor-Incorporated/grift-cli@v1.1.2
     with:
       scope: repo
       comment: false
@@ -352,7 +355,7 @@ docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/repo" grift-cli repo . --fo
 - [verify が保証すること、しないこと](docs/verify-guarantees.md)。`grift verify` の保証の範囲を、偽装の手口ごとに整理しています
 - [見られる傾向と推定される特性の決定表](docs/trait-profile.md)。どの数字から、どの文を出すかの目安です
 - 出力の形式: [report-v2](docs/report-v2.md)、[report-v1](docs/report-schema.md)、[alignment](docs/alignment-schema.md)、[project](docs/project-schema.md)、[identity](docs/identity-schema.md)、[export](docs/export-schema.md)、[ローカル export の入力](docs/input-export-schema.md)
-- [変更履歴（CHANGELOG）](CHANGELOG.md)と、1.1.1 への[移行の注意](docs/migration-v111.md)
+- [変更履歴（CHANGELOG）](CHANGELOG.md)と、1.1.2 への[移行の注意](docs/migration-v112.md)
 
 製品サイトは [griftai.org](https://griftai.org) です。
 

@@ -167,7 +167,7 @@ registry、action dogfood、package smokeを同じheadへ束縛していない�
 remote artifactをreadbackするまでexact-head統合証拠は`NOT_PROVEN`である。
 
 `intake-contract-parity` jobは、本体のPR head（push/workflow_dispatchは`github.sha`）と
-companion SHA `173fac600f3ce64e6df1ca86565f427a391810cc`（受け口 main、v2 契約 + manifest artifact 化後。旧 `520a7f8` は 0.7.0 の digest を拒否する）を別々のsibling directoryへ
+companion SHA `c3e902f160f4c6bc60433256fec360f48731ca57`（受け口 main、v1.1.2 契約 + manifest artifact 化後。旧 SHA `173fac6` は v1.1.2 の新指標バケット digest を拒否する）を別々のsibling directoryへ
 full-history checkoutする。aggregate/named-publicのacceptと2件、masked/raw public door・
 digest・source replay・authority・GitLab account linkageのreject負例6件の計8件を実行する。
 現在のsocket denyはPython process内に限られ、native/external processのegress denyを

@@ -38,7 +38,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: Cor-Incorporated/tep-contributions
-          ref: 173fac600f3ce64e6df1ca86565f427a391810cc
+          ref: c3e902f160f4c6bc60433256fec360f48731ca57
           path: tep-contributions
           fetch-depth: 0
           persist-credentials: false
@@ -147,7 +147,7 @@ jobs:
       contents: read
     env:
       SENDER_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-      COMPANION_SHA: 173fac600f3ce64e6df1ca86565f427a391810cc
+      COMPANION_SHA: c3e902f160f4c6bc60433256fec360f48731ca57
     steps:
       - name: Checkout immutable sender
         uses: actions/checkout@v4
@@ -160,7 +160,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: Cor-Incorporated/tep-contributions
-          ref: 173fac600f3ce64e6df1ca86565f427a391810cc
+          ref: c3e902f160f4c6bc60433256fec360f48731ca57
           path: receiver
           fetch-depth: 0
           persist-credentials: false

@@ -22,8 +22,8 @@
   ],
   "assertions": [
     {
-      "actual": "1.1.1",
-      "expected": "1.1.1",
+      "actual": "1.1.2",
+      "expected": "1.1.2",
       "id": "runner-tool-version",
       "status": "PASS"
     },
@@ -166,8 +166,8 @@
       "status": "PASS"
     },
     {
-      "actual": "f90b4eeb5d3e62ab57dac03ec6fe45e7d71d0e402b0854bdc95f418c0fdf44f5",
-      "expected": "f90b4eeb5d3e62ab57dac03ec6fe45e7d71d0e402b0854bdc95f418c0fdf44f5",
+      "actual": "82fd85b985ebb5c6a8b0ba2a302a478dfae66a4258b6db7a98c9bd3ac232b2ce",
+      "expected": "82fd85b985ebb5c6a8b0ba2a302a478dfae66a4258b6db7a98c9bd3ac232b2ce",
       "id": "acquisition-receipt-digest",
       "status": "PASS"
     }
@@ -200,7 +200,7 @@
     "verify.collections": 3,
     "verify.verified": 3
   },
-  "duration_ms": 13351,
+  "duration_ms": 15427,
   "exit_code": 0,
   "output_digests": {
     "derived/actor-provider-independent": {
@@ -221,7 +221,7 @@
     },
     "derived/repo-provider-independent": {
       "algorithm": "sha256",
-      "value": "58614afd52f432a367c397f492046ba753f8e550cf9e76d23699619508b8a26d"
+      "value": "2c73d97e39e1559a0892d0d9411ade504495e15aef5de17f63840ef21836f467"
     },
     "derived/repo-provider-independent-numeric": {
       "algorithm": "sha256",
@@ -241,11 +241,11 @@
     },
     "live/collection-manifest.json": {
       "algorithm": "sha256",
-      "value": "ece30f76fa7db09a9acaa5177f2d8c4b8e00ffa57fdc713fe4bf6714f62e24b5"
+      "value": "9d7e8e9240afba8e4b22837e3f23cfd65c0ca63fe2f148e3a0154d92fbd0bfd3"
     },
     "live/repo-report.json": {
       "algorithm": "sha256",
-      "value": "5971beef94f96fec9c2ecf78599b41dd554fe84db5cc67e025780667aa4d2c66"
+      "value": "4e97b5b48f54db9457191ae195c9acef9f9b9e46a912e0faa9dff2f34666fa35"
     },
     "live/repo-report.md": {
       "algorithm": "sha256",
@@ -261,11 +261,11 @@
     },
     "offline/collection-manifest.json": {
       "algorithm": "sha256",
-      "value": "4a764931827ee564356fda73468683ed2fe58b71b4c1a38939ad776999f78a9d"
+      "value": "1bf04fc25f367a08e522561d552ee9eb898449f1fdc1db7ab82e3007f3366ee5"
     },
     "offline/repo-report.json": {
       "algorithm": "sha256",
-      "value": "ce1b3ab0de36b5b29b90d6b68df57ae39e110ddb167068d07461b2c5d7345382"
+      "value": "d0fd5ff09be8f0aecdf32bccc73eb53e96e15fde37a05d5f853e93889825772f"
     },
     "offline/repo-report.md": {
       "algorithm": "sha256",
@@ -273,7 +273,7 @@
     },
     "public-evidence/manifest.json": {
       "algorithm": "sha256",
-      "value": "864ab47b6803083ad61ab44b7cacb96f72bf7212c36fdd5439e62308932283d9"
+      "value": "b40cc376b63fa86eb96df8f29596aaddbc7784dab8d509dd631f4dae86a174e3"
     },
     "public-evidence/page-01.body": {
       "algorithm": "sha256",
@@ -305,7 +305,7 @@
     },
     "public-evidence/payload": {
       "algorithm": "sha256",
-      "value": "5eb769365eab56cc1c6fd98e3f4230ffff396654135844404c03de279ef7421b"
+      "value": "80cd273bc1a8e71ecd154fd908aad0c0f2ebc082a01bfbb585415447836b6e53"
     },
     "replay/actor-index.json": {
       "algorithm": "sha256",
@@ -317,11 +317,11 @@
     },
     "replay/collection-manifest.json": {
       "algorithm": "sha256",
-      "value": "0c1906ac61c2b7321fe3e2bc1f9557f2f012884365217898a3e6bcc7747a297c"
+      "value": "a9f5f7fcf9c5334ded4a37a8b095eee772ea1085a4f26c0355cc24ad2a63d16a"
     },
     "replay/repo-report.json": {
       "algorithm": "sha256",
-      "value": "d4be82826ffbc218e6fecfaefdf4d823301d112975a0786d9c2b15b814fb7ebf"
+      "value": "c16bead7967a1c21be378fa6eb8c200c609054530ccb1cf5502285f398ac5955"
     },
     "replay/repo-report.md": {
       "algorithm": "sha256",
@@ -341,16 +341,16 @@
     "source_binding": {
       "commit_oid": {
         "algorithm": "sha1",
-        "value": "bbe6ee802d69c32d6c76264c547be1eaccad230d"
+        "value": "9be607e739b6dcfbee8f93db11659d282945e995"
       },
       "definition_version": "grift-tool-source-tree-v1",
-      "file_count": 129,
+      "file_count": 130,
       "source_tree_digest": {
         "algorithm": "sha256",
-        "value": "bdfc729ee083841537716bcecf32434ac617f1968b708efec24d60815798d122"
+        "value": "5079d12007fc5026bc75fba3996146bfc5b0fcb028d55971e8cc671d40314753"
       }
     },
-    "tool_version": "1.1.1"
+    "tool_version": "1.1.2"
   },
   "scenario_id": "P01-cloudflare-full",
   "schema_version": "tep-public-scenario-result-v2",
