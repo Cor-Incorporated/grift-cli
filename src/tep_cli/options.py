@@ -734,7 +734,25 @@ def _add_contribute_parser(sub: argparse._SubParsersAction) -> None:
         default=None,
         help=(
             "Path to a repo-scope report.json or a git repository directory "
-            "(default: .grift/report.json; with --dry-run, a git repo is analyzed on the fly)"
+            "(default: .grift/report.json if present; otherwise analyzes the git repo on the fly as report-v2)"
+        ),
+    )
+    parser.add_argument(
+        "--report",
+        type=Path,
+        default=None,
+        dest="explicit_report",
+        metavar="FILE",
+        help="Explicit report.json path (supports legacy report-v1 or report-v2)",
+    )
+    parser.add_argument(
+        "--observation-match",
+        choices=("matches_practice", "partial_mismatch", "team_workflow_driven"),
+        default=None,
+        dest="observation_match",
+        help=(
+            "Optional subjective match label for v2 public payloads "
+            "(matches_practice | partial_mismatch | team_workflow_driven)"
         ),
     )
     parser.add_argument(
@@ -1199,6 +1217,11 @@ def _add_me_parser(sub: argparse._SubParsersAction) -> None:
         metavar="PATH",
         help="Write artifact to this file or directory (does not create .grift/)",
     )
+    output_grp.add_argument(
+        "--full",
+        action="store_true",
+        help="Always print the full 45-line factsheet directly without launching the interactive TTY menu",
+    )
     _add_person_shared_output_options(output_grp, include_detail_flag=True)
 
 
@@ -1210,6 +1233,7 @@ def _add_output_parser(sub: argparse._SubParsersAction) -> None:
         description=(
             "Examples:\n"
             "  grift output                                        # full table for current folder\n"
+            "  grift output --save                                 # save to grift-projects.md\n"
             '  grift output ~/Developer -x "work*,*-archived"      # full table with exclusions\n'
             "  grift output ~/Developer --format csv -o projects.csv\n"
             "  grift output ~/Developer --style detail -o detail.md\n"
@@ -1240,6 +1264,14 @@ def _add_output_parser(sub: argparse._SubParsersAction) -> None:
         default=None,
         metavar="FILE_OR_DIR",
         help="Write output to this file or directory (default: stdout)",
+    )
+    output_grp.add_argument(
+        "--save",
+        action="store_true",
+        help=(
+            "Save output to a standard filename in the current directory "
+            "(e.g. grift-projects.md, grift-projects.csv, grift-output/) when -o is omitted"
+        ),
     )
     _add_person_shared_output_options(output_grp, include_detail_flag=False)
 

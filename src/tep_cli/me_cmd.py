@@ -132,6 +132,8 @@ def disclosure(
     others: list[tuple[str, int]] | None = None,
     *,
     verbose: bool = False,
+    command_name: str = "grift me",
+    output_description: str = "観測サマリ（集計内訳・行動特性と根拠・主要プロジェクト表・確認観点）",
 ) -> str:
     if len(counted) > _DISCLOSURE_COMPACT_THRESHOLD and not verbose:
         ordered = sorted(counted, key=lambda item: (-item[1], item[0]))
@@ -154,10 +156,10 @@ def disclosure(
             f"{listed}\n"
         )
     return (
-        f"grift me は、次のメールで書かれた変更を、あなた（{canonical_id}）の変更として数えます。\n"
+        f"{command_name} は、次のメールで書かれた変更を、あなた（{canonical_id}）の変更として数えます。\n"
         f"{rows}\n"
         f"{extra}"
-        "数えた結果から、観測サマリ（集計内訳・行動特性と根拠・主要プロジェクト表・確認観点）を作ります。\n"
+        f"数えた結果から、{output_description}を作ります。\n"
         "計算はこの PC の中だけで行い、どこにも送りません。\n"
         "続けると、この実行に本人の同意の記録"
         f"（consent = {RECORDED_EXPLICIT_CONSENT}、authority = {SUBJECT_AUTHORITY}）を付けます。\n"
@@ -780,7 +782,16 @@ def _identity_id(args: Namespace, repos: list[Path], emails: list[str]) -> str:
     return canonical_id
 
 
-def _consent(args: Namespace, repos: list[Path], counted: Counted, emails: list[str], canonical_id: str) -> int | None:
+def _consent(
+    args: Namespace,
+    repos: list[Path],
+    counted: Counted,
+    emails: list[str],
+    canonical_id: str,
+    *,
+    command_name: str = "grift me",
+    output_description: str = "観測サマリ（集計内訳・行動特性と根拠・主要プロジェクト表・確認観点）",
+) -> int | None:
     others: dict[str, int] = {}
     for repo in repos:
         try:
@@ -795,7 +806,17 @@ def _consent(args: Namespace, repos: list[Path], counted: Counted, emails: list[
     )
     ordered = sorted(others.items(), key=lambda item: (-item[1], item[0]))
     verbose = bool(getattr(args, "verbose", False))
-    return _confirmed(args, disclosure(canonical_id, listed, ordered, verbose=verbose))
+    return _confirmed(
+        args,
+        disclosure(
+            canonical_id,
+            listed,
+            ordered,
+            verbose=verbose,
+            command_name=command_name,
+            output_description=output_description,
+        ),
+    )
 
 
 def _keep_identity(saved: Path | None, text: str) -> None:
@@ -813,6 +834,9 @@ def _keep_identity(saved: Path | None, text: str) -> None:
 
 def collect_person_data(
     args: Namespace,
+    *,
+    command_name: str = "grift me",
+    output_description: str = "観測サマリ（集計内訳・行動特性と根拠・主要プロジェクト表・確認観点）",
 ) -> tuple[int, dict | None]:
     """Shared selection, consent, and assembly pipeline for `grift me` and `grift output`.
 
@@ -826,7 +850,15 @@ def collect_person_data(
         window = _window(args, repos)
     except (_Stop, ValueError, GitError) as exc:
         return _fail(str(exc)), None
-    refused = _consent(args, repos, counted, emails, canonical_id)
+    refused = _consent(
+        args,
+        repos,
+        counted,
+        emails,
+        canonical_id,
+        command_name=command_name,
+        output_description=output_description,
+    )
     if refused is not None:
         return refused, None
     text = consented_identity(canonical_id, emails)
@@ -839,6 +871,7 @@ def collect_person_data(
         shown = [f"project-{index}" for index in range(1, len(repos) + 1)]
     else:
         shown = names
+    repo_paths = {display: repo for display, repo in zip(shown, repos)}
     try:
         _keep_identity(saved, text)
         with tempfile.TemporaryDirectory(prefix="grift-me-identity-") as temporary:
@@ -875,7 +908,22 @@ def collect_person_data(
         "actor_reports": actor_reports,
         "saved": saved,
         "skipped_count": skipped_total,
+        "repo_paths": repo_paths,
     }
+
+
+def _should_launch_interactive_menu(args: Namespace, *, feedback_sheet: bool) -> bool:
+    fmt = getattr(args, "format", None) or "md"
+    return (
+        sys.stdin.isatty()
+        and sys.stdout.isatty()
+        and getattr(args, "out", None) is None
+        and fmt == "md"
+        and not bool(getattr(args, "full", False))
+        and not bool(getattr(args, "detail", False))
+        and not bool(getattr(args, "yes", False))
+        and not feedback_sheet
+    )
 
 
 def run_me(args: Namespace) -> int:
@@ -884,6 +932,12 @@ def run_me(args: Namespace) -> int:
         return code
     feedback_all = bool(getattr(args, "feedback_all", False))
     feedback_sheet = bool(getattr(args, "feedback_sheet", False)) or feedback_all
+
+    if _should_launch_interactive_menu(args, feedback_sheet=feedback_sheet):
+        from tep_cli.me_menu import run_me_interactive_menu
+
+        return run_me_interactive_menu(args, bundle)
+
     markdown = _compose(
         bundle["display_id"],
         bundle["person"],

@@ -272,13 +272,18 @@ def _row_tests_compact(row: dict[str, Any]) -> str:
     return f"{base}(+{only})" if only > 0 else base
 
 
-def _row_granularity_and_modify(row: dict[str, Any], report: dict[str, Any] | None = None) -> str:
+def _extract_granularity(row: dict[str, Any], report: dict[str, Any] | None = None) -> dict[str, Any] | None:
     gran = (
         row.get("change_granularity")
         or (row.get("timeline") or {}).get("change_granularity")
         or (report.get("change_granularity") if isinstance(report, dict) else None)
     )
-    if not isinstance(gran, dict) or gran.get("kind") != "observed":
+    return gran if isinstance(gran, dict) and gran.get("kind") == "observed" else None
+
+
+def _row_granularity_and_modify(row: dict[str, Any], report: dict[str, Any] | None = None) -> str:
+    gran = _extract_granularity(row, report)
+    if gran is None:
         return "—"
     lc = gran.get("lines_changed") or {}
     fc = gran.get("files_changed") or {}
@@ -303,6 +308,86 @@ def _row_granularity_and_modify(row: dict[str, Any], report: dict[str, Any] | No
     if gran_part != "—" and mod_part:
         return f"{gran_part} / {mod_part}"
     return gran_part if gran_part != "—" else (mod_part or "—")
+
+
+def _row_granularity_table_cells(
+    row: dict[str, Any], report: dict[str, Any] | None = None
+) -> tuple[str, str]:
+    """Detailed table cells: (granularity median/IQR, existing-modify / new-add rate)."""
+    gran = _extract_granularity(row, report)
+    if gran is None:
+        return "—", "—"
+    lc = gran.get("lines_changed") or {}
+    fc = gran.get("files_changed") or {}
+    if lc.get("kind") == "observed" and fc.get("kind") == "observed":
+        gran_cell = (
+            f"{_fmt_num(lc['median'])}行 (IQR {_fmt_num(lc['iqr'])}) / "
+            f"{_fmt_num(fc['median'])}file (IQR {_fmt_num(fc['iqr'])})"
+        )
+    elif fc.get("kind") == "observed":
+        gran_cell = f"{_fmt_num(fc['median'])}file (IQR {_fmt_num(fc['iqr'])})"
+    else:
+        pop = gran.get("population")
+        gran_cell = f"n={pop}（n<{MIN_POOLED}）" if isinstance(pop, int) and pop < MIN_POOLED else "—"
+
+    mode = gran.get("file_change_mode") or {}
+    mode_cell = "—"
+    if mode.get("kind") == "observed":
+        denom = int(mode.get("denominator") or 0)
+        mod_cnt = mode.get("modify_existing_commits")
+        new_cnt = mode.get("new_file_commits")
+        if denom > 0 and isinstance(mod_cnt, int) and isinstance(new_cnt, int):
+            if denom >= MIN_POOLED:
+                mode_cell = f"改修 {_pct_int(mod_cnt, denom)}% / 新規 {_pct_int(new_cnt, denom)}%"
+            else:
+                mode_cell = f"改修 {mod_cnt}/{denom} 件 / 新規 {new_cnt}/{denom} 件（n<{MIN_POOLED}）"
+    return gran_cell, mode_cell
+
+
+def _row_granularity_csv_values(
+    row: dict[str, Any], report: dict[str, Any] | None = None
+) -> list[str | int]:
+    """CSV fields matching ADR-0007 (empty rate/median/IQR when n < 20)."""
+    gran = _extract_granularity(row, report)
+    if gran is None:
+        return ["", "", "", "", "", "", "", "", ""]
+    lc = gran.get("lines_changed") or {}
+    fc = gran.get("files_changed") or {}
+    lines_med = _fmt_num(lc["median"]) if lc.get("kind") == "observed" else ""
+    lines_iqr = _fmt_num(lc["iqr"]) if lc.get("kind") == "observed" else ""
+    files_med = _fmt_num(fc["median"]) if fc.get("kind") == "observed" else ""
+    files_iqr = _fmt_num(fc["iqr"]) if fc.get("kind") == "observed" else ""
+
+    mode = gran.get("file_change_mode") or {}
+    denom_val: str | int = ""
+    mod_val: str | int = ""
+    mod_pct = ""
+    new_val: str | int = ""
+    new_pct = ""
+    if mode.get("kind") == "observed":
+        denom = int(mode.get("denominator") or 0)
+        mod_cnt = mode.get("modify_existing_commits")
+        new_cnt = mode.get("new_file_commits")
+        denom_val = denom
+        if isinstance(mod_cnt, int):
+            mod_val = mod_cnt
+            if denom >= MIN_POOLED:
+                mod_pct = str(_pct_int(mod_cnt, denom))
+        if isinstance(new_cnt, int):
+            new_val = new_cnt
+            if denom >= MIN_POOLED:
+                new_pct = str(_pct_int(new_cnt, denom))
+    return [
+        lines_med,
+        lines_iqr,
+        files_med,
+        files_iqr,
+        denom_val,
+        mod_val,
+        mod_pct,
+        new_val,
+        new_pct,
+    ]
 
 
 def _pooled_top_areas(rows: list[dict[str, Any]], *, limit: int = 3) -> list[tuple[str, int]]:
@@ -882,6 +967,83 @@ def render_person_summary(
     return "\n".join(lines).rstrip("\n") + "\n"
 
 
+def render_person_headline(
+    canonical_id: str,
+    person: dict[str, Any],
+    *,
+    actor_reports: list[tuple[str, dict[str, Any]]] | None = None,
+    skipped_count: int = 0,
+    extra_shallow: list[str] | None = None,
+) -> str:
+    """Concise ~15-line headline for interactive TTY `grift me` before the dig menu."""
+    rows = [r for r in (person.get("projects") or []) if isinstance(r, dict)]
+    report_by_project = {
+        str(name): rep for name, rep in (actor_reports or []) if isinstance(rep, dict)
+    }
+    shallow_names = _shallow_set(actor_reports, extra_shallow)
+    major, small, shallow_rows = _split_projects(rows, shallow_names)
+    active_rows = [*major, *small]
+    summary = person.get("cross_repo") or {}
+    prov = person.get("provenance") or {}
+    def_ver = str(prov.get("definition_version") or "—")
+
+    lines = _summary_header_lines(
+        canonical_id,
+        person,
+        rows,
+        major,
+        small,
+        shallow_rows,
+        summary=summary,
+        def_ver=def_ver,
+        skipped_count=skipped_count,
+    )
+    overview = _summary_overview_lines(person, active_rows or rows, report_by_project)
+    # Strip the section heading from overview so the headline stays ~15 lines
+    lines.extend(line for line in overview[1:] if line)
+    lines.append("")
+
+    trait_entries = _collect_trait_entries(person, rows, report_by_project)
+    if trait_entries:
+        labels = [str(entry["label"]) for entry in trait_entries[:MAX_SUMMARY_TRAITS]]
+        rest = len(trait_entries) - len(labels)
+        lines.append("条件合致した行動特性（根拠・基準は [1] または --full）:")
+        for label in labels:
+            lines.append(f"  - {label}")
+        if rest > 0:
+            lines.append(f"  - ... ほか {rest} 件")
+    else:
+        lines.append("条件合致した行動特性: 該当なし（母数・期間・履歴構造の条件未達を含む）")
+
+    if shallow_rows:
+        lines.append(_shallow_notice_line([str(r.get("project") or "") for r in shallow_rows]))
+    return "\n".join(lines).rstrip("\n") + "\n"
+
+
+def render_person_traits_and_questions(
+    canonical_id: str,
+    person: dict[str, Any],
+    *,
+    actor_reports: list[tuple[str, dict[str, Any]]] | None = None,
+    extra_shallow: list[str] | None = None,
+) -> str:
+    """Focused view for interactive menu [1]: trait evidence, thresholds, and questions."""
+    rows = [r for r in (person.get("projects") or []) if isinstance(r, dict)]
+    report_by_project = {
+        str(name): rep for name, rep in (actor_reports or []) if isinstance(rep, dict)
+    }
+    shallow_names = _shallow_set(actor_reports, extra_shallow)
+    major, small, _shallow_rows = _split_projects(rows, shallow_names)
+    active_rows = [*major, *small]
+    trait_entries = _collect_trait_entries(person, rows, report_by_project)
+
+    lines: list[str] = [f"# {canonical_id} の行動特性と確認観点", ""]
+    lines.extend(_summary_traits_lines(trait_entries))
+    lines.extend(_summary_questions_lines(trait_entries, active_rows or rows))
+    lines.extend(_minimal_caution_lines())
+    return "\n".join(lines).rstrip("\n") + "\n"
+
+
 def render_person_table(
     canonical_id: str,
     person: dict[str, Any],
@@ -906,15 +1068,16 @@ def render_person_table(
         f"# {canonical_id} のプロジェクト一覧表（対象: {len(ordered)} リポジトリ / 実変更: {_fmt_int(total_commits)} 件 / {period}）",
         f"  ※主要（{SMALL_REPO_THRESHOLD}件以上）{len(major)} 件・小規模（{SMALL_REPO_THRESHOLD}件未満）{len(small)} 件 / 定義版: {prov.get('definition_version') or '—'}",
         "",
-        "| プロジェクト | 区分 | 主な言語 | 本人変更 / 全体 | 主要領域（2区分） | テスト併修（同一コミット） | 単独テスト変更 | 期間 | 履歴構造 |",
-        "|---|---|---|---:|---|---|---:|---|---|",
+        "| プロジェクト | 区分 | 主な言語 | 本人変更 / 全体 | 主要領域（2区分） | テスト併修（同一コミット） | 単独テスト変更 | 変更粒度（中央値・IQR） | 既存改修 / 新規追加 | 期間 | 履歴構造 |",
+        "|---|---|---|---:|---|---|---:|---|---|---|---|",
     ]
     any_other_star = False
     for row in ordered:
         pname = str(row.get("project") or "")
+        rep = report_by_project.get(pname)
         commits = int(row.get("person_commits") or 0)
         tier = "主要" if commits >= SMALL_REPO_THRESHOLD else "小規模"
-        area_str, has_star = _row_top_areas(row, report_by_project.get(pname), limit=2)
+        area_str, has_star = _row_top_areas(row, rep, limit=2)
         any_other_star = any_other_star or has_star
         prod = int(row.get("production_commits") or 0)
         tested = row.get("production_with_tests")
@@ -925,11 +1088,12 @@ def render_person_table(
         else:
             test_cell = f"{_pct_int(int(tested), prod)}%（{int(tested)}/{prod} 件）"
         only = int(row.get("test_only_commits") or 0)
+        gran_cell, mode_cell = _row_granularity_table_cells(row, rep)
         style = STYLE_NAMES.get(str(row.get("integration_style")), "—")
         lines.append(
             f"| {pname} | {tier} | {row.get('main_language') or '—'} | "
             f"{commits} / {int(row.get('project_commits') or 0)} | {area_str} | "
-            f"{test_cell} | {only} 件 | "
+            f"{test_cell} | {only} 件 | {gran_cell} | {mode_cell} | "
             f"{_period_text(row.get('first_date'), row.get('last_date'))} | {style} |"
         )
     lines.append("")
@@ -979,10 +1143,20 @@ def render_person_csv(
             "active_months",
             "integration_style",
             "shallow",
+            "lines_median",
+            "lines_iqr",
+            "files_median",
+            "files_iqr",
+            "file_mode_denominator",
+            "modify_existing_commits",
+            "modify_existing_pct",
+            "new_file_commits",
+            "new_file_pct",
         ]
     )
     for row in (*major, *small, *shallow_rows):
         pname = str(row.get("project") or "")
+        rep = report_by_project.get(pname)
         is_shallow = pname in shallow_names
         commits = int(row.get("person_commits") or 0)
         tier = (
@@ -993,7 +1167,8 @@ def render_person_csv(
         pct = (
             str(_pct_int(int(tested), prod)) if (tested is not None and prod >= MIN_POOLED) else ""
         )
-        area_str, _star = _row_top_areas(row, report_by_project.get(pname), limit=2)
+        area_str, _star = _row_top_areas(row, rep, limit=2)
+        gran_csv = _row_granularity_csv_values(row, rep)
         writer.writerow(
             [
                 pname,
@@ -1011,6 +1186,7 @@ def render_person_csv(
                 "" if row.get("active_months") is None else int(row.get("active_months")),
                 row.get("integration_style") or "",
                 "true" if is_shallow else "false",
+                *gran_csv,
             ]
         )
     return buf.getvalue()
@@ -1020,6 +1196,8 @@ __all__ = [
     "DEFAULT_SUMMARY_TOP",
     "SMALL_REPO_THRESHOLD",
     "render_person_csv",
+    "render_person_headline",
     "render_person_summary",
     "render_person_table",
+    "render_person_traits_and_questions",
 ]

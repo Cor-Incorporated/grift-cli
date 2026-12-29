@@ -18,7 +18,7 @@ ACTION = ROOT / "action.yml"
 CI = ROOT / ".github" / "workflows" / "ci.yml"
 README_JA = ROOT / "README.md"
 README_EN = ROOT / "README.en.md"
-COMPANION_SHA = "173fac600f3ce64e6df1ca86565f427a391810cc"
+COMPANION_SHA = "c3e902f160f4c6bc60433256fec360f48731ca57"
 
 
 def _read(path: Path) -> str:

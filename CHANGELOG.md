@@ -4,6 +4,32 @@
 
 タグ・PyPI・リポ public 化は本ファイルの記載対象外（人間ゲート）。
 
+## [1.1.2] — 2026-12-29
+
+1.1.2（パッチリリース）。`grift me` 対話端末（TTY）時の「約 15 行ヘッドライン要約＋git 再走査ゼロの `[1]〜[4]` 掘り下げメニュー（`--full` で従来フル出力）」、`grift output` の UX 改善（コマンド名表示統一・`--save`・保存先絶対パス＆サイズ通知・比較表＆CSV への変更粒度／既存改修率列の同期）、および `grift contribute` のオンザフライ `tep-contribution-v2` 標準化・新指標バケット追加（`change_granularity` / `rework` / `production_test_cochange`）・任意 1 問の `--observation-match` 納得度ラベルを実装。`DEFINITION_VERSION` を `tep-v1.1.1-2026-12-26` → `tep-v1.1.2-2026-12-29` に更新。移行は [docs/migration-v112.md](docs/migration-v112.md)（英語: `docs/en/migration-v112.md`）。
+
+### Added
+
+- `grift me` に `--full` オプションと対話型掘り下げメニュー（`src/tep_cli/me_menu.py`）を追加:
+  - 対話端末（TTY かつ `-o` / `--full` / `--detail` / `--yes` / `--feedback-sheet` 未指定、Markdown 出力時）では約 15 行のヘッドライン要約（`render_person_headline`）に続けて `[1] 行動特性の根拠と確認観点` / `[2] 全プロジェクト比較表の表示・保存（md/csv/json）` / `[3] 匿名統計プレビュー＆提供（tep-contribution-v2）` / `[4] 45 行フルファクトシート全文` の対話メニューをメモリ上の走査結果を再利用して提供（git 再走査ゼロ、`Enter`/`q`/`EOF`/`Ctrl+C` で exit 0 終了）
+  - パイプ・リダイレクト・CI・`--full`・`--yes`・`-o`・JSON 出力時は従来どおり 45 行フルファクトシートをそのまま出力（非対話互換性を 100% 維持）
+- `grift output` に `--save` フラグを追加（`-o` 未指定時に `grift-projects.md` / `grift-summary.md` / `grift-detail.md` / `grift-projects.csv` / `grift-output/` へ定型保存）。保存時は stderr に絶対パスと人間可読サイズ（`✔ ファイルに保存しました: ...`）を表示し、stdout 表示のみのときは未保存の旨と `--save` / `-o` 案内を出力
+- `grift contribute` に `--observation-match {matches_practice,partial_mismatch,team_workflow_driven}` オプションと対話 TTY 時の任意 1 問プロンプトを追加（匿名集計 `aggregate` / `named-public` ペイロードへ格納可能、判断語彙非使用）
+
+### Changed
+
+- `grift output` 実行時の開示・同意プロンプト文言を `grift output は、〜` へ統一（`grift me` ハードコードを解消）
+- `grift output --style table`（Markdown 比較表）に「変更粒度（中央値・IQR）」「既存改修 / 新規追加」の 2 列を追加し、`--format csv` に 9 列（`lines_median`, `lines_iqr`, `files_median`, `files_iqr`, `file_mode_denominator`, `modify_existing_commits`, `modify_existing_pct`, `new_file_commits`, `new_file_pct`）を追加（母数 20 未満は ADR-0007 に従い `n<20` / 空欄で率・中央値を抑制）
+- `grift contribute` の `tep-contribution-v2` 変換仕様（`src/tep_core/contribution_v2.py` / `src/tep_core/schemas/v060-contracts.schema.json`）を拡張:
+  - `.grift/report.json` が未作成の単一リポジトリでも `--dry-run` の有無にかかわらずオンザフライで `report-v2` を解析し `tep-contribution-v2` を生成（明示的な `report-v1` ファイル指定の後方互換は維持）
+  - 複数リポジトリを含む親フォルダ指定時は、対話 TTY なら最大 10 件の番号選択プロンプトを表示、非 TTY では exit 2 と具体コマンド例を案内
+  - `change_granularity`（`lines_changed` / `files_changed` / `file_change_mode`）、`rework`（`corrective_rework_rate` / `path_retouch_rate` / `revert_rate` / `line_rework`）、`verification_profile.production_test_cochange` 等の新指標バケットを `aggregate` / `named-public` に取り込み（`transformation_spec_digest` 更新、`Cor-Incorporated/tep-contributions` 側で旧新両 SHA を後方互換受理）
+- `README.en.md`（PyPI パッケージ説明文）および `README.md` を v1.1.2 仕様へ同期
+
+### Unchanged Contracts (from 0.6.0–1.1.1)
+
+- provider-neutral Forge証跡（GitHub/GitLab/self-managed、PARTIAL/resume 対応）、attest / portfolio、暗黙 PyPI update check なし、LLM 不使用・完全決定論的計測、`report-v2` / `person-v1` JSON スキーマ契約・`grift verify` 独立検算互換性、禁止語彙ゲート（比較語・類型語・規範語 0 件）、公開規範 URL 契約は引き続き維持
+
 ## [1.1.1] — 2026-12-26
 
 1.1.1（パッチリリース）。`grift me` 既定出力の 1 画面（40〜60 行）を「1 枚で読んで納得・共有できる高密度ファクトシート」へ磨き上げ、同一履歴の代表作業木選定、多数リポジトリ走査時のログノイズ削減、正確な集計ファネル（bot 誤認防止）、公開規範 URL 化を実装。`DEFINITION_VERSION` を `tep-v1.1.0-2026-12-26` → `tep-v1.1.1-2026-12-26` に更新。移行は [docs/migration-v111.md](docs/migration-v111.md)（英語: `docs/en/migration-v111.md`）。
